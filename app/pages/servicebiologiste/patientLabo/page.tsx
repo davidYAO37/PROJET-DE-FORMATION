@@ -404,7 +404,6 @@ export default function PageLabo() {
         show={showAddModal}
         onHide={() => setShowAddModal(false)}
         onAdd={handleAddPatient}
-        nextId={patients.length + 1}
       />
 
       <ModifierPatient

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { genererCodeDossierPatient } from "@/lib/codeDossier";
+import { trouverDoublonsPatient } from "@/lib/doublonPatient";
 import { IPatient } from "@/models/patient";
+import { ICompteur } from "@/models/compteur";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","caisse","technicienlabo","facturation","radiologue","pharmacien"];
 
@@ -32,46 +35,55 @@ export async function POST(req: NextRequest) {
   const { context, response } = await withTenant(req, ROLES);
   if (!context) return response;
   const Patient = getTenantModel<IPatient>(context.connection, "Patient");
+  const Compteur = getTenantModel<ICompteur>(context.connection, "Compteur");
   const tenantFilter = getTenantFilter(context);
   try {
     const body = await req.json();
-    let { Code_dossier } = body;
+    const confirmerDoublon = body.confirmerDoublon === true;
+    delete body.confirmerDoublon;
+    const codeSaisi = typeof body.Code_dossier === "string" ? body.Code_dossier.trim() : "";
+    const codeManuel = codeSaisi.length > 0;
 
-    // Vérification unicité côté serveur
-    const existing = await Patient.findOne({ Code_dossier, ...tenantFilter });
+    if (!confirmerDoublon) {
+      const doublons = await trouverDoublonsPatient({
+        Patient,
+        tenantFilter,
+        nom: body.Nom,
+        prenoms: body.Prenoms,
+        contact: body.Contact,
+        dateNaissance: body.Date_naisse,
+      });
+      if (doublons.length > 0) {
+        return NextResponse.json(
+          {
+            code: "DOUBLON_PATIENT",
+            error: "Un patient avec le même nom, prénom, contact et date de naissance existe déjà.",
+            doublons,
+          },
+          { status: 409 }
+        );
+      }
+    }
 
-    if (existing) {
-      // 👉 Cas 1 : l’utilisateur a tapé manuellement un code
-      if (!/^P00\d+$/.test(Code_dossier)) {
+    if (codeManuel) {
+      const existing = await Patient.findOne({ Code_dossier: codeSaisi, ...tenantFilter });
+      if (existing) {
         return NextResponse.json(
           { error: "Ce code dossier existe déjà. Veuillez en choisir un autre." },
           { status: 409 }
         );
       }
-
-      // 👉 Cas 2 : code auto (P00xxx) → on génère le suivant disponible
-      let nextNum = 1;
-      const last = await Patient.findOne({ Code_dossier: /^P00\d+$/, ...tenantFilter })
-        .sort({ Code_dossier: -1 })
-        .collation({ locale: "en_US", numericOrdering: true }); // bien trier P009 < P010
-
-      if (last) {
-        const match = last.Code_dossier.match(/^P00(\d+)$/);
-        if (match) {
-          nextNum = parseInt(match[1], 10) + 1;
-        }
-      }
-
-      // Boucle tant qu’il y a collision (sécurité pour concurrence)
-      let newCode = `P00${nextNum}`;
-      while (await Patient.findOne({ Code_dossier: newCode, ...tenantFilter })) {
-        nextNum++;
-        newCode = `P00${nextNum}`;
-      }
-      Code_dossier = newCode;
     }
 
-    body.Code_dossier = Code_dossier;
+    const paramsCode = {
+      Patient,
+      Compteur,
+      tenantFilter,
+      tenantId: context.entrepriseId || "principal",
+      nom: typeof body.Nom === "string" ? body.Nom : undefined,
+      prenoms: typeof body.Prenoms === "string" ? body.Prenoms : undefined,
+    };
+    body.Code_dossier = codeManuel ? codeSaisi : await genererCodeDossierPatient(paramsCode);
     body.entrepriseId = context.entrepriseId;
 
     // Nettoyage des champs optionnels
@@ -103,7 +115,30 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    const newPatient = await Patient.create(body);
+    let newPatient = null;
+    const maxTentatives = codeManuel ? 1 : 10;
+    for (let tentative = 0; tentative < maxTentatives; tentative++) {
+      try {
+        newPatient = await Patient.create(body);
+        break;
+      } catch (err) {
+        const isDoublon = (err as { code?: number })?.code === 11000;
+        if (!isDoublon) throw err;
+        if (codeManuel) {
+          return NextResponse.json(
+            { error: "Ce code dossier existe déjà. Veuillez en choisir un autre." },
+            { status: 409 }
+          );
+        }
+        body.Code_dossier = await genererCodeDossierPatient(paramsCode);
+      }
+    }
+    if (!newPatient) {
+      return NextResponse.json(
+        { error: "Impossible de générer un code dossier unique. Réessayez." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(newPatient, { status: 201 });
   } catch (error) {
     console.error("Erreur API /api/patients:", error);

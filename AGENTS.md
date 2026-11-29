@@ -161,6 +161,16 @@ Le simulateur ne nécessite aucune clé Wave et permet de tester le flux complet
 
 - Test UI isolé : `node scripts/test-automates-ui.cjs` compile le vrai composant et démarre un serveur local sur un port libre. Utiliser ensuite le navigateur de test avec `--script scripts/test-automates-ui.cjs` sur l’URL affichée ; les API sont simulées dans le navigateur, sans connexion aux données applicatives.
 
+## Code dossier patient (unicité)
+
+- Le `Code_dossier` est unique **par tenant** via l'index composé `{ Code_dossier: 1, entrepriseId: 1 }` (plus d'index global `Code_dossier_1`). Sur les bases existantes, supprimer l'ancien index et laisser Mongoose créer le nouveau :
+  `db.patients.dropIndex("Code_dossier_1")` puis `db.patients.createIndex({ Code_dossier: 1, entrepriseId: 1 }, { unique: true })` (à faire sur chaque base tenant dédiée aussi).
+- Génération auto : `lib/codeDossier.ts` s'appuie sur la collection `Compteurs` (`tenantId` + `scope: "PATIENT"`, `$inc` atomique). Le seed = max(nombre de patients existants, plus grand numéro déjà utilisé). Format : `P` + initiale du Nom + initiale du Prénom (accents retirés, `X` si absent) + numéro sur 3 chiffres minimum → ex. `PKV001` (Kouassi Venance). L'unicité vient du numéro, pas des initiales.
+- `POST /api/patients` : code saisi = manuel (409 si doublon) ; code vide = génération auto avec retry sur erreur Mongo 11000.
+- Anti-doublon métier : `lib/doublonPatient.ts` détecte un patient existant avec **même Nom + Prénom + Contact (chiffres) + Date de naissance** (normalisés : accents/casse pour les noms, chiffres seuls pour le contact). Si trouvé → 409 `{code: "DOUBLON_PATIENT", doublons}` ; le client affiche un avertissement fort et renvoie avec `confirmerDoublon: true` pour forcer la création. Homonymes non bloqués (le contact/date font la différence).
+- Fusion de doublons : `POST /api/patients/fusionner` (admin uniquement) — body `{sourceId, cibleId}`. `lib/fusionPatient.ts` repointe toutes les prestations du patient source vers la cible via une table de règles (champs `ObjectId` → `_id` cible ; champs string → `Code_dossier` ou id selon ce qui était stocké), puis supprime le patient source. UI : bouton « fusionner » (icône groupe) sur la liste patients, visible admin/adminsuper, modal `components/FusionPatientModal.tsx` avec choix du dossier à conserver. Pas de transaction Mongo : les `updateMany` sont atomiques par collection, les erreurs par collection sont collectées dans `erreurs` de la réponse.
+- Les formulaires `AjouterPatient` (accueil, biologiste, laboratoire) envoient `Code_dossier` vide par défaut ; la saisie manuelle reste possible.
+
 ## Admissions hospitalières : vérification serveur
 
 - `POST /api/hospitalisations` utilise une transaction MongoDB : Atlas ou replica set requis, sans repli non transactionnel. Les admissions des tenants sur la connexion partagée sont refusées, car chambres/lits ne portent pas de champ tenant.

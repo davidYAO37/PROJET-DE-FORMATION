@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Button, Table, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner } from 'react-bootstrap';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, Table, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner, Badge } from 'react-bootstrap';
+import { cleDoublonPatient } from '@/lib/doublonPatient';
 import Pagination from '@/components/Pagination';
-import { FaEdit, FaTrash, FaPlus, FaPlusCircle } from 'react-icons/fa';
+import { FaEdit, FaTrash, FaPlus, FaPlusCircle, FaObjectGroup } from 'react-icons/fa';
+import { useAuthUser } from '@/hooks/useAuthUser';
+import FusionPatientModal from '@/components/FusionPatientModal';
 import AjouterPatient from './AjouterPatient';
 import { Patient } from '@/types/patient';
 import { BiSolidBookAdd } from 'react-icons/bi';
@@ -17,6 +20,8 @@ import PatientServiceModalAccueil from '../components/PatientServiceModalAccueil
 import ExamenHospitalisationModalBilan from '../components/ExamenHospitModalBilan';
 
 export default function Page() {
+  const { user } = useAuthUser();
+  const isAdmin = user?.type === 'admin' || user?.type === 'adminsuper';
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +44,8 @@ export default function Page() {
   // États pour le modal PatientServiceModalAccueil
   const [showPatientServiceModal, setShowPatientServiceModal] = useState(false);
   const [patientIdServiceModal, setPatientIdServiceModal] = useState<string | null>(null);
+  const [showFusionModal, setShowFusionModal] = useState(false);
+  const [fusionPatient, setFusionPatient] = useState<Patient | null>(null);
 
   const showNotification = (message: string, variant: 'success' | 'info' | 'danger') => {
     setToastMessage(message);
@@ -47,6 +54,32 @@ export default function Page() {
     setTimeout(() => setShowToast(false), 3000);
   };
 
+
+  // Patients en doublon : même nom + prénom + contact + date de naissance
+  const doublonIds = useMemo(() => {
+    const groupes = new Map<string, number>();
+    for (const p of patients) {
+      const cle = cleDoublonPatient({
+        nom: p.Nom,
+        prenoms: p.Prenoms,
+        contact: p.Contact,
+        dateNaissance: p.Date_naisse,
+      });
+      if (cle) groupes.set(cle, (groupes.get(cle) || 0) + 1);
+    }
+    const ids = new Set<string>();
+    for (const p of patients) {
+      if (!p._id) continue;
+      const cle = cleDoublonPatient({
+        nom: p.Nom,
+        prenoms: p.Prenoms,
+        contact: p.Contact,
+        dateNaissance: p.Date_naisse,
+      });
+      if (cle && (groupes.get(cle) || 0) > 1) ids.add(String(p._id));
+    }
+    return ids;
+  }, [patients]);
 
   // ✅ Charger les patients depuis MongoDB via API
   useEffect(() => {
@@ -115,6 +148,11 @@ export default function Page() {
       checkPatientsConsultations();
     }
   }, [patients]);
+
+  const handleFusionne = (supprimeId: string) => {
+    setPatients((prev) => prev.filter((p) => String(p._id) !== supprimeId));
+    showNotification(`🔗 Dossiers patients fusionnés avec succès.`, 'success');
+  };
 
   const handleDeletePatient = async (id?: string) => {
     if (!id) return;
@@ -276,14 +314,24 @@ export default function Page() {
                 </tr>
               ) : (
                 paginatedPatients.map((patient, index) => (
-                  <tr key={patient._id}>
+                  <tr
+                    key={patient._id}
+                    className={patient._id && doublonIds.has(String(patient._id)) ? 'table-warning' : ''}
+                  >
                     <td>{index + 1 + (currentPage - 1) * itemsPerPage}</td>
                     <td>{patient.Nom}</td>
                     <td>{patient.Prenoms}</td>
                     <td>{patient.Age_partient}</td>
                     <td>{patient.sexe}</td>
                     <td>{patient.Contact}</td>
-                    <td>{patient.Code_dossier}</td>
+                    <td>
+                      {patient.Code_dossier}
+                      {patient._id && doublonIds.has(String(patient._id)) && (
+                        <Badge bg="danger" className="ms-2" title="Doublon probable : même nom, prénom, contact et date de naissance">
+                          Doublon
+                        </Badge>
+                      )}
+                    </td>
                     <td className="bg-secondary bg-opacity-10 ">
                       <Button
                         variant="outline-primary"
@@ -314,6 +362,20 @@ export default function Page() {
                     </td>
 
                     <td className="bg-primary bg-opacity-10">
+                      {isAdmin && (
+                        <Button
+                          variant="outline-warning"
+                          title="Fusionner ce dossier avec un autre patient"
+                          size="sm"
+                          className="me-2"
+                          onClick={() => {
+                            setFusionPatient(patient);
+                            setShowFusionModal(true);
+                          }}
+                        >
+                          <FaObjectGroup />
+                        </Button>
+                      )}
                       <Button
                         variant="outline-primary"
                         title="Modifier le patient"
@@ -401,7 +463,14 @@ export default function Page() {
         show={showAddModal}
         onHide={() => setShowAddModal(false)}
         onAdd={handleAddPatient}
-        nextId={patients.length + 1}
+      />
+
+      <FusionPatientModal
+        show={showFusionModal}
+        onHide={() => setShowFusionModal(false)}
+        patientA={fusionPatient}
+        patients={patients}
+        onFusionne={handleFusionne}
       />
 
       <ModifierPatient

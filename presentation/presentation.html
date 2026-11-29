@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Easy Medical — Présentation des services</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d2b33;font-family:"Segoe UI",Calibri,Arial,sans-serif}
+.deck{position:relative;width:100vw;height:100vh;overflow:hidden}
+.slide{display:none;width:100vw;height:100vh;padding:5vh 6vw;background:#fff;color:#123b4a}
+.slide.active{display:flex;flex-direction:column;justify-content:center}
+/* titre */
+.title-slide{background:#123b4a;color:#fff;text-align:left}
+.title-slide h1{font-size:3.4rem;font-weight:800;letter-spacing:.5px}
+.subtitle{margin-top:1.4rem;font-size:1.25rem;color:#bfe3e2;line-height:1.6}
+.footer{position:absolute;bottom:4vh;left:6vw;font-size:.85rem;color:#7fa8ac}
+.title-band{position:absolute;left:0;top:38%;width:100%;height:6px;background:#0e7c7b}
+.section-slide{background:#0e7c7b;color:#fff}
+.section-slide h1{font-size:2.8rem;font-weight:800}
+.section-slide .subtitle{color:#d8f0ef;font-size:1.15rem;margin-top:1rem}
+/* contenu */
+.content h2{font-size:1.9rem;color:#0e7c7b;border-bottom:3px solid #0e7c7b;padding-bottom:.5rem;margin-bottom:1.4rem}
+.kv{list-style:none;display:flex;flex-direction:column;gap:.9rem}
+.kv li{display:flex;gap:1rem;align-items:baseline}
+.kv strong{min-width:230px;color:#123b4a;font-size:1.05rem}
+.kv span{color:#556468;font-size:1rem}
+.grid2{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.7rem 2rem}
+.grid2 li{background:#f2f7f7;border-left:4px solid #0e7c7b;padding:.6rem .9rem;font-size:1rem;color:#123b4a;border-radius:0 6px 6px 0}
+.small{color:#556468;font-size:.9rem;font-style:italic;margin:-.6rem 0 1rem}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+.screens{list-style:none;display:flex;flex-direction:column;gap:.45rem}
+.screens li{font-size:1.02rem;color:#123b4a;padding-left:1.4rem;position:relative}
+.screens li::before{content:"▪";position:absolute;left:0;color:#0e7c7b;font-weight:700}
+/* service overview */
+.service-overview{display:flex;height:100%}
+.service-overview aside{flex:0 0 32%;background:#123b4a;color:#fff;padding:6vh 2.5vw;display:flex;flex-direction:column;justify-content:center}
+.svc-num{color:#e87d2b;font-weight:700;font-size:.85rem;letter-spacing:1px}
+.service-overview h1{font-size:2.4rem;margin:.6rem 0 .4rem}
+.tagline{color:#bfe3e2;font-size:1.05rem}
+.svc-body{flex:1;padding:5vh 4vw;background:#f2f7f7;overflow:hidden}
+.role{color:#556468;font-size:1rem;margin-bottom:1.4rem;font-style:italic}
+.feats{list-style:none;display:flex;flex-direction:column;gap:.7rem}
+.feats li{color:#123b4a;font-size:1.05rem;padding-left:1.4rem;position:relative}
+.feats li::before{content:"•";position:absolute;left:0;color:#0e7c7b;font-weight:700;font-size:1.3rem;line-height:1}
+.shots{display:flex;gap:1.6rem;justify-content:center;align-items:flex-start;flex-wrap:nowrap}
+.shots figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:.4rem;flex:1;max-width:50%}
+.shots img{max-width:100%;max-height:56vh;border:1px solid #cfdcdc;border-radius:8px;box-shadow:0 4px 14px rgba(18,59,74,.15);object-fit:contain;background:#fff}
+.shots figcaption{font-size:.85rem;color:#0e7c7b;font-weight:600}
+.shots figure:only-child{max-width:88%}
+/* nav */
+.nav{position:fixed;bottom:14px;right:18px;display:flex;gap:8px;align-items:center;z-index:10}
+.nav button{background:#0e7c7b;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-size:1rem;cursor:pointer}
+.nav button:hover{background:#0a5c5b}
+.counter{color:#9fb8bc;font-size:.9rem;min-width:70px;text-align:center}
+.hint{position:fixed;bottom:14px;left:18px;color:#5d7f84;font-size:.8rem;z-index:10}
+@media print{
+  .nav,.hint{display:none}
+  .slide{display:flex!important;page-break-after:always;height:100vh}
+}</style></head>
+<body><div class="deck">
+<section class="slide" data-n="1">
+      <div class="title-slide">
+        <div class="title-band"></div>
+        <h1>Easy Medical</h1>
+        <p class="subtitle">Système de gestion multi-services pour établissements de santé<br>
+        Consultations • Labo • Pharmacie • Caisse • Comptabilité • Hospitalisation</p>
+        <p class="footer">Easy Medical — Présentation des services</p>
+      </div></section><section class="slide" data-n="2"><div class="content"><h2>Présentation</h2><ul class="kv"><li><strong>Qu'est-ce qu'Easy Medical ?</strong><span>Application web de gestion médicale complète, organisée par services métier : chaque poste de travail dispose de son interface dédiée.</span></li><li><strong>Pour qui ?</strong><span>Cliniques, centres médicaux, laboratoires d'analyses et pharmacies — y compris en multi-établissements.</span></li><li><strong>Multi-tenant &amp; licences</strong><span>Chaque tenant dispose de sa propre configuration et n'active que les modules couverts par sa licence.</span></li><li><strong>Couverture fonctionnelle</strong><span>Dossier patient, parcours de soins, facturation, pharmacie, laboratoire, radiologie, comptabilité, documents officiels et statistiques.</span></li><li><strong>Points forts</strong><span>Traçabilité complète, documents PDF officiels, connexion aux automates de laboratoire, exports Excel.</span></li></ul></div></section><section class="slide" data-n="3"><div class="content"><h2>Architecture & stack technique</h2><ul class="kv"><li><strong>Framework</strong><span>Next.js 16 (App Router + API Routes), React 19, TypeScript</span></li><li><strong>Base de données</strong><span>MongoDB avec Mongoose — ~63 schémas métier</span></li><li><strong>API</strong><span>Routes API REST pour tous les domaines (patients, actes, factures, stock, labo…)</span></li><li><strong>Auth &amp; sécurité</strong><span>JWT + bcrypt, anti-bruteforce, rôles, filtrage par tenant</span></li><li><strong>Impression &amp; PDF</strong><span>pdfkit / pdfmake / puppeteer, react-to-print, codes-barres</span></li><li><strong>Graphiques &amp; exports</strong><span>Recharts, exports Excel (xlsx)</span></li><li><strong>Multi-entreprise</strong><span>Chaque enregistrement rattachable à une entrepriseId</span></li></ul></div></section><section class="slide" data-n="4"><div class="content"><h2>Vue d'ensemble des modules</h2><ul class="grid2"><li>Accueil — patients, salle d'attente, RDV</li><li>Caisse — encaissements, comptes patients, reçus</li><li>Facturation — factures, assurances, honoraires</li><li>Comptabilité — trésorerie, bilan, débiteurs</li><li>Médecin — consultations, prescriptions</li><li>Infirmier — soins, constantes, planning</li><li>Laboratoire — résultats, automates, intrants</li><li>Biologiste — validation des résultats</li><li>Pharmacie — dispensation, stock, commandes</li><li>Radiologie — imagerie et comptes-rendus</li><li>Paramétrage &amp; licence — configuration, modules</li><li>Portail patient — espace en ligne</li></ul></div></section><section class="slide" data-n="5"><div class="content"><h2>Fonctionnalités transverses</h2><ul class="kv"><li><strong>Dossier patient unique</strong><span>Code unique par tenant, anti-doublon, fusion de dossiers.</span></li><li><strong>Parcours de soins complet</strong><span>Consultation → examen → prescription → pharmacie → facturation → paiement.</span></li><li><strong>Traçabilité</strong><span>Mouvements de stock, caisse et résultats historisés et annulables.</span></li><li><strong>Documents officiels</strong><span>Factures, ordonnances, arrêts de travail, comptes-rendus.</span></li><li><strong>Statistiques</strong><span>Tableaux de bord par service + statistiques globales.</span></li><li><strong>Automates labo</strong><span>Réception push/pull NFS, biochimie, VS, hormones via Easy Connect.</span></li></ul></div></section><section class="slide" data-n="6"><div class="section-slide"><div class="title-band"></div>
+           <h1>Les services opérationnels</h1>
+           <p class="subtitle">Chaque service dispose de son propre espace de travail, son menu et ses droits d'accès.</p></div></section><section class="slide" data-n="7"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 01 / 16</span>
+            <h1>Accueil</h1><p class="tagline">Point d'entrée des patients</p></aside>
+          <div class="svc-body"><p class="role">Premier contact du patient : enregistrement du dossier, orientation vers le bon service, suivi des arrivées et de l'attente.</p>
+          <ul class="feats"><li>Enregistrement et recherche des dossiers patients</li><li>Accueil patient : prise en charge des arrivées et orientations</li><li>Salle d'attente et transfert de patient vers un autre service</li><li>Constantes et signes vitaux</li><li>Planning et disponibilités des médecins, rendez-vous</li><li>Statistiques d'activité et de rendez-vous</li></ul></div></div></section><section class="slide" data-n="8"><div class="content"><h2>Accueil — Aperçu</h2>
+                  <p class="small">Service 01 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/04-accueil-dashboard.png" alt="Tableau de bord — Accueil"><figcaption>Tableau de bord — Accueil</figcaption></figure><figure><img src="captures/05-accueil-patient.png" alt="Accueil patient"><figcaption>Accueil patient</figcaption></figure></div></div></section><section class="slide" data-n="9"><div class="content"><h2>Accueil — Écrans & fonctionnalités</h2>
+          <p class="small">Service 01 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Accueil Patient</li><li>Constantes</li><li>Statistiques</li><li>Statistiques RDV</li><li>Stats actes additionnels</li></ul><ul class="screens"><li>Point de saisie</li><li>Transfert patient</li><li>Salle d'attente</li><li>Planning &amp; disponibilité médecin</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="10"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 02 / 16</span>
+            <h1>Caisse</h1><p class="tagline">Encaissements et règlements</p></aside>
+          <div class="svc-body"><p class="role">Gestion des paiements : encaissements, comptes patients, provisions, annulations et impressions de reçus.</p>
+          <ul class="feats"><li>Comptes patients : provisions, soldes et règlements</li><li>Factures en attente de paiement</li><li>Saisie automatique et manuelle des factures d'examens / hospitalisations</li><li>Facturation des délivrances pharmacie</li><li>Point de caisse : vue temps réel des encaissements</li><li>Annulation de factures et liste des encaissements</li></ul></div></div></section><section class="slide" data-n="11"><div class="content"><h2>Caisse — Aperçu</h2>
+                  <p class="small">Service 02 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/06-caisse-dashboard.png" alt="Tableau de bord — Caisse"><figcaption>Tableau de bord — Caisse</figcaption></figure><figure><img src="captures/07-caisse-compte-patient.png" alt="Compte patient"><figcaption>Compte patient</figcaption></figure></div></div></section><section class="slide" data-n="12"><div class="content"><h2>Caisse — Écrans & fonctionnalités</h2>
+          <p class="small">Service 02 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Compte patient</li><li>Factures en attente</li><li>Saisie auto facture Exam-Hospit</li><li>Saisie manuelle facture Exam-Hospit</li><li>Facturer une pharmacie</li><li>Facture à solder</li></ul><ul class="screens"><li>Point de caisse</li><li>Liste encaissement</li><li>Liste factures annulées</li><li>Imprimer facture</li><li>Stats actes additionnels</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="13"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 03 / 16</span>
+            <h1>Accueil + Caisse</h1><p class="tagline">Service combiné</p></aside>
+          <div class="svc-body"><p class="role">Regroupe les fonctions d'accueil et de caisse pour les structures qui gèrent les deux flux au même poste.</p>
+          <ul class="feats"><li>Accueil patient et statistiques</li><li>Gestion de la caisse complète</li><li>Comptes patients et factures</li><li>Navigation unifiée entre les deux services</li></ul></div></div></section><section class="slide" data-n="14"><div class="content"><h2>Accueil + Caisse — Aperçu</h2>
+                  <p class="small">Service 03 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/08-accueil-caisse.png" alt="Tableau de bord combiné Accueil &amp; Caisse"><figcaption>Tableau de bord combiné Accueil &amp; Caisse</figcaption></figure></div></div></section><section class="slide" data-n="15"><div class="content"><h2>Accueil + Caisse — Écrans & fonctionnalités</h2>
+          <p class="small">Service 03 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord combiné</li><li>Accueil Patient</li><li>Statistiques</li><li>Statistiques RDV</li><li>Stats actes additionnels</li></ul><ul class="screens"><li>Gestion Caisse</li><li>Compte patient</li><li>Factures en attente</li><li>Patient caisse</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="16"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 04 / 16</span>
+            <h1>Facturation</h1><p class="tagline">Factures et honoraires</p></aside>
+          <div class="svc-body"><p class="role">Émission et suivi des factures : actes, consultations, assurances et calcul des honoraires des praticiens.</p>
+          <ul class="feats"><li>Saisie et détail des factures</li><li>Facturation des assurances et tiers payants</li><li>Honoraires médecins et honoraires apporteurs</li><li>Liste des factures et suivi des règlements</li><li>Statistiques des actes additionnels</li></ul></div></div></section><section class="slide" data-n="17"><div class="content"><h2>Facturation — Aperçu</h2>
+                  <p class="small">Service 04 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/09-facturation.png" alt="Tableau de bord — Facturation"><figcaption>Tableau de bord — Facturation</figcaption></figure></div></div></section><section class="slide" data-n="18"><div class="content"><h2>Facturation — Écrans & fonctionnalités</h2>
+          <p class="small">Service 04 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Saisie facture</li><li>Liste des factures</li><li>Détail facture</li><li>Facturation assurances</li></ul><ul class="screens"><li>Honoraires médecins</li><li>Honoraires apporteurs</li><li>Stats actes additionnels</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="19"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 05 / 16</span>
+            <h1>Comptabilité</h1><p class="tagline">États financiers et trésorerie</p></aside>
+          <div class="svc-body"><p class="role">Vision comptable complète : encaissements, décaissements, bilan, budget et suivi des débiteurs.</p>
+          <ul class="feats"><li>Caisse : suivi des encaissements</li><li>État des entrées et des sorties de trésorerie</li><li>Bilan financier et budget de trésorerie</li><li>Recette / Dépense par période</li><li>Suivi des débiteurs (créances clients / assurances)</li><li>Honoraires médecins et apporteurs</li></ul></div></div></section><section class="slide" data-n="20"><div class="content"><h2>Comptabilité — Aperçu</h2>
+                  <p class="small">Service 05 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/10-comptabilite.png" alt="Tableau de bord — Comptabilité"><figcaption>Tableau de bord — Comptabilité</figcaption></figure></div></div></section><section class="slide" data-n="21"><div class="content"><h2>Comptabilité — Écrans & fonctionnalités</h2>
+          <p class="small">Service 05 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Caisse</li><li>État des entrées</li><li>État des sorties</li><li>Bilan financier</li><li>Budget de trésorerie</li></ul><ul class="screens"><li>Recette / Dépense</li><li>Débiteurs</li><li>Honoraires médecins</li><li>Honoraires apporteurs</li><li>Facturation assurances</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="22"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 06 / 16</span>
+            <h1>Médecin</h1><p class="tagline">Consultations et prescriptions</p></aside>
+          <div class="svc-body"><p class="role">Outil de travail du praticien : patients en attente, consultations, prescriptions, examens et comptes-rendus.</p>
+          <ul class="feats"><li>File d'attente des patients avec notifications</li><li>Mes rendez-vous du jour</li><li>Saisie des fiches de prescription et ordonnances</li><li>Examens en hospitalisation (saisie et mise à jour)</li><li>Comptes rendus radio et documents d'impression</li><li>Accès pharmacie médecin pour la dispensation</li><li>Statistiques d'activité personnelle</li><li>Arrêts de travail et documents officiels</li></ul></div></div></section><section class="slide" data-n="23"><div class="content"><h2>Médecin — Aperçu</h2>
+                  <p class="small">Service 06 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/11-medecin.png" alt="Tableau de bord — Médecin"><figcaption>Tableau de bord — Médecin</figcaption></figure><figure><img src="captures/12-medecin-attente.png" alt="Patients en attente"><figcaption>Patients en attente</figcaption></figure></div></div></section><section class="slide" data-n="24"><div class="content"><h2>Médecin — Écrans & fonctionnalités</h2>
+          <p class="small">Service 06 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Patient en attente</li><li>Mes Rendez-Vous</li><li>Saisir fiche prescription</li><li>Fiche prescription (consultation)</li><li>Examen hospitalisation médecin</li></ul><ul class="screens"><li>Comptes rendus Radio</li><li>Pharmacie médecin</li><li>Mes impressions</li><li>Statistiques</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="25"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 07 / 16</span>
+            <h1>Infirmier</h1><p class="tagline">Soins et suivi paramédical</p></aside>
+          <div class="svc-body"><p class="role">Suivi des patients hospitalisés et ambulatoires : planning des soins, prescriptions, constantes.</p>
+          <ul class="feats"><li>Liste des patients et patients hospitalisés</li><li>Planning des soins</li><li>Prescriptions à exécuter</li><li>Salle d'attente et constantes</li><li>Statistiques d'activité</li></ul></div></div></section><section class="slide" data-n="26"><div class="content"><h2>Infirmier — Aperçu</h2>
+                  <p class="small">Service 07 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/13-infirmier.png" alt="Tableau de bord — Infirmier"><figcaption>Tableau de bord — Infirmier</figcaption></figure></div></div></section><section class="slide" data-n="27"><div class="content"><h2>Infirmier — Écrans & fonctionnalités</h2>
+          <p class="small">Service 07 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Liste des patients</li><li>Patients hospitalisés</li><li>Planning des soins</li><li>Prescriptions</li></ul><ul class="screens"><li>Salle d'attente</li><li>Constantes</li><li>Statistiques</li><li>Statistiques RDV</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="28"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 08 / 16</span>
+            <h1>Laboratoire</h1><p class="tagline">Technique et résultats</p></aside>
+          <div class="svc-body"><p class="role">Côté technique du laboratoire : réception des examens, saisie des résultats, gestion des intrants et connexion aux automates.</p>
+          <ul class="feats"><li>Accueil et enregistrement des patients au laboratoire</li><li>Réception des demandes d'examen</li><li>Saisie des résultats de biologie / biochimie / VS / hormones</li><li>Connexion aux automates via Easy Connect (push &amp; pull)</li><li>Gestion des intrants : stock, lots FEFO, mouvements, pertes</li><li>Comparaison activité / consommation d'intrants</li><li>Statistiques de production</li></ul></div></div></section><section class="slide" data-n="29"><div class="content"><h2>Laboratoire — Aperçu</h2>
+                  <p class="small">Service 08 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/14-laboratoire.png" alt="Tableau de bord — Laboratoire"><figcaption>Tableau de bord — Laboratoire</figcaption></figure></div></div></section><section class="slide" data-n="30"><div class="content"><h2>Laboratoire — Écrans & fonctionnalités</h2>
+          <p class="small">Service 08 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Accueil Patient (Labo)</li><li>Liste résultats retour</li><li>Résultats validés</li><li>Gestion des automates</li></ul><ul class="screens"><li>Intrants</li><li>Paramètres examens</li><li>Paramètres biochimie</li><li>Statistiques</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="31"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 09 / 16</span>
+            <h1>Biologiste</h1><p class="tagline">Validation médicale</p></aside>
+          <div class="svc-body"><p class="role">Validation et contrôle qualité des résultats biologiques avant validation finale, avec vision sur les intrants et la facturation.</p>
+          <ul class="feats"><li>Examens à valider et file de validation</li><li>Liste des examens déjà validés</li><li>Gestion des automates et paramètres des examens</li><li>Gestion des intrants (stock consommables)</li><li>Relevé de compte des prestations</li><li>Statistiques laboratoire</li></ul></div></div></section><section class="slide" data-n="32"><div class="content"><h2>Biologiste — Aperçu</h2>
+                  <p class="small">Service 09 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/15-biologiste.png" alt="Examens à valider — Biologiste"><figcaption>Examens à valider — Biologiste</figcaption></figure></div></div></section><section class="slide" data-n="33"><div class="content"><h2>Biologiste — Écrans & fonctionnalités</h2>
+          <p class="small">Service 09 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Accueil Patient</li><li>Examens à valider</li><li>Liste examens validés</li><li>Gestion des automates</li><li>Paramètres examens</li></ul><ul class="screens"><li>Paramètres biochimie</li><li>Intrants</li><li>Relevé de compte</li><li>Statistiques Labo</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="34"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 10 / 16</span>
+            <h1>Pharmacie</h1><p class="tagline">Dispensation et gestion de stock</p></aside>
+          <div class="svc-body"><p class="role">Cœur de la pharmacie : vente/dispensation, stocks en unités et boîtes, approvisionnement et inventaire.</p>
+          <ul class="feats"><li>Vente et dispensation de médicaments (mode boîte / unité)</li><li>Gestion du stock avec seuils d'alerte et mouvements tracés</li><li>Catalogue des médicaments et conditionnements</li><li>Approvisionnement : commandes et suivi fournisseurs</li><li>Mouvements manuels (entrées / sorties / ajustements)</li><li>Inventaire complet et historique des mouvements</li><li>Impression de tickets et rapports, statistiques de vente</li></ul></div></div></section><section class="slide" data-n="35"><div class="content"><h2>Pharmacie — Aperçu</h2>
+                  <p class="small">Service 10 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/16-pharmacie.png" alt="Tableau de bord — Pharmacie"><figcaption>Tableau de bord — Pharmacie</figcaption></figure></div></div></section><section class="slide" data-n="36"><div class="content"><h2>Pharmacie — Écrans & fonctionnalités</h2>
+          <p class="small">Service 10 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Gestion du stock</li><li>Médicaments</li><li>Approvisionnement</li><li>Commandes en cours</li><li>Fournisseurs</li></ul><ul class="screens"><li>Historique mouvements</li><li>Mouvements manuels</li><li>Inventaire complet</li><li>Impression / Rapports</li><li>Statistiques</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="37"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 11 / 16</span>
+            <h1>Radiologie</h1><p class="tagline">Imagerie et comptes-rendus</p></aside>
+          <div class="svc-body"><p class="role">Prise en charge des demandes d'imagerie : rendez-vous et rédaction des comptes-rendus radiologiques.</p>
+          <ul class="feats"><li>Tableau de bord et file d'activité</li><li>Mes rendez-vous du jour</li><li>Comptes-rendus radiologiques (rédaction et impression)</li><li>Statistiques d'activité</li></ul></div></div></section><section class="slide" data-n="38"><div class="content"><h2>Radiologie — Aperçu</h2>
+                  <p class="small">Service 11 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/17-radio.png" alt="Tableau de bord — Radiologie"><figcaption>Tableau de bord — Radiologie</figcaption></figure></div></div></section><section class="slide" data-n="39"><div class="content"><h2>Radiologie — Écrans & fonctionnalités</h2>
+          <p class="small">Service 11 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Tableau de bord</li><li>Mes Rendez-Vous</li><li>Comptes-rendus radio</li></ul><ul class="screens"><li>Statistiques</li><li>Guide d'utilisation</li></ul></div></div></section><section class="slide" data-n="40"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 12 / 16</span>
+            <h1>Administration &amp; Paramétrage</h1><p class="tagline">Configuration de la plateforme</p></aside>
+          <div class="svc-body"><p class="role">Paramétrage complet de l'établissement : actes, tarifs, utilisateurs, assureurs et données de base.</p>
+          <ul class="feats"><li>Paramètres entreprise : logo, en-tête, pied de page, NCC</li><li>Référentiels : actes, familles d'actes, types d'actes, affections, opérations</li><li>Tarification : tarifs généraux et tarifs conventionnés assurances</li><li>Assurances, sociétés partenaires et apporteurs d'affaires</li><li>Personnel : médecins, infirmiers, Chambres et lits</li><li>Médicaments, modes de paiement, paramètres labo / biochimie / comptes-rendus</li><li>Gestion des utilisateurs, rôles et licences par tenant</li></ul></div></div></section><section class="slide" data-n="41"><div class="content"><h2>Administration &amp; Paramétrage — Aperçu</h2>
+                  <p class="small">Service 12 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/01-dashboard-admin.png" alt="Tableau de bord administrateur"><figcaption>Tableau de bord administrateur</figcaption></figure><figure><img src="captures/02-parametres-actes.png" alt="Paramétrage des actes"><figcaption>Paramétrage des actes</figcaption></figure></div></div></section><section class="slide" data-n="42"><div class="content"><h2>Administration &amp; Paramétrage — Écrans & fonctionnalités</h2>
+          <p class="small">Service 12 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Entreprise</li><li>Actes / Familles / Types d'actes</li><li>Tarifs &amp; assurances</li><li>Socétés partenaires</li><li>Apporteurs</li><li>Médecins / Infirmiers</li></ul><ul class="screens"><li>Chambres &amp; lits</li><li>Médicaments</li><li>Modes de paiement</li><li>Paramètres Labo / Biochimie / CRendu</li><li>Licences</li></ul></div></div></section><section class="slide" data-n="43"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 13 / 16</span>
+            <h1>Licence &amp; Modules</h1><p class="tagline">Activation par tenant</p></aside>
+          <div class="svc-body"><p class="role">Système de licences par module : chaque établissement active uniquement les services dont il a besoin.</p>
+          <ul class="feats"><li>Plans de licence : trial, annuel, personnalisé</li><li>Modules activables définis par tenant</li><li>Paiement en ligne via Wave (checkout + webhook)</li><li>Simulateur Wave intégré pour les tests sans clé API</li><li>Validation des commandes par super-admin</li><li>Statut de licence exposé via API et gardes côté front</li></ul></div></div></section><section class="slide" data-n="44"><div class="content"><h2>Licence &amp; Modules — Aperçu</h2>
+                  <p class="small">Service 13 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/03-licence.png" alt="Page « Ma licence »"><figcaption>Page « Ma licence »</figcaption></figure></div></div></section><section class="slide" data-n="45"><div class="content"><h2>Licence &amp; Modules — Écrans & fonctionnalités</h2>
+          <p class="small">Service 13 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Ma licence (tenant)</li><li>Gestion des licences (super-admin)</li><li>Commandes à valider</li></ul><ul class="screens"><li>Simulateur Wave</li><li>Initialisation des plans</li><li>Garde d'accès par module</li></ul></div></div></section><section class="slide" data-n="46"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 14 / 16</span>
+            <h1>Portail Patient</h1><p class="tagline">Espace patient en ligne</p></aside>
+          <div class="svc-body"><p class="role">Portail dédié aux patients pour consulter leurs informations et documents.</p>
+          <ul class="feats"><li>Connexion patient dédiée</li><li>Consultation du dossier et des documents</li><li>Tableau de bord patient</li></ul></div></div></section><section class="slide" data-n="47"><div class="content"><h2>Portail Patient — Aperçu</h2>
+                  <p class="small">Service 14 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/19-portail.png" alt="Portail patient — connexion"><figcaption>Portail patient — connexion</figcaption></figure></div></div></section><section class="slide" data-n="48"><div class="content"><h2>Portail Patient — Écrans & fonctionnalités</h2>
+          <p class="small">Service 14 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Portail patient</li></ul><ul class="screens"><li>Dashboard patient</li></ul></div></div></section><section class="slide" data-n="49"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 15 / 16</span>
+            <h1>Hospitalisation</h1><p class="tagline">Admissions et suivi</p></aside>
+          <div class="svc-body"><p class="role">Gestion des admissions hospitalières avec chambres et lits, sécurisée par transactions MongoDB.</p>
+          <ul class="feats"><li>Admission avec code autonome HOSP-* et lien vers la consultation d'origine</li><li>Gestion des chambres et des lits</li><li>Examens hospitalisation et bilans</li><li>Écriture transactionnelle (repli refusé hors replica set)</li></ul></div></div></section><section class="slide" data-n="50"><div class="content"><h2>Hospitalisation — Aperçu</h2>
+                  <p class="small">Service 15 / 16 — captures réelles de l'application</p>
+                  <div class="shots"><figure><img src="captures/18-hospitalisation.png" alt="Gestion des hospitalisations"><figcaption>Gestion des hospitalisations</figcaption></figure></div></div></section><section class="slide" data-n="51"><div class="content"><h2>Hospitalisation — Écrans & fonctionnalités</h2>
+          <p class="small">Service 15 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Admission patient</li><li>Examens hospitalisation</li></ul><ul class="screens"><li>Bilan hospitalisation</li><li>Chambres &amp; lits</li></ul></div></div></section><section class="slide" data-n="52"><div class="service-overview">
+          <aside><span class="svc-num">SERVICE 16 / 16</span>
+            <h1>Documents &amp; Impressions</h1><p class="tagline">Bureauatique médicale</p></aside>
+          <div class="svc-body"><p class="role">Génération et impression de tous les documents officiels de l'établissement.</p>
+          <ul class="feats"><li>Factures, reçus d'actes et de pharmacie</li><li>Ordonnances et fiches de prescription</li><li>Arrêts de travail, comptes-rendus opératoires</li><li>Bordereaux, relevés de compte, états comptables</li><li>PDF (pdfkit / pdfmake / puppeteer), impression navigateur, exports Excel</li><li>Codes-barres et montants en lettres sur documents officiels</li></ul></div></div></section><section class="slide" data-n="53"><div class="content"><h2>Documents &amp; Impressions — Écrans & fonctionnalités</h2>
+          <p class="small">Service 16 / 16 — liste des écrans et modules du menu</p>
+          <div class="two-col"><ul class="screens"><li>Mes impressions</li><li>Reçus d'actes</li><li>Factures &amp; bordereaux</li></ul><ul class="screens"><li>Comptes-rendus</li><li>Arrêts de travail</li><li>Exports Excel</li></ul></div></div></section><section class="slide" data-n="54"><div class="title-slide"><div class="title-band"></div>
+          <h1>Merci</h1>
+          <p class="subtitle">Easy Medical — la gestion médicale simplifiée, service par service.</p>
+          <p class="footer">Contact : votre équipe Easy Medical</p></div></section>
+<div class="hint">← → ou molette pour naviguer • F11 pour le plein écran</div>
+<div class="nav"><button class="prev">‹</button><span class="counter"></span><button class="next">›</button></div>
+</div><script>
+const slides=[...document.querySelectorAll('.slide')];let cur=0;
+function show(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,j)=>s.classList.toggle('active',j===cur));document.querySelector('.counter').textContent=(cur+1)+' / '+slides.length;}
+document.querySelector('.prev').onclick=()=>show(cur-1);
+document.querySelector('.next').onclick=()=>show(cur+1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown')show(cur+1);if(e.key==='ArrowLeft'||e.key==='PageUp')show(cur-1);if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);});
+show(0);</script></body></html>

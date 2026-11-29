@@ -41,7 +41,7 @@ const PatientSchema = new Schema<IPatient>(
     sexe: { type: String, required: true },
     Age_partient: { type: Number, required: true },
     Date_naisse: { type: Date, required: true },
-    Code_dossier: { type: String, required: true, unique: true },
+    Code_dossier: { type: String, required: true },
     Situationgeo: { type: String, required: false },
     Reçule: { type: Date, required: false },
     Contact: { type: String, required: false },
@@ -69,5 +69,7 @@ const PatientSchema = new Schema<IPatient>(
   },
   { timestamps: true }
 );
+
+PatientSchema.index({ Code_dossier: 1, entrepriseId: 1 }, { unique: true });
 
 export const Patient: Model<IPatient> = mongoose.models.Patient || mongoose.model<IPatient>("Patient", PatientSchema);

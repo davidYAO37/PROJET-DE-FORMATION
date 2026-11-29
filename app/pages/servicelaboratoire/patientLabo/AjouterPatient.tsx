@@ -16,10 +16,9 @@ type Props = {
   show: boolean;
   onHide: () => void;
   onAdd: (patient: Patient) => void;
-  nextId: number;
 };
 
-export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
+export default function AjouterPatient({ show, onHide, onAdd }: Props) {
   const [formData, setFormData] = useState<any>({
     Nom: '',
     Prenoms: '',
@@ -27,7 +26,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
     sexe: 'Masculin',
     Contact: '',
     TarifPatient: 'Non Assuré',
-    Code_dossier: `P00${nextId}`,
+    Code_dossier: '',
     Matricule: '',
     Date_naisse: '',
     Taux: '',
@@ -55,6 +54,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [doublonPatients, setDoublonPatients] = useState<any[] | null>(null);
 
   // Charger les assurances depuis l’API
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
         sexe: 'Masculin',
         Contact: '',
         TarifPatient: 'Non Assuré',
-        Code_dossier: `P00${nextId}`,
+        Code_dossier: '',
         Matricule: '',
         Date_naisse: '',
         Taux: '',
@@ -96,8 +96,9 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
       });
       setErrorMsg(null);
       setSuccessMsg(null);
+      setDoublonPatients(null);
     }
-  }, [show, nextId]);
+  }, [show]);
 
   // Gestion des champs + logique âge ↔ dateNaissance
   const handleChange = (e: React.ChangeEvent<any>) => {
@@ -153,17 +154,19 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
       return false;
     }
 
-    // Vérification unicité Code_dossier côté API
-    try {
-      const res = await fetch(`/api/patients?Code_dossier=${encodeURIComponent(formData.Code_dossier)}`);
-      if (res.ok) {
-        const patients = await res.json();
-        if (Array.isArray(patients) && patients.length > 0) {
-          setErrorMsg('Ce code dossier existe déjà. Veuillez en choisir un autre.');
-          return false;
+    // Vérification unicité Code_dossier côté API (uniquement si un code est saisi)
+    if (formData.Code_dossier) {
+      try {
+        const res = await fetch(`/api/patients?Code_dossier=${encodeURIComponent(formData.Code_dossier)}`);
+        if (res.ok) {
+          const patients = await res.json();
+          if (Array.isArray(patients) && patients.length > 0) {
+            setErrorMsg('Ce code dossier existe déjà. Veuillez en choisir un autre.');
+            return false;
+          }
         }
-      }
-    } catch { }
+      } catch { }
+    }
 
     // Vérification des champs pour Mutualiste et Préférentiel
     if ((formData.TarifPatient === "Mutualiste" || formData.TarifPatient === "Préférentiel")) {
@@ -177,7 +180,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
     return true;
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (confirmerDoublon = false) => {
     setLoading(true);
     const isValid = await validateForm();
     if (!isValid) {
@@ -209,6 +212,10 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
         }
       });
 
+      if (confirmerDoublon) {
+        payload.confirmerDoublon = true;
+      }
+
       const response = await fetch('/api/patients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -224,7 +231,13 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
           onHide();
         }, 1500);
       } else {
-        setErrorMsg('Erreur lors de l\'ajout du patient.');
+        const errData = await response.json().catch(() => null);
+        if (response.status === 409 && errData?.code === "DOUBLON_PATIENT") {
+          setDoublonPatients(Array.isArray(errData.doublons) ? errData.doublons : []);
+          setLoading(false);
+          return;
+        }
+        setErrorMsg(errData?.error || 'Erreur lors de l\'ajout du patient.');
       }
     } catch (error) {
       setErrorMsg('Erreur réseau.');
@@ -242,6 +255,26 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
         <Modal.Body>
           {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
           {successMsg && <Alert variant="success">{successMsg}</Alert>}
+          {doublonPatients && doublonPatients.length > 0 && (
+            <Alert variant="danger">
+              <strong>Patient similaire déjà enregistré :</strong>
+              <ul className="mb-2">
+                {doublonPatients.map((p: any) => (
+                  <li key={p.Code_dossier}>
+                    {p.Code_dossier} — {p.Nom} {p.Prenoms} — {p.Contact}
+                    {p.Date_naisse ? ` — ${new Date(p.Date_naisse).toLocaleDateString('fr-FR')}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p className="mb-2">Le nom, le prénom, le contact et la date de naissance correspondent exactement à un dossier existant.</p>
+              <Button variant="danger" size="sm" onClick={() => handleSubmit(true)} disabled={loading}>
+                Créer quand même
+              </Button>{' '}
+              <Button variant="outline-secondary" size="sm" onClick={() => setDoublonPatients(null)}>
+                Annuler
+              </Button>
+            </Alert>
+          )}
           <Form>
             {/* Code Dossier & Type Visiteur */}
             <Row>
@@ -252,6 +285,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
                     name="Code_dossier"
                     value={formData.Code_dossier}
                     onChange={handleChange}
+                    placeholder="Laisser vide : code attribué automatiquement"
                   />
                 </Form.Group>
               </Col>
@@ -435,7 +469,7 @@ export default function AjouterPatient({ show, onHide, onAdd, nextId }: Props) {
           <Button variant="secondary" onClick={onHide} disabled={loading}>
             Annuler
           </Button>
-          <Button variant="success" onClick={handleSubmit} disabled={loading}>
+          <Button variant="success" onClick={() => handleSubmit()} disabled={loading}>
             {loading ? (
               <>
                 <Spinner as="span" animation="border" size="sm" /> Enregistrement...
