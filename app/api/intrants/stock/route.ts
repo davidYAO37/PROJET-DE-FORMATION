@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import {
   dateLimiteLot,
   getIntrantModels,
   rafraichirLotsPerimes,
+  withIntrants,
   ROLES_INTRANTS_LECTURE,
 } from "@/lib/intrantsService";
 
@@ -16,7 +16,7 @@ const JOURS_ALERTE_PEREMPTION = 30;
  * - valorisation : quantité restante × prix unitaire des lots.
  */
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { Intrant, LotIntrant, filter } = getIntrantModels(context);
 

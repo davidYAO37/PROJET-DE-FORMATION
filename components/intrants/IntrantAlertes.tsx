@@ -13,7 +13,7 @@ interface StockData {
 const joursRestants = (d?: string | null) =>
   d ? Math.ceil((new Date(d).getTime() - Date.now()) / 86400000) : null;
 
-export default function IntrantAlertes({ onAction }: { onAction?: (onglet: string) => void }) {
+export default function IntrantAlertes({ onAction, peutGerer = true }: { onAction?: (onglet: string) => void; peutGerer?: boolean }) {
   const [data, setData] = useState<StockData | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -48,7 +48,7 @@ export default function IntrantAlertes({ onAction }: { onAction?: (onglet: strin
 
   return (
     <>
-      <Row className="g-3 mb-3">
+      <Row className="g-2 mb-3">
         {cartes.map((c) => (
           <Col key={c.label} md={6} lg={3}>
             <Card className={`${styles.statCard} shadow-sm h-100`}>
@@ -58,7 +58,7 @@ export default function IntrantAlertes({ onAction }: { onAction?: (onglet: strin
                 </div>
                 <div>
                   <div className="text-muted small">{c.label}</div>
-                  <div className="fs-4 fw-bold" style={{ color: c.couleur }}>{c.value}</div>
+                  <div className="fs-5 fw-bold" style={{ color: c.couleur }}>{c.value}</div>
                 </div>
               </Card.Body>
             </Card>
@@ -97,9 +97,11 @@ export default function IntrantAlertes({ onAction }: { onAction?: (onglet: strin
                     <td className="text-end">{formatQte(i.seuilMinimum)}</td>
                     <td className="text-end"><Badge bg="danger">{formatQte(i.seuilMinimum - i.qteEnStock)}</Badge></td>
                     <td className="text-end">
-                      <Button size="sm" variant="outline-success" onClick={() => onAction?.("reception")}>
-                        <i className="bi bi-box-arrow-in-down me-1"></i>Réceptionner
-                      </Button>
+                      {peutGerer && (
+                        <Button size="sm" variant="outline-success" onClick={() => onAction?.("reception")}>
+                          <i className="bi bi-box-arrow-in-down me-1"></i>Réceptionner
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -131,9 +133,11 @@ export default function IntrantAlertes({ onAction }: { onAction?: (onglet: strin
                     <td>{formatDate(l.dateLimite)}</td>
                     <td className="text-center"><Badge bg="dark" className={styles.joursBadge}>{Math.abs(joursRestants(l.dateLimite) || 0)} j</Badge></td>
                     <td className="text-end">
-                      <Button size="sm" variant="outline-danger" onClick={() => onAction?.("perte")}>
-                        <i className="bi bi-trash me-1"></i>Déclarer en perte
-                      </Button>
+                      {peutGerer && (
+                        <Button size="sm" variant="outline-danger" onClick={() => onAction?.("perte")}>
+                          <i className="bi bi-trash me-1"></i>Déclarer en perte
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -167,9 +171,11 @@ export default function IntrantAlertes({ onAction }: { onAction?: (onglet: strin
                       <td>{formatDate(l.dateLimite)}</td>
                       <td className="text-center"><Badge bg={j <= 7 ? "danger" : "warning"} text={j <= 7 ? undefined : "dark"} className={styles.joursBadge}>{j} j</Badge></td>
                       <td className="text-end">
-                        <Button size="sm" variant="outline-primary" onClick={() => onAction?.("utilisation")}>
-                          <i className="bi bi-clipboard2-pulse me-1"></i>Utiliser
-                        </Button>
+                        {peutGerer && (
+                          <Button size="sm" variant="outline-primary" onClick={() => onAction?.("utilisation")}>
+                            <i className="bi bi-clipboard2-pulse me-1"></i>Utiliser
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );

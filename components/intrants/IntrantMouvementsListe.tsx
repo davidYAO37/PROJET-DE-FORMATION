@@ -12,7 +12,7 @@ const TYPE_BADGE: Record<string, { bg: string; label: string }> = {
   ajustement: { bg: "warning", label: "Ajustement" },
 };
 
-export default function IntrantMouvementsListe({ refreshKey }: { refreshKey?: number }) {
+export default function IntrantMouvementsListe({ refreshKey, peutGerer = true }: { refreshKey?: number; peutGerer?: boolean }) {
   const [mouvements, setMouvements] = useState<any[]>([]);
   const [type, setType] = useState("");
   const [debut, setDebut] = useState("");
@@ -99,10 +99,10 @@ export default function IntrantMouvementsListe({ refreshKey }: { refreshKey?: nu
                   </td>
                   <td className="text-end">
                     <Button size="sm" variant="outline-info" className="me-1" onClick={() => setDetail(m)}><i className="bi bi-eye"></i></Button>
-                    {m.statut === "valide" && (
+                    {peutGerer && m.statut === "valide" && (
                       <Button size="sm" variant="outline-danger" onClick={() => setAnnulation(m)}><i className="bi bi-arrow-counterclockwise"></i></Button>
                     )}
-                    {m.statut === "brouillon" && (
+                    {peutGerer && m.statut === "brouillon" && (
                       <Button size="sm" variant="outline-success" onClick={async () => {
                         try { await apiIntrant(`/api/intrants/mouvements/${m._id}`, { method: "PUT", body: JSON.stringify({ action: "valider" }) }); charger(); }
                         catch (e) { setErreur(e instanceof Error ? e.message : "Erreur"); }

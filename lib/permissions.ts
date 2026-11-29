@@ -80,6 +80,16 @@ export const PERMISSION_ACTIONS = [
     modules: ["comptabilite", "facturation"],
   },
   {
+    code: "intrants_lecture",
+    label: "Consulter les intrants (stock, alertes, statistiques)",
+    modules: ["laboratoire", "biologiste"],
+  },
+  {
+    code: "intrants_gestion",
+    label: "Gérer les intrants (mouvements, pertes, paramétrage)",
+    modules: ["laboratoire", "biologiste"],
+  },
+  {
     code: "gestion_utilisateurs",
     label: "Gérer les utilisateurs de l'entreprise",
     modules: [],
@@ -115,6 +125,12 @@ export const ROLE_SERVICES: Record<string, LicenceModuleCode[]> = {
 export const ROLE_ACTIONS: Record<string, string[]> = {
   admin: ["*"],
   adminsuper: ["*"],
+  // Accès intrants par défaut (lecture + gestion) : ajustable utilisateur par
+  // utilisateur via les permissions personnalisées. Reste soumis au flag
+  // tenant gestionIntrants et aux services activés par l'admin
+  // (intrantsServices).
+  biologiste: ["intrants_lecture", "intrants_gestion"],
+  technicienlabo: ["intrants_lecture", "intrants_gestion"],
 };
 
 /** Page d'accueil par service, pour la redirection après connexion. */

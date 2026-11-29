@@ -14,6 +14,8 @@ export interface IRegleComparaisonIntrant extends Document {
   familleActe?: string;
   /** Consommation théorique par analyse, en unité de stock de l'intrant. */
   consommationTheorique: number;
+  /** Unité affichée pour la consommation (défaut : uniteStock de l'intrant). */
+  uniteConsommation?: string;
   dateEffet?: Date;
   actif: boolean;
   entrepriseId?: string;
@@ -27,6 +29,7 @@ const RegleComparaisonIntrantSchema = new Schema<IRegleComparaisonIntrant>({
   prestation: { type: String, trim: true, maxlength: 250 },
   familleActe: { type: String, trim: true, maxlength: 150 },
   consommationTheorique: { type: Number, required: true, min: 0 },
+  uniteConsommation: { type: String, trim: true, maxlength: 30 },
   dateEffet: { type: Date },
   actif: { type: Boolean, default: true },
   entrepriseId: { type: String },

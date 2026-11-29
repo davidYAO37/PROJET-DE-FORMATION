@@ -1,7 +1,17 @@
 import mongoose from "mongoose";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getTenantModel } from "@/lib/tenantModels";
-import { getTenantFilter, type TenantContext } from "@/lib/withTenant";
+import {
+  getTenantFilter,
+  withTenant,
+  type TenantContext,
+  type WithTenantOptions,
+  type WithTenantResult,
+} from "@/lib/withTenant";
+import { db } from "@/db/mongoConnect";
+import { Entreprise } from "@/models/entreprise";
+import { User } from "@/models/users.model";
+import { getUserPermissions } from "@/lib/permissions";
 import type { IIntrant } from "@/models/intrants/Intrant";
 import type { ILotIntrant } from "@/models/intrants/LotIntrant";
 import type { ILigneMouvementIntrant, IMouvementIntrant, TypeMouvementIntrant } from "@/models/intrants/MouvementIntrant";
@@ -43,6 +53,124 @@ export function getIntrantModels(context: TenantContext) {
     RegleComparaison: getTenantModel<IRegleComparaisonIntrant>(context.connection, "RegleComparaisonIntrant"),
     filter: getTenantFilter(context),
   };
+}
+
+export type NiveauIntrants = "admin" | "gestion" | "lecture";
+
+export interface IntrantsAcces {
+  /** gestionIntrants activé par le super-admin pour l'entreprise. */
+  actif: boolean;
+  /** Services autorisés par l'admin du tenant ("laboratoire" | "biologiste"). */
+  services: string[];
+  /** Vrai si l'utilisateur courant peut utiliser le module. */
+  autorise: boolean;
+  /** Niveau d'accès : "admin" (gestion complète), "gestion" ou "lecture". */
+  niveau: NiveauIntrants | null;
+  /** Raison du refus pour les non-autorisés (null si autorisé). */
+  motif: "desactive" | "service" | "action" | null;
+}
+
+/**
+ * Évalue l'accès aux intrants sans bloquer (utilisé par GET /api/intrants/statut).
+ * Règles :
+ * - Personne (admin inclus) n'a accès tant que gestionIntrants est désactivé ;
+ * - admin / adminsuper : niveau "admin" quand le module est actif ;
+ * - sinon : gestionIntrants requis, au moins un service de l'utilisateur dans
+ *   intrantsServices, puis niveau selon les actions : "intrants_gestion"
+ *   (implies lecture) ou "intrants_lecture".
+ */
+export async function evaluerAccesIntrants(context: TenantContext): Promise<IntrantsAcces> {
+  let actif = false;
+  let services: string[] = [];
+  if (context.entrepriseId) {
+    await db();
+    const entreprise = await Entreprise.findById(context.entrepriseId)
+      .select("gestionIntrants intrantsServices")
+      .lean();
+    actif = entreprise?.gestionIntrants === true;
+    services = Array.isArray(entreprise?.intrantsServices) ? entreprise.intrantsServices : [];
+  }
+
+  const type = context.user?.type || "";
+  const isAdmin = type === "admin" || type === "adminsuper";
+  if (isAdmin) {
+    return {
+      actif,
+      services,
+      autorise: actif,
+      niveau: actif ? "admin" : null,
+      motif: actif ? null : "desactive",
+    };
+  }
+  if (!actif) return { actif, services, autorise: false, niveau: null, motif: "desactive" };
+
+  await db();
+  const dbUser = await User.findById(context.user.userId).select("type permissions").lean();
+  const perms = getUserPermissions(dbUser || {});
+  const serviceOk = perms.services.some((s) => services.includes(s));
+  if (!serviceOk) return { actif, services, autorise: false, niveau: null, motif: "service" };
+
+  const actions = perms.actions;
+  const gestion = actions.includes("*") || actions.includes("intrants_gestion");
+  const lecture = gestion || actions.includes("intrants_lecture");
+  if (!lecture) return { actif, services, autorise: false, niveau: null, motif: "action" };
+  return { actif, services, autorise: true, niveau: gestion ? "gestion" : "lecture", motif: null };
+}
+
+/**
+ * Variante bloquante : retourne une réponse 403 ou null si l'accès est accordé.
+ * `niveauRequis` : "lecture" (consultation) ou "gestion" (mouvements,
+ * paramétrage). Le niveau "admin" satisfait toujours la gestion.
+ */
+export async function checkAccesIntrants(
+  context: TenantContext,
+  niveauRequis: "lecture" | "gestion" = "lecture"
+): Promise<NextResponse | null> {
+  const acces = await evaluerAccesIntrants(context);
+  if (!acces.autorise) {
+    const message =
+      acces.motif === "desactive"
+        ? "La gestion des intrants n'est pas activée pour cette entreprise."
+        : acces.motif === "service"
+          ? "Votre service n'est pas autorisé à accéder aux intrants."
+          : "Vous n'êtes pas autorisé à accéder aux intrants.";
+    return NextResponse.json(
+      { success: false, error: message, code: "INTRANTS_ACCES_REFUSE", motif: acces.motif },
+      { status: 403 }
+    );
+  }
+  if (niveauRequis === "gestion" && acces.niveau !== "gestion" && acces.niveau !== "admin") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Accès réservé à la gestion des intrants (lecture seule pour votre compte).",
+        code: "INTRANTS_ACCES_REFUSE",
+        motif: "lecture_seule",
+      },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+/**
+ * withTenant + contrôle d'accès intrants (flag tenant + service + niveau
+ * lecture/gestion). À utiliser pour toutes les routes /api/intrants/*.
+ * Le niveau requis est déduit des rôles passés : ROLES_INTRANTS_LECTURE →
+ * lecture, ROLES_INTRANTS_MOUVEMENT / ROLES_INTRANTS_PARAMETRAGE → gestion.
+ */
+export async function withIntrants(
+  req: NextRequest,
+  allowedRoles?: string[],
+  options?: WithTenantOptions
+): Promise<WithTenantResult> {
+  const { context, response } = await withTenant(req, allowedRoles, options);
+  if (!context) return { context: null, response };
+  const niveauRequis =
+    allowedRoles === ROLES_INTRANTS_LECTURE ? "lecture" : "gestion";
+  const denied = await checkAccesIntrants(context, niveauRequis);
+  if (denied) return { context: null, response: denied };
+  return { context, response: null };
 }
 
 const isObjectId = (id: unknown): id is string =>

@@ -151,6 +151,7 @@ export default function IntrantMouvementForm({ type, onEnregistre }: { type: Typ
           <Col md={type === "entree" ? 4 : 7}><Form.Label>Observation</Form.Label><Form.Control value={observation} onChange={(e) => setObservation(e.target.value)} /></Col>
         </Row>
 
+        <div className="table-responsive">
         <Table size="sm" className="align-middle">
           <thead className="table-light">
             <tr>
@@ -205,8 +206,9 @@ export default function IntrantMouvementForm({ type, onEnregistre }: { type: Typ
             })}
           </tbody>
         </Table>
+        </div>
 
-        <div className="d-flex gap-2">
+        <div className="d-flex flex-wrap gap-2">
           <Button variant="outline-secondary" size="sm" onClick={() => setLignes([...lignes, ligneVide()])}>
             <i className="bi bi-plus-lg me-1"></i>Ligne
           </Button>

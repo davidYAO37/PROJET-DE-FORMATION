@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import {
   getIntrantModels,
   isObjectId,
+  withIntrants,
   ROLES_INTRANTS_LECTURE,
   ROLES_INTRANTS_PARAMETRAGE,
 } from "@/lib/intrantsService";
 
 // GET - Règles de comparaison (intrant ↔ analyse), uniquement statistiques
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { RegleComparaison, Intrant, filter } = getIntrantModels(context);
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
 // POST - Créer une règle : { intrantId, idActe | prestation | familleActe, consommationTheorique }
 export async function POST(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { RegleComparaison, Intrant, filter } = getIntrantModels(context);
 
@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
       prestation: String(body.prestation || "").trim() || undefined,
       familleActe: String(body.familleActe || "").trim() || undefined,
       consommationTheorique: Number(body.consommationTheorique),
+      uniteConsommation: String(body.uniteConsommation || "").trim() || undefined,
       dateEffet: body.dateEffet ? new Date(body.dateEffet) : undefined,
       actif: true,
     });

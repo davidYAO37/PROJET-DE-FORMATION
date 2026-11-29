@@ -23,7 +23,7 @@ export interface TenantContext {
   isSharedConnection: boolean;
 }
 
-type WithTenantResult =
+export type WithTenantResult =
   | { context: TenantContext; response: null }
   | { context: null; response: NextResponse };
 

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant, getTenantFilter } from "@/lib/withTenant";
-import { getIntrantModels, ROLES_INTRANTS_LECTURE, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
+import { getTenantFilter } from "@/lib/withTenant";
+import { getIntrantModels, withIntrants, ROLES_INTRANTS_LECTURE, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
 
 const auteur = (req: NextRequest, context: any) =>
   req.headers.get("x-user-name") || context.user?.email || "Système";
 
 // GET - Catalogue des intrants (q, categorie, actif, ids)
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { Intrant, filter } = getIntrantModels(context);
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 
 // POST - Créer un intrant au catalogue
 export async function POST(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { Intrant, filter } = getIntrantModels(context);
 

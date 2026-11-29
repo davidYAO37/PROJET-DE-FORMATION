@@ -12,6 +12,7 @@ import ListeResultatValides from '@/app/pages/ResultatValides/page';
 import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
 const menu = [
     { label: 'Tableau de bord', path: '/pages/servicelaboratoire/tlaboratoire', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
     { label: 'Statistiques', path: '/pages/servicelaboratoire/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-primary"></i> },
@@ -29,6 +30,8 @@ const menu = [
 export default function SidebarLabo() {
     const pathname = usePathname();
     const router = useRouter();
+    const { autorise: intrantsAutorise } = useIntrantsAcces();
+    const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
     const [open, setOpen] = useState(false);
     const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
     const [user, setUser] = useState('');
@@ -155,7 +158,7 @@ export default function SidebarLabo() {
                 <hr className="sidebar-separator-medical" />
                 <SidebarBlockOverlay module="laboratoire">
                 <Nav className="flex-column px-3">
-                    {menu.map((item, index) => (
+                    {menuVisible.map((item, index) => (
                         <Nav.Item key={index} className="mb-2">
                             {item.label === 'Paramètres Examens' ? (
                                 <a

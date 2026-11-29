@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
-import { getIntrantModels, ROLES_INTRANTS_LECTURE } from "@/lib/intrantsService";
+import { getIntrantModels, withIntrants, ROLES_INTRANTS_LECTURE } from "@/lib/intrantsService";
 import { accentInsensitiveRegex } from "@/lib/searchText";
 import type { ILignePrestation } from "@/models/lignePrestation";
 
@@ -17,7 +16,7 @@ import type { ILignePrestation } from "@/models/lignePrestation";
  *   ecart       = utilise − theorique
  */
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { RegleComparaison, Intrant, MouvementIntrant, filter } = getIntrantModels(context);
   const LignePrestation = getTenantModel<ILignePrestation>(context.connection, "LignePrestation");

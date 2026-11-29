@@ -12,6 +12,7 @@ import ListeResultatValides from '@/app/pages/ResultatValides/page';
 import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
 
 
 
@@ -32,6 +33,8 @@ const menu = [
 export default function SidebarBiologiste() {
     const pathname = usePathname();
     const router = useRouter();
+    const { autorise: intrantsAutorise } = useIntrantsAcces();
+    const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
     const [open, setOpen] = useState(false);
     const [nbAValider, setNbAValider] = useState(0);
 
@@ -134,7 +137,7 @@ export default function SidebarBiologiste() {
                 <hr className="sidebar-separator-medical" />
                 <SidebarBlockOverlay module="biologiste">
                 <Nav className="flex-column px-3">
-                    {menu.map((item, index) => (
+                    {menuVisible.map((item, index) => (
                         <Nav.Item key={index} className="mb-2">
                             {item.label === 'Paramètres Examens' ? (
                                 <a

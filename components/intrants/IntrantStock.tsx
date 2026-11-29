@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Col, Row, Spinner, Table } from "react-bootstrap";
-import { apiIntrant, formatDate, formatMontant, formatQte } from "./api";
+import { apiIntrant, formatMontant, formatQte } from "./api";
 import styles from "./intrants.module.css";
 
 interface StockData {
@@ -45,46 +45,20 @@ export default function IntrantStock() {
 
   return (
     <>
-      <Row className="g-3 mb-3">
+      <Row className="g-2 mb-3">
         {cartes.map((c) => (
-          <Col key={c.label} md>
+          <Col key={c.label} xs={6} md>
             <Card className={`${styles.statCard} shadow-sm h-100`}>
               <Card.Body className="d-flex align-items-center gap-3">
                 <div className={styles.statIcon} style={{ background: c.fond, color: c.couleur }}>
                   <i className={`bi ${c.icon}`}></i>
                 </div>
-                <div><div className="text-muted small">{c.label}</div><div className="fs-5 fw-bold" style={{ color: c.couleur }}>{c.value}</div></div>
+                <div><div className="text-muted small">{c.label}</div><div className="fs-6 fw-bold" style={{ color: c.couleur }}>{c.value}</div></div>
               </Card.Body>
             </Card>
           </Col>
         ))}
       </Row>
-
-      {(alertes.sousSeuil.length > 0 || alertes.perimes.length > 0 || alertes.prochesPeremption.length > 0) && (
-        <Card className={`${styles.panel} mb-3`}>
-          <Card.Header className={styles.panelHeader}><h6 className="mb-0"><i className="bi bi-bell me-2 text-warning"></i>Alertes</h6></Card.Header>
-          <Card.Body>
-            {alertes.sousSeuil.length > 0 && (
-              <Alert variant="danger" className="py-2">
-                <strong>Sous le seuil :</strong>{" "}
-                {alertes.sousSeuil.map((i) => `${i.designation} (${formatQte(i.qteEnStock)} / ${formatQte(i.seuilMinimum)} ${i.uniteStock})`).join(" — ")}
-              </Alert>
-            )}
-            {alertes.perimes.length > 0 && (
-              <Alert variant="dark" className="py-2">
-                <strong>Lots périmés :</strong>{" "}
-                {alertes.perimes.map((l) => `${l.designation} lot ${l.numeroLot} (${formatQte(l.qteRestante)}, ${formatDate(l.dateLimite)})`).join(" — ")}
-              </Alert>
-            )}
-            {alertes.prochesPeremption.length > 0 && (
-              <Alert variant="warning" className="py-2 mb-0">
-                <strong>Péremption proche :</strong>{" "}
-                {alertes.prochesPeremption.map((l) => `${l.designation} lot ${l.numeroLot} (${formatDate(l.dateLimite)})`).join(" — ")}
-              </Alert>
-            )}
-          </Card.Body>
-        </Card>
-      )}
 
       <Card className={styles.panel}>
         <Card.Header className={`${styles.panelHeader} d-flex align-items-center gap-2`}>

@@ -19,7 +19,7 @@ const vide = {
   delaiApresOuvertureJours: "", conservation: "", fournisseur: "", prixAchat: 0,
 };
 
-export default function IntrantCatalogue() {
+export default function IntrantCatalogue({ peutGerer = true }: { peutGerer?: boolean }) {
   const [intrants, setIntrants] = useState<Intrant[]>([]);
   const [recherche, setRecherche] = useState("");
   const [filtreCategorie, setFiltreCategorie] = useState("");
@@ -104,15 +104,19 @@ export default function IntrantCatalogue() {
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Form.Select>
         <Form.Check label="Inactifs inclus" checked={voirInactifs} onChange={(e) => setVoirInactifs(e.target.checked)} />
-        <Button variant="outline-success" onClick={async () => {
-          try {
-            const r = await apiIntrant("/api/intrants/init", { method: "POST", body: "{}" });
-            setErreur("");
-            alert(r.message);
-            charger();
-          } catch (e) { setErreur(e instanceof Error ? e.message : "Erreur"); }
-        }}><i className="bi bi-magic me-1"></i>Catalogue par défaut</Button>
-        <Button variant="primary" onClick={ouvrirCreation}><i className="bi bi-plus-lg me-1"></i>Nouvel intrant</Button>
+        {peutGerer && (
+          <>
+            <Button variant="outline-success" onClick={async () => {
+              try {
+                const r = await apiIntrant("/api/intrants/init", { method: "POST", body: "{}" });
+                setErreur("");
+                alert(r.message);
+                charger();
+              } catch (e) { setErreur(e instanceof Error ? e.message : "Erreur"); }
+            }}><i className="bi bi-magic me-1"></i>Catalogue par défaut</Button>
+            <Button variant="primary" onClick={ouvrirCreation}><i className="bi bi-plus-lg me-1"></i>Nouvel intrant</Button>
+          </>
+        )}
       </Card.Header>
       <Card.Body className="p-0">
         {erreur && <Alert variant="danger" className="m-3">{erreur}</Alert>}
@@ -138,10 +142,14 @@ export default function IntrantCatalogue() {
                     <td>{i.suiviLot ? <Badge bg="info">Lot</Badge> : <Badge bg="secondary">Global</Badge>}</td>
                     <td>{i.actif ? <Badge bg="success">Actif</Badge> : <Badge bg="secondary">Inactif</Badge>}</td>
                     <td className="text-end">
-                      <Button size="sm" variant="outline-primary" className="me-1" onClick={() => ouvrirEdition(i)}><i className="bi bi-pencil"></i></Button>
-                      <Button size="sm" variant={i.actif ? "outline-danger" : "outline-success"} onClick={() => basculerActif(i)}>
-                        <i className={`bi ${i.actif ? "bi-archive" : "bi-arrow-counterclockwise"}`}></i>
-                      </Button>
+                      {peutGerer && (
+                        <>
+                          <Button size="sm" variant="outline-primary" className="me-1" onClick={() => ouvrirEdition(i)}><i className="bi bi-pencil"></i></Button>
+                          <Button size="sm" variant={i.actif ? "outline-danger" : "outline-success"} onClick={() => basculerActif(i)}>
+                            <i className={`bi ${i.actif ? "bi-archive" : "bi-arrow-counterclockwise"}`}></i>
+                          </Button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
-import { getIntrantModels, isObjectId, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
+import { getIntrantModels, isObjectId, withIntrants, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
 
 // PUT - Modifier une règle de comparaison
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
-  const { RegleComparaison, filter } = getIntrantModels(context);
+  const { RegleComparaison, Intrant, filter } = getIntrantModels(context);
 
   try {
     const { id } = await params;
     const body = await req.json();
     const update: Record<string, any> = {};
+    if (body.intrantId !== undefined) {
+      if (!isObjectId(body.intrantId)) {
+        return NextResponse.json({ success: false, error: "Intrant invalide." }, { status: 400 });
+      }
+      const intrant = await Intrant.findOne({ _id: body.intrantId, ...filter }).select("_id").lean();
+      if (!intrant) return NextResponse.json({ success: false, error: "Intrant introuvable." }, { status: 404 });
+      update.intrantId = body.intrantId;
+    }
     if (body.idActe !== undefined) update.idActe = isObjectId(body.idActe) ? body.idActe : null;
     if (body.prestation !== undefined) update.prestation = String(body.prestation || "").trim() || null;
     if (body.familleActe !== undefined) update.familleActe = String(body.familleActe || "").trim() || null;
@@ -21,6 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
       update.consommationTheorique = Number(body.consommationTheorique);
     }
+    if (body.uniteConsommation !== undefined) update.uniteConsommation = String(body.uniteConsommation || "").trim() || null;
     if (body.dateEffet !== undefined) update.dateEffet = body.dateEffet ? new Date(body.dateEffet) : null;
     if (body.actif !== undefined) update.actif = !!body.actif;
 
@@ -35,7 +43,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // DELETE - Supprimer une règle (sans impact sur le stock)
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { RegleComparaison, filter } = getIntrantModels(context);
 

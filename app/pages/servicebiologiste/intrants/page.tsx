@@ -1,5 +1,10 @@
 import GestionIntrant from "@/components/intrants/GestionIntrant";
+import IntrantModuleGuard from "@/components/intrants/IntrantModuleGuard";
 
 export default function Page() {
-  return <GestionIntrant />;
+  return (
+    <IntrantModuleGuard>
+      <GestionIntrant />
+    </IntrantModuleGuard>
+  );
 }

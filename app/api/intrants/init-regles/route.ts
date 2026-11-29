@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
-import { getIntrantModels, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
+import { getIntrantModels, withIntrants, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
 import { REGLES_COMPARAISON_DEFAUT } from "@/lib/intrantsDefaut";
-import { accentInsensitiveRegex } from "@/lib/searchText";
+import { normalizeText } from "@/lib/searchText";
 import type { IActeClinique } from "@/models/acteclinique";
 
 /**
@@ -14,7 +13,7 @@ import type { IActeClinique } from "@/models/acteclinique";
  * - Idempotent : une règle (intrantId + prestation) déjà existante est ignorée.
  */
 export async function POST(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { Intrant, RegleComparaison, filter } = getIntrantModels(context);
   const ActeClinique = getTenantModel<IActeClinique>(context.connection, "ActeClinique");
@@ -28,13 +27,15 @@ export async function POST(req: NextRequest) {
     const deja = new Set(reglesExistantes.map((r: any) => `${r.intrantId}|${r.prestation || ""}`));
 
     // Actes biologiques du tenant, indexés par designation normalisée.
-    const actesBio = await ActeClinique.find({ ...filter, lettreCle: "B" })
+    // Pas de filtre tenant : ActeClinique n'a pas de champ entrepriseId
+    // (la collection est déjà isolée par connexion).
+    const actesBio = await ActeClinique.find({ lettreCle: "B" })
       .select("designationacte")
       .lean();
-    const trouverActe = (nom: string) =>
-      actesBio.find((a: any) =>
-        accentInsensitiveRegex(nom).source === accentInsensitiveRegex(a.designationacte).source
-      )?._id;
+    const trouverActe = (nom: string) => {
+      const cible = normalizeText(nom);
+      return actesBio.find((a: any) => normalizeText(a.designationacte) === cible && cible)?._id;
+    };
 
     let crees = 0;
     let ignores = 0;

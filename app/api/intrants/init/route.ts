@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
-import { getIntrantModels, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
+import { getIntrantModels, withIntrants, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
 import { INTRANTS_DEFAUT } from "@/lib/intrantsDefaut";
 
 const auteur = (req: NextRequest, context: any) =>
@@ -11,7 +10,7 @@ const auteur = (req: NextRequest, context: any) =>
  * Idempotent : les références déjà présentes sont ignorées.
  */
 export async function POST(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { Intrant, filter } = getIntrantModels(context);
 

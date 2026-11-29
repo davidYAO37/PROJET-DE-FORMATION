@@ -33,6 +33,7 @@ export default function AjouterEntreprise({
   const [appliquerTaxeHonoraireMedecin, setAppliquerTaxeHonoraireMedecin] = useState(true);
   const [appliquerTaxeHonoraireApporteur, setAppliquerTaxeHonoraireApporteur] = useState(false);
   const [portailPatient, setPortailPatient] = useState(false);
+  const [gestionIntrants, setGestionIntrants] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleNomSocieteChange = (value: string) => {
@@ -73,6 +74,7 @@ export default function AjouterEntreprise({
       formData.append("appliquerTaxeHonoraireMedecin", String(appliquerTaxeHonoraireMedecin));
       formData.append("appliquerTaxeHonoraireApporteur", String(appliquerTaxeHonoraireApporteur));
       formData.append("portailPatient", String(portailPatient));
+      formData.append("gestionIntrants", String(gestionIntrants));
 
       if (LogoEFile) {
         formData.append("logoFile", LogoEFile);
@@ -101,6 +103,7 @@ export default function AjouterEntreprise({
         setTravailleAvecApporteur(false);
         setAppliquerTaxeHonoraireMedecin(true);
         setPortailPatient(false);
+        setGestionIntrants(false);
         onHide();
       }
     } catch (error) {
@@ -285,6 +288,22 @@ export default function AjouterEntreprise({
                           Activé = les patients de cette entreprise peuvent se connecter au portail
                           (consultation du dossier, résultats, demandes de rendez-vous) et
                           l&apos;entreprise apparaît dans la liste des établissements du portail.
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="gestion-intrants-switch"
+                          label="Activer la gestion des intrants laboratoire"
+                          checked={gestionIntrants}
+                          onChange={(e) => setGestionIntrants(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = le module intrants (réactifs, kits, consommables) est disponible
+                          pour cette entreprise. L&apos;admin du tenant choisit ensuite les services
+                          autorisés et les utilisateurs ayant accès.
                         </Form.Text>
                       </Form.Group>
                     </Col>

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import {
   annulerMouvement,
   appliquerMouvement,
   getIntrantModels,
   intrantErrorResponse,
+  withIntrants,
   ROLES_INTRANTS_LECTURE,
   ROLES_INTRANTS_MOUVEMENT,
 } from "@/lib/intrantsService";
@@ -14,7 +14,7 @@ const auteur = (req: NextRequest, context: any) =>
 
 // GET - Détail d'un bon
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { MouvementIntrant, filter } = getIntrantModels(context);
 
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * { action: "annuler", motifAnnulation } inverse un bon validé (traçabilité conservée).
  */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_MOUVEMENT);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_MOUVEMENT);
   if (!context) return response;
   const { MouvementIntrant, filter } = getIntrantModels(context);
 

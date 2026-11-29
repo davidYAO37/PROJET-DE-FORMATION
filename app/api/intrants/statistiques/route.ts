@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import {
   dateLimiteLot,
   getIntrantModels,
   rafraichirLotsPerimes,
+  withIntrants,
   ROLES_INTRANTS_LECTURE,
 } from "@/lib/intrantsService";
 
@@ -13,7 +13,7 @@ import {
  * Sépare clairement les utilisations (consommation) des pertes et des entrées.
  */
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { MouvementIntrant, Intrant, LotIntrant, filter } = getIntrantModels(context);
 

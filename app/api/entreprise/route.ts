@@ -51,6 +51,8 @@ export async function POST(req: NextRequest) {
     // utiliser le portail patient. `modules: []` signifie "tous les modules",
     // donc pour le refuser on stocke la liste explicite sans "portail_patient".
     const portailPatient = formData.get("portailPatient") === "true";
+    // Module intrants : opt-in strict, activé uniquement par le super-admin.
+    const gestionIntrants = formData.get("gestionIntrants") === "true";
     const modules = portailPatient
       ? []
       : ALL_MODULE_CODES.filter((code) => code !== "portail_patient");
@@ -127,6 +129,7 @@ export async function POST(req: NextRequest) {
       travailleAvecApporteur,
       appliquerTaxeHonoraireMedecin,
       appliquerTaxeHonoraireApporteur,
+      gestionIntrants,
       modules,
       dbName,
       mongoUri,

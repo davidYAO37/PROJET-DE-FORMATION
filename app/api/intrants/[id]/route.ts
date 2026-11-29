@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
-import { getIntrantModels, ROLES_INTRANTS_LECTURE, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
+import { getIntrantModels, withIntrants, ROLES_INTRANTS_LECTURE, ROLES_INTRANTS_PARAMETRAGE } from "@/lib/intrantsService";
 
 const auteur = (req: NextRequest, context: any) =>
   req.headers.get("x-user-name") || context.user?.email || "Système";
 
 // GET - Détail d'un intrant + ses lots
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { Intrant, LotIntrant, filter } = getIntrantModels(context);
 
@@ -25,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // PUT - Modifier la fiche catalogue (jamais qteEnStock : passer par les mouvements)
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { Intrant, filter } = getIntrantModels(context);
 
@@ -70,7 +69,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // DELETE - Désactive l'intrant (suppression physique seulement sans stock ni mouvement)
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_PARAMETRAGE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_PARAMETRAGE);
   if (!context) return response;
   const { Intrant, MouvementIntrant, filter } = getIntrantModels(context);
 

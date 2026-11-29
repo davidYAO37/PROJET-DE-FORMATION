@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
 import {
   getIntrantModels,
   isObjectId,
   rafraichirLotsPerimes,
+  withIntrants,
   ROLES_INTRANTS_LECTURE,
   ROLES_INTRANTS_MOUVEMENT,
 } from "@/lib/intrantsService";
@@ -17,7 +17,7 @@ const auteur = (req: NextRequest, context: any) =>
  * trié FEFO : date limite la plus proche en premier).
  */
 export async function GET(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_LECTURE);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_LECTURE);
   if (!context) return response;
   const { LotIntrant, Intrant, filter } = getIntrantModels(context);
 
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
 
 // PUT - Ouvrir un lot (date d'ouverture + limite d'utilisation) ou le bloquer/débloquer
 export async function PUT(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES_INTRANTS_MOUVEMENT);
+  const { context, response } = await withIntrants(req, ROLES_INTRANTS_MOUVEMENT);
   if (!context) return response;
   const { LotIntrant, Intrant, filter } = getIntrantModels(context);
 

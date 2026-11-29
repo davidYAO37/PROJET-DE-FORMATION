@@ -21,6 +21,8 @@ export interface Entreprise {
   travailleAvecApporteur?: boolean;
   appliquerTaxeHonoraireMedecin?: boolean;
   appliquerTaxeHonoraireApporteur?: boolean;
+  gestionIntrants?: boolean;
+  intrantsServices?: string[];
 
   // Licence
   licenceType?: LicenceType;

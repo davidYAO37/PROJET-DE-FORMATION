@@ -32,6 +32,15 @@ export interface IEntreprise extends Document {
   // Applique la retenue de 7,5 % sur les honoraires apporteurs (bordereaux)
   appliquerTaxeHonoraireApporteur?: boolean;
 
+  // Gestion des intrants laboratoire : activable uniquement par le super-admin.
+  // Désactivé par défaut (opt-in) : aucune donnée ni menu n'est exposé.
+  gestionIntrants?: boolean;
+  // Services autorisés à accéder aux intrants quand gestionIntrants est actif
+  // (codes service : "laboratoire" = technicienlabo, "biologiste" = biologiste).
+  // Choisi par l'admin du tenant ; affine ensuite par utilisateur via
+  // les actions "intrants_lecture" / "intrants_gestion" des permissions.
+  intrantsServices?: string[];
+
   // Licence
   licenceType?: LicenceType;
   licencePlan?: string;
@@ -82,6 +91,10 @@ const EntrepriseSchema = new Schema<IEntreprise>(
     appliquerTaxeHonoraireMedecin: { type: Boolean, default: true },
     // Désactivé par défaut : les bordereaux apporteurs historiques n'avaient pas de retenue
     appliquerTaxeHonoraireApporteur: { type: Boolean, default: false },
+    // Opt-in strict : le module intrants reste invisible tant que le
+    // super-admin ne l'a pas activé pour l'entreprise.
+    gestionIntrants: { type: Boolean, default: false },
+    intrantsServices: { type: [String], default: [] },
 
     // Licence
     licenceType: {

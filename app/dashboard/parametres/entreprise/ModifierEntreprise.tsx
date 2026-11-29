@@ -31,6 +31,7 @@ export default function ModifierEntreprise({
   const [appliquerTaxeHonoraireMedecin, setAppliquerTaxeHonoraireMedecin] = useState(true);
   const [appliquerTaxeHonoraireApporteur, setAppliquerTaxeHonoraireApporteur] = useState(false);
   const [cleConnect, setCleConnect] = useState("");
+  const [gestionIntrants, setGestionIntrants] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,6 +61,7 @@ export default function ModifierEntreprise({
       setAppliquerTaxeHonoraireMedecin(entreprise?.appliquerTaxeHonoraireMedecin !== false);
       setAppliquerTaxeHonoraireApporteur(entreprise?.appliquerTaxeHonoraireApporteur === true);
       setCleConnect(entreprise?.cleConnect ?? "");
+      setGestionIntrants(entreprise?.gestionIntrants === true);
 
       // Configurer le preview du logo existant
       if (entreprise.LogoE) {
@@ -98,6 +100,7 @@ export default function ModifierEntreprise({
       formData.append("appliquerTaxeHonoraireMedecin", String(appliquerTaxeHonoraireMedecin));
       formData.append("appliquerTaxeHonoraireApporteur", String(appliquerTaxeHonoraireApporteur));
       formData.append("cleConnect", cleConnect);
+      formData.append("gestionIntrants", String(gestionIntrants));
 
       // Ajouter le fichier seulement si un nouveau fichier est sélectionné
       if (LogoEFile) {
@@ -261,6 +264,22 @@ export default function ModifierEntreprise({
                         <Form.Text className="text-muted">
                           Activé = une retenue de 7,5% est déduite sur les bordereaux d&apos;honoraires apporteurs.
                           Désactivé = la part apporteur est payée sans retenue.
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="gestion-intrants-switch-edit"
+                          label="Activer la gestion des intrants laboratoire"
+                          checked={gestionIntrants}
+                          onChange={(e) => setGestionIntrants(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = le module intrants (réactifs, kits, consommables) est disponible
+                          pour cette entreprise. L&apos;admin du tenant choisit ensuite les services
+                          autorisés et les utilisateurs ayant accès.
                         </Form.Text>
                       </Form.Group>
                     </Col>

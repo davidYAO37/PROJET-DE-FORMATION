@@ -56,12 +56,12 @@ export default function IntrantStatistiques() {
       {erreur && <Alert variant="danger">{erreur}</Alert>}
       {data && (
         <>
-          <Row className="g-3 mb-3">
+          <Row className="g-2 mb-3">
             {cartes.map((c) => (
-              <Col key={c.label} md>
+              <Col key={c.label} xs={6} md>
                 <Card className={`${styles.statCard} shadow-sm h-100`}><Card.Body>
                   <div className={`small text-${c.couleur}`}>{c.label}</div>
-                  <div className="fs-5 fw-bold">{c.value}</div>
+                  <div className="fs-6 fw-bold">{c.value}</div>
                   <div className="small text-muted">{c.sous}</div>
                 </Card.Body></Card>
               </Col>

@@ -64,6 +64,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const appliquerTaxeHonoraireApporteurRaw = formData.get("appliquerTaxeHonoraireApporteur") as string | null;
       const appliquerTaxeHonoraireApporteur = appliquerTaxeHonoraireApporteurRaw !== null ? appliquerTaxeHonoraireApporteurRaw === "true" : undefined;
       const cleConnectRaw = formData.get("cleConnect") as string | null;
+      const gestionIntrantsRaw = formData.get("gestionIntrants") as string | null;
+      const gestionIntrants = gestionIntrantsRaw !== null ? gestionIntrantsRaw === "true" : undefined;
       const logoFile = formData.get("logoFile") as File | null;
 
       let logoPath = LogoE; // Par défaut, garde le chemin existant
@@ -101,6 +103,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (typeof appliquerTaxeHonoraireMedecin !== "undefined") updateData.appliquerTaxeHonoraireMedecin = appliquerTaxeHonoraireMedecin;
       if (typeof appliquerTaxeHonoraireApporteur !== "undefined") updateData.appliquerTaxeHonoraireApporteur = appliquerTaxeHonoraireApporteur;
       if (cleConnectRaw !== null) updateData.cleConnect = cleConnectRaw.trim() || null;
+      if (typeof gestionIntrants !== "undefined") updateData.gestionIntrants = gestionIntrants;
     } else {
       // Gérer JSON (ancien format)
       const body = await req.json();
