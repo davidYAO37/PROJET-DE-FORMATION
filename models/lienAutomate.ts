@@ -5,6 +5,7 @@ export interface ILienAutomate extends Document {
     LienHormone?: string;
     LienVS?: string;
     LienBiochimie?: string;
+    LienLabo?: string;
     entrepriseId?: string;
 }
 
@@ -13,6 +14,7 @@ const LienAutomateSchema = new Schema<ILienAutomate>({
     LienHormone: { type: String, maxlength: 500 },
     LienVS: { type: String, maxlength: 500 },
     LienBiochimie: { type: String, maxlength: 500 },
+    LienLabo: { type: String, maxlength: 500 },
     entrepriseId: { type: String },
 }, { timestamps: true });
 

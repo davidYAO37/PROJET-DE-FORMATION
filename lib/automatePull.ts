@@ -5,7 +5,7 @@ import { ILienAutomate } from "@/models/lienAutomate";
 import { importerAutomate, FamilleAutomate } from "@/lib/automateImportService";
 import { NfsImportError } from "@/lib/nfsImportService";
 
-const LIENS = { nfs: "nLienNFS", hormones: "LienHormone", vs: "LienVS", biochimie: "LienBiochimie" } as const;
+const LIENS = { nfs: "nLienNFS", hormones: "LienHormone", vs: "LienVS", biochimie: "LienBiochimie", labo: "LienLabo" } as const;
 const WRITE_ROLES = ["admin", "biologiste", "technicienlabo"];
 
 export function creerImportAutomate(famille: FamilleAutomate) {

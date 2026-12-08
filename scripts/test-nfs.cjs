@@ -47,7 +47,7 @@ async function main() {
     assert.ok(primary, 'MongoDB local de test indisponible');
     connections.push(primary);
     for (const name of ['a', 'b']) connections.push(await mongoose.createConnection(`mongodb://127.0.0.1:${port}/nfs_test_${name}`).asPromise());
-    const sources = { NfsTraitement: 'nfsTraitement', ParametreNfs: 'parametreNfs', ActeClinique: 'acteclinique', LienAutomate: 'lienAutomate', HormoneTraitement: 'HormoneTraitement', VitesseTraitement: 'VitesseTraitement', BiochimieTraitement: 'BiochimieTraitement', ParamBiochimie: 'paramBiochimie', FamilleActe: 'familleActe', ActeParamBiochimie: 'acteParamBiochimie', ActeParamLabo: 'acteParamLabo' };
+    const sources = { NfsTraitement: 'nfsTraitement', ParametreNfs: 'parametreNfs', ActeClinique: 'acteclinique', LienAutomate: 'lienAutomate', HormoneTraitement: 'HormoneTraitement', VitesseTraitement: 'VitesseTraitement', BiochimieTraitement: 'BiochimieTraitement', ParamBiochimie: 'paramBiochimie', FamilleActe: 'familleActe', ActeParamBiochimie: 'acteParamBiochimie', ActeParamLabo: 'acteParamLabo', ExamenHospitalisation: 'examenHospit', Compteur: 'compteur', AutreExamenTraitement: 'autreExamenTraitement' };
     for (const [name, source] of Object.entries(sources)) {
       require(path.join(root, 'models', `${source}.ts`));
       for (const conn of connections) await conn.model(name, mongoose.models[name].schema.clone()).init();
@@ -65,6 +65,8 @@ async function main() {
         if (id === '@/lib/tenantDb') return { getPrimaryConnection: async () => primary, getTenantConnection: async id => tenants.get(String(id)).connection };
         if (id === '@/db/mongoConnect') return { db: async () => {} };
         if (id === '@/models/entreprise') return { Entreprise: { findById: id => ({ lean: async () => tenants.has(String(id)) ? { _id: String(id), cleConnect: `test-key-${id}` } : null }) } };
+        if (id === '@/lib/searchText') return require(path.join(root, 'lib/searchText.ts'));
+        if (id === '@/lib/numeroAutomate') return { attribuerNumeroAutomate };
         if (id === '@/lib/nfsImportService') return service;
         if (id === '@/lib/automateImportService') return automateService;
         if (id === '@/lib/automatePull') return automatePull;
@@ -117,8 +119,15 @@ async function main() {
     await check('meme identifiant chez deux tenants partages : deux resultats isoles', async () => {
       assert.equal((await (await send('shared-b', [row(1, { resultat: '9' })])).json()).importes, 1);
       assert.equal(await count('shared-b'), 1);
-      const body = await (await history.GET({ context: tenants.get('shared-b') })).json();
+      const body = await (await history.GET({ context: tenants.get('shared-b'), nextUrl: new URL('http://localhost/api/automates/historique') })).json();
       assert.equal(body.nfs.total, 1); assert.equal(body.nfs.data[0].NFS_resultat, '9');
+    });
+    await check('recherche historique NFS par echantillon, dossier et patient', async () => {
+      const context = tenants.get('shared-b');
+      for (const recherche of ['ECH-1', 'NFS-1', 'TEST NFS']) {
+        const body = await (await history.GET({ context, nextUrl: new URL(`http://localhost/api/automates/historique?codePrestation=${encodeURIComponent(recherche)}`) })).json();
+        assert.equal(body.nfs.total, 1, recherche);
+      }
     });
     await check('connexions dediees : chaque tenant interroge son Easy Connect', async () => {
       for (const tenant of ['dedicated-a', 'dedicated-b']) {
@@ -154,17 +163,31 @@ async function main() {
       assert.equal((await (await send('shared-a', [row(1)])).json()).dejaImportes, 1);
       await primary.models.ParametreNfs.updateOne({ PARAMETRE: 'WBC' }, { $set: { DESCRIPTION: 'LEUCOCYTES' } });
     });
-    for (const [label, data, status] of [
-      ['parametre inconnu', [row(300), row(301, { parametres: 'UNKNOWN' })], 422],
-      ['identifiant absent', [row(300), row(undefined)], 422],
-      ['identifiant objet', [row({ $ne: null })], 422],
-      ['date invalide', [row(300), row(301, { dateAnalyse: 'bad' })], 422],
-      ['champ trop long', [row(300, { nom: 'X'.repeat(100) })], 422],
-      ['element null', [null], 502],
-      ['tableau absent', { data: [] }, 502],
-    ]) await check(`refus ${label}, aucune ecriture`, async () => {
+    await check('parametre inconnu ignore, le reste du lot importe', async () => {
       const before = await count('shared-a');
-      assert.equal((await send('shared-a', data)).status, label === 'tableau absent' ? 400 : status);
+      const res = await send('shared-a', [row(300), row(301, { parametres: 'UNKNOWN' })]);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.importes, 1); assert.deepEqual(body.ignores, ['UNKNOWN']);
+      assert.equal(await count('shared-a'), before + 1);
+    });
+    for (const [label, data, attendu] of [
+      ['identifiant absent', [row(300), row(undefined)], '(id invalide: WBC)'],
+      ['identifiant objet', [row({ $ne: null })], '(id invalide: WBC)'],
+      ['date invalide', [row(300), row(301, { dateAnalyse: 'bad' })], '(données invalides: WBC)'],
+      ['champ trop long', [row(300, { nom: 'X'.repeat(100) })], '(données invalides: WBC)'],
+      ['element null', [null], '(ligne invalide)'],
+    ]) await check(`${label} : ligne ignoree, reste du lot importe`, async () => {
+      const before = await count('shared-a');
+      const res = await send('shared-a', data);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.ok(body.ignores.includes(attendu), `ignores attendu: ${attendu}, recu: ${JSON.stringify(body.ignores)}`);
+      assert.equal(await count('shared-a'), before + body.importes);
+    });
+    await check('tableau absent refuse', async () => {
+      const before = await count('shared-a');
+      assert.equal((await send('shared-a', { data: [] })).status, 400);
       assert.equal(await count('shared-a'), before);
     });
     await check('lot vide : 0%, historique conserve', async () => {
@@ -212,9 +235,9 @@ async function main() {
       assert.equal((await pull.POST({})).status, 401); assert.equal((await history.GET({})).status, 401);
     });
     const families = [
-      { famille: 'hormones', route: 'hormones', model: 'HormoneTraitement', link: 'LienHormone', id: 'id', code: 'article', mapped: 'TSH', result: 'resultathor', sourceId: 'Id', sourceCode: 'Article', sourceResult: 'Resultat', date: 'DateHormone', row: id => ({ Id: id, Article: 'TSH', Resultat: '2.3', DateHormone: '2026-11-26T10:00:00Z', NumPatient: 'DOS-TEST', Echantillon: 'ECH-TEST', Plage: '0.4-4', Unite: 'mIU/L' }) },
-      { famille: 'vs', route: 'vs', model: 'VitesseTraitement', link: 'LienVS', id: 'id', code: 'parametres', mapped: '1ERE HEURE', result: 'resultat', sourceId: 'id', sourceCode: 'parametres', sourceResult: 'resultat', date: 'dateVitesse', row: id => ({ id, parametres: 'Vs(18°)', resultat: '12\\flag', dateVitesse: '2026-11-26T10:00:00Z', numDossier: 'DOS-TEST', unite: 'mm' }) },
-      { famille: 'biochimie', route: 'biochimies', model: 'BiochimieTraitement', link: 'LienBiochimie', id: 'id_biochimie', code: 'chim', mapped: 'GLYCEMIE', result: 'resultat', sourceId: 'id', sourceCode: 'chim', sourceResult: 'resultat', date: 'date_analyse', row: id => ({ id, chim: 'GLU', resultat: '0.9', date_analyse: '2026-11-26T10:00:00Z', idPatient: 'DOS-TEST', idEchantillon: 'ECH-TEST', plage: '0.7-1.1', unite: 'g/L' }) },
+      { famille: 'hormones', route: 'hormones', model: 'HormoneTraitement', link: 'LienHormone', id: 'id', code: 'article', mapped: 'TSH', result: 'resultathor', sourceId: 'Id', sourceCode: 'Article', sourceResult: 'Resultat', date: 'DateHormone', recherches: ['ECH-TEST', 'DOS-TEST'], row: id => ({ Id: id, Article: 'TSH', Resultat: '2.3', DateHormone: '2026-11-26T10:00:00Z', NumPatient: 'DOS-TEST', Echantillon: 'ECH-TEST', Plage: '0.4-4', Unite: 'mIU/L' }) },
+      { famille: 'vs', route: 'vs', model: 'VitesseTraitement', link: 'LienVS', id: 'id', code: 'parametres', mapped: '1ERE HEURE', result: 'resultat', sourceId: 'id', sourceCode: 'parametres', sourceResult: 'resultat', date: 'dateVitesse', recherches: ['DOS-TEST'], row: id => ({ id, parametres: 'Vs(18°)', resultat: '12\\flag', dateVitesse: '2026-11-26T10:00:00Z', numDossier: 'DOS-TEST', unite: 'mm' }) },
+      { famille: 'biochimie', route: 'biochimies', model: 'BiochimieTraitement', link: 'LienBiochimie', id: 'id_biochimie', code: 'chim', mapped: 'GLYCEMIE', result: 'resultat', sourceId: 'id', sourceCode: 'chim', sourceResult: 'resultat', date: 'date_analyse', recherches: ['ECH-TEST', 'DOS-TEST'], row: id => ({ id, chim: 'GLU', resultat: '0.9', date_analyse: '2026-11-26T10:00:00Z', idPatient: 'DOS-TEST', idEchantillon: 'ECH-TEST', plage: '0.7-1.1', unite: 'g/L' }) },
     ];
     for (const conn of connections) await conn.models.ParamBiochimie.create({ CodeB: 'GLU', LibelleB: 'GLYCEMIE' });
     for (const f of families) {
@@ -239,8 +262,15 @@ async function main() {
         const response = await sendFamily('shared-b', [{ ...f.row(1), [f.sourceResult]: '99' }]);
         assert.equal(response.status, 200);
         assert.equal((await response.json()).importes, 1);
-        const body = await (await history.GET({ context: tenants.get('shared-b') })).json();
+        const body = await (await history.GET({ context: tenants.get('shared-b'), nextUrl: new URL('http://localhost/api/automates/historique') })).json();
         assert.equal(body[f.famille].total, 1); assert.equal(body[f.famille].data[0][f.result], '99');
+      });
+      await run('recherche historique par echantillon et patient', async () => {
+        const context = tenants.get('shared-b');
+        for (const recherche of f.recherches) {
+          const body = await (await history.GET({ context, nextUrl: new URL(`http://localhost/api/automates/historique?codePrestation=${encodeURIComponent(recherche)}`) })).json();
+          assert.equal(body[f.famille].total, 1, recherche);
+        }
       });
       await run('tenants dedies avec leur propre Easy Connect', async () => {
         for (const tenant of ['dedicated-a', 'dedicated-b']) {
@@ -278,17 +308,28 @@ async function main() {
         const body = await (await sendFamily('shared-a', [{ ...f.row('1'), [f.sourceCode]: ` ${f.row(1)[f.sourceCode].toLowerCase()} ` }])).json();
         assert.equal(body.dejaImportes, 1);
       });
-      for (const [label, invalid, status] of [
-        ['identifiant absent', { ...f.row(301), [f.sourceId]: undefined }, 422],
-        ['identifiant objet', { ...f.row(301), [f.sourceId]: { $ne: null } }, 422],
-        ['parametre absent', { ...f.row(301), [f.sourceCode]: '' }, 422],
-        ['date invalide', { ...f.row(301), [f.date]: 'bad' }, 422],
-        ['resultat absent', { ...f.row(301), [f.sourceResult]: undefined }, 422],
-        ['ligne null', null, 502],
-      ]) await run(`refus ${label} avant toute ecriture`, async () => {
+      const codeNormalise = String(f.row(301)[f.sourceCode]).trim().toUpperCase();
+      for (const [label, invalid, attendu] of [
+        ['identifiant absent', { ...f.row(301), [f.sourceId]: undefined }, `(id invalide: ${codeNormalise})`],
+        ['identifiant objet', { ...f.row(301), [f.sourceId]: { $ne: null } }, `(id invalide: ${codeNormalise})`],
+        ['date invalide', { ...f.row(301), [f.date]: 'bad' }, `(date invalide: ${codeNormalise})`],
+        ['resultat absent', { ...f.row(301), [f.sourceResult]: undefined }, `(résultat invalide: ${codeNormalise})`],
+        ['ligne null', null, '(ligne invalide)'],
+      ]) await run(`${label} : ligne ignoree, reste du lot importe`, async () => {
         const before = await familyCount('shared-a');
-        assert.equal((await sendFamily('shared-a', [f.row(300), invalid])).status, status);
-        assert.equal(await familyCount('shared-a'), before);
+        const res = await sendFamily('shared-a', [f.row(300), invalid]);
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.ok(body.ignores.includes(attendu), `ignores attendu: ${attendu}, recu: ${JSON.stringify(body.ignores)}`);
+        assert.equal(await familyCount('shared-a'), before + body.importes);
+      });
+      await run('parametre vide ignore, le reste du lot importe', async () => {
+        const before = await familyCount('shared-a');
+        const res = await sendFamily('shared-a', [f.row(300), { ...f.row(301), [f.sourceCode]: '' }]);
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.ok(body.ignores.includes('(code vide)'));
+        assert.equal(await familyCount('shared-a'), before + body.importes);
       });
       await run('lot vide et erreurs HTTP/JSON sans effacer historique', async () => {
         const before = await familyCount('shared-a');
@@ -325,10 +366,13 @@ async function main() {
         const body = await (await sendFamily('shared-a', [f.row(450), { ...f.row(450), [f.sourceCode]: otherCode }])).json();
         assert.equal(body.importes, 2); assert.equal(await model.countDocuments({ entrepriseId: 'shared-a', [f.id]: '450' }), 2);
       });
-      if (f.famille === 'vs') await run('parametre inconnu refuse sans ignorer silencieusement', async () => {
+      if (f.famille === 'vs') await run('parametre inconnu ignore, le reste importe', async () => {
         const before = await familyCount('shared-a');
-        assert.equal((await sendFamily('shared-a', [f.row(460), { ...f.row(461), parametres: 'UNKNOWN' }])).status, 422);
-        assert.equal(await familyCount('shared-a'), before);
+        const res = await sendFamily('shared-a', [f.row(460), { ...f.row(461), parametres: 'UNKNOWN' }]);
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.equal(body.importes, 1); assert.deepEqual(body.ignores, ['UNKNOWN']);
+        assert.equal(await familyCount('shared-a'), before + 1);
       });
       if (f.famille === 'biochimie') {
         await run('idBiochimie pull et id push identifient le meme resultat', async () => {
@@ -336,8 +380,11 @@ async function main() {
           assert.equal((await (await receiveFamily('shared-a', [legacyFormat])).json()).importes, 1);
           assert.equal((await (await sendFamily('shared-a', [f.row(470)])).json()).dejaImportes, 1);
         });
-        await run('identifiants contradictoires refuses', async () => {
-          assert.equal((await sendFamily('shared-a', [{ ...f.row(471), idBiochimie: 472 }])).status, 422);
+        await run('identifiants contradictoires ignores', async () => {
+          const res = await sendFamily('shared-a', [{ ...f.row(471), idBiochimie: 472 }]);
+          assert.equal(res.status, 200);
+          const body = await res.json();
+          assert.ok(body.ignores.includes('(identifiants contradictoires: GLU)'));
           assert.equal(await model.countDocuments({ entrepriseId: 'shared-a', id_biochimie: { $in: ['471', '472'] } }), 0);
         });
         await run('changement de libelle sans reimport', async () => {
@@ -351,25 +398,75 @@ async function main() {
         assert.equal((await route.POST({ context: { connection: primary, isSharedConnection: true } })).status, 403);
       });
     }
+    const { attribuerNumeroAutomate } = load('lib/numeroAutomate.ts');
+    await check('numero automate stable et unique sous concurrence', async () => {
+      const context = tenants.get('shared-a');
+      const Examen = primary.models.ExamenHospitalisation;
+      const dossier = await Examen.create({ entrepriseId: 'shared-a', CodePrestation: 'AUTO-CONCURRENT' });
+      const numeros = await Promise.all(Array.from({ length: 20 }, () => attribuerNumeroAutomate(context, String(dossier._id))));
+      assert.equal(new Set(numeros).size, 1);
+      assert.match(numeros[0], /^\d{6,}$/);
+      const dossiers = await Examen.create(Array.from({ length: 20 }, (_, i) => ({ entrepriseId: 'shared-a', CodePrestation: `AUTO-${i}` })));
+      const autres = await Promise.all(dossiers.map(d => attribuerNumeroAutomate(context, String(d._id))));
+      assert.equal(new Set([...autres, numeros[0]]).size, 21);
+      await assert.rejects(() => attribuerNumeroAutomate(tenants.get('shared-b'), String(dossier._id)), /introuvable/);
+      await assert.rejects(() => Examen.create({ entrepriseId: 'shared-a', numeroAutomate: numeros[0] }), error => error.code === 11000);
+      for (const tenant of ['shared-b', 'dedicated-a', 'dedicated-b']) {
+        const ctx = tenants.get(tenant);
+        const autre = await ctx.connection.models.ExamenHospitalisation.create({ entrepriseId: tenant });
+        assert.equal(await attribuerNumeroAutomate(ctx, String(autre._id)), '100001');
+      }
+    });
+    await check('numero attribue a la reception, jamais a la lecture de la liste', async () => {
+      const reception = load('app/api/ReceptionExamenLabo/receptionner/route.ts');
+      const liste = load('app/api/ReceptionExamenLabo/ListeAsaisir/route.ts');
+      const context = tenants.get('shared-a');
+      const Examen = primary.models.ExamenHospitalisation;
+      const dossier = await Examen.create({ entrepriseId: 'shared-a', CodePrestation: 'RECEPTION-AUTO', Designationtypeacte: 'EXAMEN BIOLOGIQUE', StatutLaboratoire: 1 });
+      const request = ctx => ({ context: ctx, json: async () => ({ idHospitalisation: String(dossier._id), receptionnerPar: 'TEST LABO' }) });
+      assert.equal((await reception.PUT(request(tenants.get('shared-b')))).status, 404);
+      assert.equal((await Examen.findById(dossier._id).lean()).numeroAutomate, undefined);
+      const response = await reception.PUT(request(context));
+      assert.equal(response.status, 200);
+      const recu = await response.json();
+      assert.match(recu.numeroAutomate, /^\d+$/);
+      assert.equal(recu.StatutLaboratoire, 2);
+      assert.equal((await (await reception.PUT(request(context))).json()).numeroAutomate, recu.numeroAutomate);
+      const ancien = await Examen.create({ entrepriseId: 'shared-a', CodePrestation: 'ANCIEN-SANS-NUMERO', Designationtypeacte: 'EXAMEN BIOLOGIQUE', StatutLaboratoire: 2, DATERECEPTIONNER: new Date() });
+      const responseListe = await liste.GET({ context, url: 'http://localhost/api/ReceptionExamenLabo/ListeAsaisir?startDate=2000-01-01&endDate=2100-01-01' });
+      assert.equal(responseListe.status, 200);
+      const rows = await responseListe.json();
+      assert.equal(rows.find(row => row._id === String(dossier._id)).numeroAutomate, recu.numeroAutomate);
+      assert.equal((await Examen.findById(ancien._id).lean()).numeroAutomate, undefined);
+    });
     const labo = load('app/api/laboratoire/automate/resultats/route.ts');
     for (const f of [
       { model: 'NfsTraitement', code: 'NFS_parametres', parametre: 'LEUCOCYTES', result: 'NFS_resultat', prestation: 'NUMERATION FORMULE SANGUINE (NFS)' },
       { model: 'VitesseTraitement', code: 'parametres', parametre: '1ERE HEURE', result: 'resultat', prestation: 'VITESSE DE SEDIMENTATION' },
       { model: 'HormoneTraitement', code: 'article', parametre: 'TSH', result: 'resultathor', prestation: 'TSH' },
       { model: 'BiochimieTraitement', code: 'chim', parametre: 'GLYCEMIE', result: 'resultat', prestation: 'GLYCEMIE' },
+      { model: 'AutreExamenTraitement', code: 'param', parametre: 'CRP', result: 'resultat', prestation: 'CRP' },
     ]) await check(`lecture laboratoire ${f.model} isolee entre tenants`, async () => {
       const code = `ISO-${f.model}`;
       const idActe = new mongoose.Types.ObjectId();
       if (f.model === 'BiochimieTraitement') await primary.models.ActeParamBiochimie.create({ IDACTEP: idActe, IDPARAM_BIOCHIME: new mongoose.Types.ObjectId(), param_designb: 'GLYCEMIE' });
-      for (const [tenant, value] of [['shared-a', '11'], ['shared-b', '99']]) await primary.models[f.model].create({ entrepriseId: tenant, CodePrestation: code, id_patient: code, [f.code]: f.parametre, [f.result]: value });
-      const response = await labo.POST({ context: tenants.get('shared-a'), json: async () => ({ prestation: f.prestation, idHospitalisation: code, idActe: String(idActe), lignePrestationId: String(new mongoose.Types.ObjectId()) }) });
-      assert.equal(response.status, 200);
-      const body = await response.json();
-      assert.equal(body.success, true); assert.equal(body.parametres.length, 1); assert.equal(body.parametres[0].ChampResultat, '11');
+      const dossier = await primary.models.ExamenHospitalisation.create({ entrepriseId: 'shared-a', CodePrestation: code });
+      const numero = await attribuerNumeroAutomate(tenants.get('shared-a'), String(dossier._id));
+      for (const identifiant of [code, numero, `${code}-${numero}`, String(dossier._id)]) {
+        const records = [];
+        for (const [tenant, value] of [['shared-a', '11'], ['shared-b', '99']]) records.push(await primary.models[f.model].create({ entrepriseId: tenant, CodePrestation: identifiant, id_patient: 'AUTRE-PATIENT', [f.code]: f.parametre, [f.result]: value }));
+        const response = await labo.POST({ context: tenants.get('shared-a'), json: async () => ({ prestation: f.prestation, idHospitalisation: String(dossier._id), idActe: String(idActe), lignePrestationId: String(new mongoose.Types.ObjectId()) }) });
+        assert.equal(response.status, 200);
+        const body = await response.json();
+        assert.equal(body.success, true); assert.equal(body.parametres.length, 1); assert.equal(body.parametres[0].ChampResultat, '11');
+        await primary.models[f.model].deleteMany({ _id: { $in: records.map(r => r._id) } });
+      }
+      const denied = await labo.POST({ context: tenants.get('shared-b'), json: async () => ({ idHospitalisation: String(dossier._id) }) });
+      assert.equal(denied.status, 404);
     });
     await check('actualiser tout : bilan global fiable en succes et echec partiel', async () => {
       const actualiser = load('app/api/automates/actualiser-tout/route.ts');
-      const routes = new Map([['/api/automates/nfs/import', pull], ...families.map(f => [`/api/automates/${f.route}/import`, load(`app/api/automates/${f.route}/import/route.ts`)])]);
+      const routes = new Map([['/api/automates/nfs/import', pull], ['/api/automates/labo/import', { POST: async () => NextResponse.json({ success: true, progression: 0, importes: 0 }) }], ...families.map(f => [`/api/automates/${f.route}/import`, load(`app/api/automates/${f.route}/import/route.ts`)])]);
       for (const endpoint of ['/shared-a-updated', ...families.map(f => `/shared-a/${f.famille}`)]) payloads.set(endpoint, { data: [] });
       const originalFetch = global.fetch;
       let failVs = false;
@@ -384,7 +481,7 @@ async function main() {
         const request = { headers: new Headers({ cookie: 'test-session=only-test' }), nextUrl: { origin: base } };
         let body = await (await actualiser.POST(request)).json();
         assert.equal(body.success, true);
-        assert.equal(Object.keys(body.resultat).length, 4);
+        assert.equal(Object.keys(body.resultat).length, 5);
         failVs = true;
         body = await (await actualiser.POST(request)).json();
         assert.equal(body.success, false); assert.match(body.message, /incomplète/);

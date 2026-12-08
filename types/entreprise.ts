@@ -23,6 +23,9 @@ export interface Entreprise {
   appliquerTaxeHonoraireApporteur?: boolean;
   gestionIntrants?: boolean;
   intrantsServices?: string[];
+  suiviTempsReel?: boolean;
+  suiviServices?: string[];
+  suiviConsentement?: { par?: string; le?: string };
 
   // Licence
   licenceType?: LicenceType;

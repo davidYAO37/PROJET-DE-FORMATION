@@ -32,6 +32,7 @@ export default function ModifierEntreprise({
   const [appliquerTaxeHonoraireApporteur, setAppliquerTaxeHonoraireApporteur] = useState(false);
   const [cleConnect, setCleConnect] = useState("");
   const [gestionIntrants, setGestionIntrants] = useState(false);
+  const [suiviTempsReel, setSuiviTempsReel] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,6 +63,7 @@ export default function ModifierEntreprise({
       setAppliquerTaxeHonoraireApporteur(entreprise?.appliquerTaxeHonoraireApporteur === true);
       setCleConnect(entreprise?.cleConnect ?? "");
       setGestionIntrants(entreprise?.gestionIntrants === true);
+      setSuiviTempsReel(entreprise?.suiviTempsReel === true);
 
       // Configurer le preview du logo existant
       if (entreprise.LogoE) {
@@ -101,6 +103,7 @@ export default function ModifierEntreprise({
       formData.append("appliquerTaxeHonoraireApporteur", String(appliquerTaxeHonoraireApporteur));
       formData.append("cleConnect", cleConnect);
       formData.append("gestionIntrants", String(gestionIntrants));
+      formData.append("suiviTempsReel", String(suiviTempsReel));
 
       // Ajouter le fichier seulement si un nouveau fichier est sélectionné
       if (LogoEFile) {
@@ -280,6 +283,22 @@ export default function ModifierEntreprise({
                           Activé = le module intrants (réactifs, kits, consommables) est disponible
                           pour cette entreprise. L&apos;admin du tenant choisit ensuite les services
                           autorisés et les utilisateurs ayant accès.
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="suivi-temps-reel-switch-edit"
+                          label="Activer le suivi d'activité en temps réel"
+                          checked={suiviTempsReel}
+                          onChange={(e) => setSuiviTempsReel(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = l&apos;entreprise peut utiliser le tableau de bord temps réel.
+                          L&apos;admin du tenant consent ensuite en choisissant les services
+                          suivis (chaque changement est tracé).
                         </Form.Text>
                       </Form.Group>
                     </Col>

@@ -24,6 +24,19 @@ interface FacturesNonSoldesModalProps {
   onPaiementSuccess?: () => void;
 }
 
+const formatDateJMA = (value: string): string => {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (!isNaN(d.getTime())) {
+    const jj = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${jj}/${mm}/${d.getFullYear()}`;
+  }
+  const m = String(value).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return value;
+};
+
 export default function FacturesNonSoldesModal({ show, onHide, onPaiementSuccess }: FacturesNonSoldesModalProps) {
   const [factures, setFactures] = useState<FactureNonSoldee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -422,7 +435,7 @@ export default function FacturesNonSoldesModal({ show, onHide, onPaiementSuccess
                     <td className="text-nowrap">
                       <div className="d-flex align-items-center gap-1">
                         <FaCalendarAlt className="text-muted" size={14} />
-                        <span>{facture.date}</span>
+                        <span>{formatDateJMA(facture.date)}</span>
                       </div>
                     </td>
                     <td className="text-nowrap text-muted">

@@ -34,6 +34,7 @@ export default function AjouterEntreprise({
   const [appliquerTaxeHonoraireApporteur, setAppliquerTaxeHonoraireApporteur] = useState(false);
   const [portailPatient, setPortailPatient] = useState(false);
   const [gestionIntrants, setGestionIntrants] = useState(false);
+  const [suiviTempsReel, setSuiviTempsReel] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleNomSocieteChange = (value: string) => {
@@ -75,6 +76,7 @@ export default function AjouterEntreprise({
       formData.append("appliquerTaxeHonoraireApporteur", String(appliquerTaxeHonoraireApporteur));
       formData.append("portailPatient", String(portailPatient));
       formData.append("gestionIntrants", String(gestionIntrants));
+      formData.append("suiviTempsReel", String(suiviTempsReel));
 
       if (LogoEFile) {
         formData.append("logoFile", LogoEFile);
@@ -304,6 +306,22 @@ export default function AjouterEntreprise({
                           Activé = le module intrants (réactifs, kits, consommables) est disponible
                           pour cette entreprise. L&apos;admin du tenant choisit ensuite les services
                           autorisés et les utilisateurs ayant accès.
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="suivi-temps-reel-switch"
+                          label="Activer le suivi d'activité en temps réel"
+                          checked={suiviTempsReel}
+                          onChange={(e) => setSuiviTempsReel(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = l&apos;entreprise peut utiliser le tableau de bord temps réel.
+                          L&apos;admin du tenant consent ensuite en choisissant les services
+                          suivis (chaque changement est tracé).
                         </Form.Text>
                       </Form.Group>
                     </Col>

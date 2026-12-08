@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
             hormones: null as any,
             vs: null as any,
             biochimie: null as any,
+            labo: null as any,
         };
 
         // NFS
@@ -101,6 +102,29 @@ export async function POST(req: NextRequest) {
         } catch (error: any) {
 
             resultat.biochimie = {
+                success: false,
+                message: error.message
+            };
+        }
+
+        // LABO (canal générique — toutes les autres familles)
+        try {
+
+            const response =
+                await fetch(
+                    `${baseUrl}/api/automates/labo/import`,
+                    {
+                        method: "POST",
+                        headers: { cookie }
+                    }
+                );
+
+            resultat.labo =
+                await response.json();
+
+        } catch (error: any) {
+
+            resultat.labo = {
                 success: false,
                 message: error.message
             };

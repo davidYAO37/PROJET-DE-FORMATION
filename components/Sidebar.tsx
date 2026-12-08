@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Accordion, Button, Modal } from "react-bootstrap";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -38,6 +38,25 @@ export default function Sidebar() {
     isPrivileged || userActions.includes("*") || userActions.includes(code);
   const hasAnyAction = (...codes: string[]) => codes.some(hasAction);
   const serviceHome = SERVICE_HOME[user?.permissions?.services?.[0] || ""];
+
+  // Entrée « Suivi temps réel » : visible seulement si le module est
+  // activé pour l'entreprise et accessible à l'utilisateur (admin
+  // toujours quand le flag est on, sinon selon ses services).
+  const [suiviVisible, setSuiviVisible] = useState(false);
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/suivi/statut");
+        const json = await res.json();
+        const d = json?.data;
+        if (actif) setSuiviVisible(!!d?.actif && (!!d?.autorise || !!d?.isAdmin));
+      } catch {
+        if (actif) setSuiviVisible(false);
+      }
+    })();
+    return () => { actif = false; };
+  }, []);
 
   const handleListePlanningClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -759,6 +778,17 @@ export default function Sidebar() {
                     </ul>
                   </Accordion.Body>
                 </Accordion.Item>
+                )}
+                {suiviVisible && (
+                  <li>
+                    <Link
+                      href="/pages/suivi-temps-reel"
+                      className="sidebar-link-medical d-flex align-items-center"
+                    >
+                      <i className="bi bi-activity me-2 text-danger"></i>{" "}
+                      Suivi temps réel
+                    </Link>
+                  </li>
                 )}
                 {!loading && user && user.type !== "adminsuper" && (
                   <li>

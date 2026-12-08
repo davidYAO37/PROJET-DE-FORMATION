@@ -23,7 +23,7 @@ import { NfsImportError } from "@/lib/nfsImportService";
  * retenté après une coupure ne crée pas de doublon).
  */
 
-const FAMILLES = ["nfs", "vs", "hormones", "biochimie"] as const;
+const FAMILLES = ["nfs", "vs", "hormones", "biochimie", "labo"] as const;
 
 function cleValide(a: string, b: string): boolean {
     const ba = Buffer.from(String(a || ""));
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { entrepriseId, famille, lignes } = body || {};
         if (!entrepriseId || !FAMILLES.includes(famille)) {
-            return NextResponse.json({ message: "entrepriseId et famille (nfs|vs|hormones|biochimie) requis" }, { status: 400 });
+            return NextResponse.json({ message: "entrepriseId et famille (nfs|vs|hormones|biochimie|labo) requis" }, { status: 400 });
         }
         if (!Array.isArray(lignes)) return NextResponse.json({ message: "lignes doit être un tableau" }, { status: 400 });
         await db(); // connexion primaire (Entreprise)
@@ -56,9 +56,11 @@ export async function POST(req: NextRequest) {
             // ---------- Hormones ----------
             case "hormones":
             // ---------- Biochimie ----------
-            case "biochimie": {
+            case "biochimie":
+            // ---------- Labo générique (toutes familles) ----------
+            case "labo": {
                 const bilan = await importerAutomate(connection, String(entreprise._id), filter, famille, lignes);
-                return NextResponse.json({ success: true, famille, recus: lignes.length, ...bilan, ignores: [] });
+                return NextResponse.json({ success: true, famille, recus: lignes.length, ...bilan });
             }
         }
     } catch (error) {

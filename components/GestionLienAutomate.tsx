@@ -8,6 +8,7 @@ interface LienAutomateData {
     LienHormone?: string;
     LienVS?: string;
     LienBiochimie?: string;
+    LienLabo?: string;
 }
 
 export default function GestionLienAutomate() {
@@ -16,6 +17,7 @@ export default function GestionLienAutomate() {
         LienHormone: '',
         LienVS: '',
         LienBiochimie: '',
+        LienLabo: '',
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -33,6 +35,7 @@ export default function GestionLienAutomate() {
                     LienHormone: json.data.LienHormone || '',
                     LienVS: json.data.LienVS || '',
                     LienBiochimie: json.data.LienBiochimie || '',
+                    LienLabo: json.data.LienLabo || '',
                 });
             }
         } catch {
@@ -142,6 +145,20 @@ export default function GestionLienAutomate() {
                                         value={data.LienBiochimie || ''}
                                         onChange={handleChange}
                                         placeholder="http://192.168.x.x/biochimie/data.json"
+                                    />
+                                </Form.Group>
+                            </Col>
+                            <Col xs={12}>
+                                <Form.Group>
+                                    <Form.Label className="fw-semibold">
+                                        <i className="bi bi-clipboard2-pulse me-1 text-secondary"></i>Lien Labo (immunologie, bactériologie, autres familles)
+                                    </Form.Label>
+                                    <Form.Control
+                                        type="url"
+                                        name="LienLabo"
+                                        value={data.LienLabo || ''}
+                                        onChange={handleChange}
+                                        placeholder="http://192.168.x.x/labo/data.json"
                                     />
                                 </Form.Group>
                             </Col>

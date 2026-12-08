@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
+import { withTenant, getTenantFilter } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IExamenHospitalisation } from "@/models/examenHospit";
 
@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
         end.setHours(23, 59, 59, 999);
 
         const receptions = await ExamenHospitalisation.find({
+            ...getTenantFilter(context),
             Designationtypeacte: 'EXAMEN BIOLOGIQUE',
             StatutLaboratoire: 2,
             DATERECEPTIONNER: {

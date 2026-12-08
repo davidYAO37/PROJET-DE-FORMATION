@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const xlsx = require('xlsx');
 const mongoose = require('mongoose');
@@ -14,7 +15,13 @@ const normalize = value => rtfToText(value).trim();
 const key = (...values) => values.map(value => normalize(value).toLocaleLowerCase('fr')).join('|');
 
 function read(name) {
-  const workbook = xlsx.readFile(path.join(dir, `${name}.xlsx`), { cellDates: true });
+  let filePath = path.join(dir, `${name}.xlsx`);
+  if (!fs.existsSync(filePath)) {
+    // Tolérance aux exports WinDev mal nommés (ex. "Export.xlsNOM.xlsx")
+    const variant = fs.readdirSync(dir).find(f => f.toUpperCase().endsWith(`${name}.XLSX`));
+    if (variant) filePath = path.join(dir, variant);
+  }
+  const workbook = xlsx.readFile(filePath, { cellDates: true });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const data = xlsx.utils.sheet_to_json(sheet, { header: 1, defval: '' });
   const headers = data[0].map(String);

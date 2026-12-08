@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const LienAutomate = getTenantModel<ILienAutomate>(context.connection, "LienAutomate");
     try {
         const body = await req.json();
-        const { nLienNFS, LienHormone, LienVS, LienBiochimie } = body;
+        const { nLienNFS, LienHormone, LienVS, LienBiochimie, LienLabo } = body;
 
         const existing = await LienAutomate.findOne(getTenantFilter(context)).sort({ createdAt: -1 });
         if (existing) {
@@ -32,11 +32,12 @@ export async function POST(req: NextRequest) {
             existing.LienHormone = LienHormone;
             existing.LienVS = LienVS;
             existing.LienBiochimie = LienBiochimie;
+            existing.LienLabo = LienLabo;
             await existing.save();
             return NextResponse.json({ success: true, data: existing, message: "Liens mis à jour" });
         }
 
-        const nouveau = await LienAutomate.create({ ...getTenantFilter(context), nLienNFS, LienHormone, LienVS, LienBiochimie });
+        const nouveau = await LienAutomate.create({ ...getTenantFilter(context), nLienNFS, LienHormone, LienVS, LienBiochimie, LienLabo });
         return NextResponse.json({ success: true, data: nouveau, message: "Liens créés" }, { status: 201 });
     } catch (error) {
         console.error("Erreur POST LienAutomate:", error);

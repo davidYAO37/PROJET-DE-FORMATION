@@ -37,7 +37,7 @@ const DEFAULT_PARAMETRE_CRENDU = [
 ];
 
 const DEFAULT_PARAMETRE_NFS = [
-  { PARAMETRE: "WBC", DESCRIPTION: "GLOABULES BLANCS (GB)" },
+  { PARAMETRE: "WBC", DESCRIPTION: "GLOBULES BLANCS (GB)" },
   { PARAMETRE: "RBC", DESCRIPTION: "GLOBULES ROUGES (GR)" },
   { PARAMETRE: "HGB", DESCRIPTION: "Hémoglobine (HB)" },
   { PARAMETRE: "HCT", DESCRIPTION: "Hématocrite" },
@@ -55,6 +55,17 @@ const DEFAULT_PARAMETRE_NFS = [
   { PARAMETRE: "EOS#", DESCRIPTION: "Polynucléaires éosinophiles" },
   { PARAMETRE: "BAS%", DESCRIPTION: "Polynucléaires Basophiles" },
   { PARAMETRE: "BAS#", DESCRIPTION: "Polynucléaires Basophiles" },
+  { PARAMETRE: "ALY#", DESCRIPTION: "Lymphocytes atypiques (nombre)" },
+  { PARAMETRE: "ALY%", DESCRIPTION: "Lymphocytes atypiques (%)" },
+  { PARAMETRE: "LIC#", DESCRIPTION: "Grandes cellules immatures (nombre)" },
+  { PARAMETRE: "LIC%", DESCRIPTION: "Grandes cellules immatures (%)" },
+  { PARAMETRE: "RDW-CV", DESCRIPTION: "RDW-CV (distribution érythrocytaire)" },
+  { PARAMETRE: "RDW-SD", DESCRIPTION: "RDW-SD" },
+  { PARAMETRE: "MPV", DESCRIPTION: "VPM (volume plaquettaire moyen)" },
+  { PARAMETRE: "PDW", DESCRIPTION: "IDP (distribution plaquettaire)" },
+  { PARAMETRE: "PCT", DESCRIPTION: "Plaquettocrite" },
+  { PARAMETRE: "P-LCR", DESCRIPTION: "Taux de grandes plaquettes" },
+  { PARAMETRE: "P-LCC", DESCRIPTION: "Grandes plaquettes (nombre)" },
 ];
 
 const DEFAULT_ASSURANCES = [

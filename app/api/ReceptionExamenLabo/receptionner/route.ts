@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
+import { withTenant, getTenantFilter } from "@/lib/withTenant";
+import { attribuerNumeroAutomate } from "@/lib/numeroAutomate";
+import { Types } from "mongoose";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IExamenHospitalisation } from "@/models/examenHospit";
 
@@ -28,6 +30,15 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    if (typeof idHospitalisation !== "string" || !Types.ObjectId.isValid(idHospitalisation)) {
+      return NextResponse.json({ message: "Identifiant du dossier invalide" }, { status: 400 });
+    }
+    const filter = { ...getTenantFilter(context), _id: idHospitalisation };
+    const examen = await ExamenHospitalisation.findOne(filter).select("_id").lean();
+    if (!examen) {
+      return NextResponse.json({ message: "Examen introuvable" }, { status: 404 });
+    }
+    await attribuerNumeroAutomate(context, idHospitalisation);
     const now = new Date();
     const heure = now.toLocaleTimeString('fr-FR', { 
       hour: '2-digit', 
@@ -35,8 +46,8 @@ export async function PUT(req: NextRequest) {
       second: '2-digit' 
     });
 
-    const updated = await ExamenHospitalisation.findByIdAndUpdate(
-      idHospitalisation,
+    const updated = await ExamenHospitalisation.findOneAndUpdate(
+      filter,
       {
         StatutLaboratoire: 2,
         DATERECEPTIONNER: now,

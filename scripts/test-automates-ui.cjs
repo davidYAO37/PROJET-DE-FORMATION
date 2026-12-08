@@ -11,10 +11,16 @@ async function verifier(page, ui) {
   const titres = { nfs: 'NFS', hormones: 'Hormones', vs: 'VS', biochimie: 'Biochimie' };
   const labels = { nfs: 'RESULTAT NFS', hormones: 'RESULTAT HORMONES', vs: 'RESULTAT VS', biochimie: 'BIOCHIMIE' };
   const records = {
-    nfs: { _id: 'n', PatientP: 'TEST NFS', Patient_numDossier: 'DOS-N', NFS_parametres: 'LEUCOCYTES', NFS_resultat: '5.2' },
-    hormones: { _id: 'h', numPatient: 'DOS-H', article: 'TSH', resultathor: '2.3', unitehorm: 'mIU/L' },
+    nfs: { _id: 'n', CodePrestation: 'ECH-N', NFS_idEchantillon: 'ECH-N', PatientP: 'TEST NFS', Patient_numDossier: 'DOS-N', NFS_parametres: 'LEUCOCYTES', NFS_resultat: '5.2' },
+    hormones: { _id: 'h', CodePrestation: 'DOS-H', echantillon: 'ECH-H', numPatient: 'DOS-H', article: 'TSH', resultathor: '2.3', unitehorm: 'mIU/L' },
     vs: { _id: 'v', CodePrestation: 'DOS-V', parametres: '1ERE HEURE', resultat: '12', unite: 'mm' },
-    biochimie: { _id: 'b', CodePrestation: 'ECH-B', id_patient: 'DOS-B', chim: 'GLYCEMIE', resultat: '0.9', unite: 'g/L' },
+    biochimie: { _id: 'b', CodePrestation: 'ECH-B', cdbar: 'CB-B', id_patient: 'DOS-B', chim: 'GLYCEMIE', resultat: '0.9', unite: 'g/L' },
+  };
+  const champsRecherche = {
+    nfs: ['CodePrestation', 'NFS_idEchantillon', 'NumNFs', 'PatientP', 'Patient_Nom', 'Patient_prenom', 'Patient_numDossier'],
+    hormones: ['CodePrestation', 'echantillon', 'numPatient'],
+    vs: ['CodePrestation'],
+    biochimie: ['CodePrestation', 'cdbar', 'id_patient'],
   };
   const historique = Object.fromEntries(Object.keys(titres).map(k => [k, { total: 0, data: [] }]));
   const dialogs = [];
@@ -32,7 +38,14 @@ async function verifier(page, ui) {
     const pathname = new URL(route.request().url()).pathname;
     calls.push(pathname);
     let body;
-    if (pathname.endsWith('/historique')) body = { success: true, ...historique };
+    if (pathname.endsWith('/historique')) {
+      const params = new URL(route.request().url()).searchParams;
+      const code = params.get('codePrestation') || '';
+      body = { success: true, ...Object.fromEntries(Object.entries(historique).map(([key, section]) => {
+        const data = section.data.filter(item => !code || champsRecherche[key].some(champ => String(item[champ] || '').includes(code)));
+        return [key, { total: data.length, data }];
+      })) };
+    }
     else if (pathname.endsWith('/actualiser-tout')) {
       const resultat = Object.fromEntries(Object.keys(titres).map(k => [k, k === 'vs' && failVs ? { success: false, message: 'VS indisponible' } : bilan(k)]));
       body = { success: !failVs, message: failVs ? 'Actualisation incomplète : certains automates ont échoué' : 'Tous les automates ont été actualisés', resultat };
@@ -61,6 +74,28 @@ async function verifier(page, ui) {
     await rows.first().waitFor();
     assert.equal(await rows.count(), 1);
   }
+  await page.getByLabel('Date analyse du').fill('2026-11-01');
+  await page.getByLabel('Au', { exact: true }).fill('2026-11-30');
+  const recherche = page.getByLabel('Recherche', { exact: true });
+  await recherche.fill('DOS-B');
+  const recherchePatient = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith('/historique') && url.searchParams.get('codePrestation') === 'DOS-B';
+  });
+  await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
+  await recherchePatient;
+  await page.getByRole('dialog').locator('tbody tr').first().waitFor();
+  await recherche.fill('ABSENT');
+  const filtered = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith('/historique') && url.searchParams.get('codePrestation') === 'ABSENT' && url.searchParams.get('dateDebut') === '2026-11-01' && url.searchParams.get('dateFin') === '2026-11-30';
+  });
+  await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
+  await filtered;
+  await page.getByText('Aucun résultat Biochimie importé.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Réinitialiser', exact: true }).click();
+  await page.getByRole('dialog').locator('tbody tr').first().waitFor();
+  assert.equal(await page.getByLabel('Recherche', { exact: true }).inputValue(), '');
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await clickAndAlert(() => page.getByRole('button', { name: labels.hormones, exact: true }).click());
   assert.match(dialogs.at(-1).message, /0 nouveau.*1 déjà reçu/);

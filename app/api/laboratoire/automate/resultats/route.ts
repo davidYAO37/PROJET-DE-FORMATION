@@ -7,6 +7,11 @@ import { IBiochimieTraitement } from "@/models/BiochimieTraitement";
 import { IActeParamBiochimie } from "@/models/acteParamBiochimie";
 import { IActeParamLabo } from "@/models/acteParamLabo";
 import { IHormoneTraitement } from "@/models/HormoneTraitement";
+import { IAutreExamenTraitement } from "@/models/autreExamenTraitement";
+import { IActeClinique } from "@/models/acteclinique";
+import { normalizeText } from "@/lib/searchText";
+import { Types } from "mongoose";
+import type { IExamenHospitalisation } from "@/models/examenHospit";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
@@ -21,21 +26,28 @@ export async function POST(req: NextRequest) {
     const ActeParamBiochimie = getTenantModel<IActeParamBiochimie>(connection, "ActeParamBiochimie");
     const ActeParamLabo = getTenantModel<IActeParamLabo>(connection, "ActeParamLabo");
     const HormoneTraitement = getTenantModel<IHormoneTraitement>(connection, "HormoneTraitement");
+    const AutreExamenTraitement = getTenantModel<IAutreExamenTraitement>(connection, "AutreExamenTraitement");
 
     try {
         const body = await req.json();
         const { lignePrestationId, prestation, idActe, idHospitalisation, age, sexe } = body;
 
+        if (typeof idHospitalisation !== "string" || !Types.ObjectId.isValid(idHospitalisation)) {
+            return NextResponse.json({ message: "Identifiant du dossier invalide" }, { status: 400 });
+        }
+        const Examen = getTenantModel<IExamenHospitalisation>(connection, "ExamenHospitalisation");
+        const examen = await Examen.findOne({ ...filter, _id: idHospitalisation }).select("CodePrestation numeroAutomate").lean();
+        if (!examen) return NextResponse.json({ message: "Dossier laboratoire introuvable" }, { status: 404 });
+        const identifiants = [examen.CodePrestation, examen.numeroAutomate, idHospitalisation]
+            .filter((value): value is string => typeof value === "string" && value.trim() !== "");
+        if (examen.CodePrestation && examen.numeroAutomate) identifiants.push(`${examen.CodePrestation}-${examen.numeroAutomate}`);
         const parametres: any[] = [];
 
         // 1. Vérifier NFS (NUMERATION FORMULE SANGUINE)
         if (prestation === "NUMERATION FORMULE SANGUINE (NFS)") {
             const nfsTraitements = await NfsTraitement.find({
                 ...filter,
-                $or: [
-                    { CodePrestation: prestation },
-                    { CodePrestation: idHospitalisation }
-                ]
+                CodePrestation: { $in: identifiants }
             }).lean();
 
             for (const nfs of nfsTraitements) {
@@ -59,10 +71,7 @@ export async function POST(req: NextRequest) {
         if (prestation === "VITESSE DE SEDIMENTATION") {
             const vitesseTraitements = await VitesseTraitement.find({
                 ...filter,
-                $or: [
-                    { CodePrestation: prestation },
-                    { CodePrestation: idHospitalisation }
-                ]
+                CodePrestation: { $in: identifiants }
             }).lean();
 
             for (const vitesse of vitesseTraitements) {
@@ -86,10 +95,7 @@ export async function POST(req: NextRequest) {
         if (parametres.length === 0) {
             const hormoneTraitements = await HormoneTraitement.find({
                 ...filter,
-                $or: [
-                    { CodePrestation: prestation },
-                    { CodePrestation: idHospitalisation }
-                ]
+                CodePrestation: { $in: identifiants }
             }).lean();
             
 
@@ -172,8 +178,8 @@ export async function POST(req: NextRequest) {
                 const biochimieTraitements = await BiochimieTraitement.find({
                     ...filter,
                     $or: [
-                        { id_patient: prestation },
-                        { id_patient: idHospitalisation }
+                        { CodePrestation: { $in: identifiants } },
+                        { id_patient: { $in: identifiants } }
                     ]
                 }).lean();
 
@@ -212,6 +218,51 @@ export async function POST(req: NextRequest) {
                         break;
                     }
                 }
+            }
+        }
+
+        // 4b. AUTRE_EXAMEN — canal générique "labo" (immunologie, bactériologie,
+        // parasitologie…). Consomme le tampon AutreExamenTraitement : chaque
+        // résultat pré-remplit le paramètre d'acte correspondant.
+        const autreTraitements = await AutreExamenTraitement.find({
+            ...filter,
+            CodePrestation: { $in: identifiants }
+        }).lean();
+
+        if (autreTraitements.length) {
+            const ActeClinique = getTenantModel<IActeClinique>(connection, "ActeClinique");
+            const [paramsActe, acte] = await Promise.all([
+                ActeParamLabo.find({ IDACTEP: idActe }).lean(),
+                ActeClinique.findById(idActe).lean(),
+            ]);
+            const correspond = (p: any, code: string) =>
+                normalizeText(p.Param_designation) === normalizeText(code) ||
+                (p.ParamAbrege && normalizeText(p.ParamAbrege) === normalizeText(code));
+
+            for (const t of autreTraitements) {
+                const param = paramsActe.find((p) => correspond(p, t.param));
+                const designation = param?.Param_designation ?? t.param;
+                const champResultat = t.statut?.trim() && !t.resultat?.trim().startsWith(t.statut.trim())
+                    ? `${t.statut.trim()} ${t.resultat}`.trim()
+                    : t.resultat;
+                const existant = parametres.find((pp) => normalizeText(pp.Param_designation) === normalizeText(designation));
+                if (existant) {
+                    existant.ChampResultat = champResultat;
+                    continue;
+                }
+                parametres.push({
+                    IDACTEP: idActe,
+                    Param_designation: designation,
+                    ChampResultat: champResultat,
+                    ValeurNormale: param?.ValeurNormale || t.plage || "",
+                    ValeurMaxNormale: param?.ValeurMaxNormale ?? 0,
+                    ValeurMinNormale: param?.ValeurMinNormale ?? 0,
+                    IDLIGNE_PRESTATION: lignePrestationId,
+                    IDFAMILLE_ACTE_BIOLOGIE: acte?.IDFAMILLE_ACTE_BIOLOGIE ?? t.IDFAMILLE_ACTE_BIOLOGIE,
+                    unite: t.unite || param?.UnitéParam || "",
+                    TypeTexte: param?.TypeTexte ?? false,
+                    ORdonnacementAffichage: param?.NUM_PARAM ?? 0
+                });
             }
         }
 

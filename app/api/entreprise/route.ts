@@ -53,6 +53,8 @@ export async function POST(req: NextRequest) {
     const portailPatient = formData.get("portailPatient") === "true";
     // Module intrants : opt-in strict, activé uniquement par le super-admin.
     const gestionIntrants = formData.get("gestionIntrants") === "true";
+    // Suivi temps réel : opt-in strict, activé uniquement par le super-admin.
+    const suiviTempsReel = formData.get("suiviTempsReel") === "true";
     const modules = portailPatient
       ? []
       : ALL_MODULE_CODES.filter((code) => code !== "portail_patient");
@@ -130,6 +132,7 @@ export async function POST(req: NextRequest) {
       appliquerTaxeHonoraireMedecin,
       appliquerTaxeHonoraireApporteur,
       gestionIntrants,
+      suiviTempsReel,
       modules,
       dbName,
       mongoUri,

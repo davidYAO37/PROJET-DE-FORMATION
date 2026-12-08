@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Card, Row, Col, Button, Container, Form, InputGroup, ButtonGroup, Nav, Table, Modal } from 'react-bootstrap';
 import Barcode from 'react-barcode';
 import SaisieResultat from '../../SaisieResultat/page';
@@ -154,7 +155,7 @@ export default function Dashboard() {
         throw new Error(data?.message || data?.error || 'Erreur lors de l\'envoi au biologiste.');
       }
 
-      await loadReceptions();
+      await loadResultats();
       window.dispatchEvent(new Event('labo-counts-updated'));
       alert('✅ Resultat envoyé au biologiste avec succès.');
     } catch (error) {
@@ -482,9 +483,10 @@ export default function Dashboard() {
               </tbody>
             </Table>
 
+            {typeof document !== 'undefined' && createPortal(
             <div className="barcode-print-area" style={{ display: 'none' }}>
               <h2 className="text-center">Table des Codes Barre</h2>
-              <Table responsive bordered className="align-middle">
+              <Table bordered className="align-middle">
                 <thead>
                   <tr>
                     <th>Receptionné le</th>
@@ -502,20 +504,22 @@ export default function Dashboard() {
                       <td>{item.Designationtypeacte ?? ''}</td>
                       <td>{item.PatientP ?? ''}</td>
                       <td>
-                        <Barcode
-                          value={`${item.CodePrestation ?? ''}-${Math.abs(item._id?.toString().split('')
-                            .reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) ?? '')}`}
-                          width={1.5}
-                          height={40}
-                          fontSize={12}
-                          displayValue={true}
-                        />
+                        {item.numeroAutomate && (
+                          <Barcode
+                            value={String(item.numeroAutomate)}
+                            text={`${item.CodePrestation ?? ''}-${item.numeroAutomate}`}
+                            width={1.5}
+                            height={40}
+                            fontSize={12}
+                            displayValue={true}
+                          />
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </Table>
-            </div>
+            </div>, document.body)}
           </div>
         )}
 
@@ -525,23 +529,41 @@ export default function Dashboard() {
 
       <style>{`
         @media print {
-          body * {
-            visibility: hidden !important;
+          @page { size: A4 portrait; margin: 10mm; }
+          html, body {
+            height: auto !important;
+            overflow: visible !important;
+          }
+          body:has(> .barcode-print-area) > :not(.barcode-print-area) {
+            display: none !important;
           }
           .barcode-print-area, .barcode-print-area * {
             visibility: visible !important;
           }
           .barcode-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
+            position: static;
             width: 100%;
             display: block !important;
+            color: #000;
+            font-size: 10px;
           }
+          .barcode-print-area h2 { font-size: 18px; margin-bottom: 12px; }
           .barcode-print-area table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
           }
+          .barcode-print-area thead { display: table-header-group; }
+          .barcode-print-area tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .barcode-print-area th, .barcode-print-area td {
+            padding: 6px;
+            overflow-wrap: anywhere;
+          }
+          .barcode-print-area th:last-child { width: 30%; }
+          .barcode-print-area svg { max-width: 100%; height: auto; }
         }
       `}</style>
 

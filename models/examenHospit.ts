@@ -4,6 +4,7 @@ import mongoose, { Schema, model, Document, Types, Model } from 'mongoose';
 export interface IExamenHospitalisation extends Omit<Document, '_id'> {
     _id: string
     CodePrestation?: string;
+    numeroAutomate?: string;
     NomMed?: string;
     PatientP?: string;
     Code_dossier?: string;
@@ -124,6 +125,7 @@ export interface IExamenHospitalisation extends Omit<Document, '_id'> {
 const ExamenHospitalisationSchema = new Schema<IExamenHospitalisation>(
     {
         CodePrestation: { type: String, maxlength: 50 },
+        numeroAutomate: { type: String, match: /^\d+$/ },
         NomMed: { type: String, maxlength: 50 },
         PatientP: { type: String, maxlength: 50 },
         Code_dossier: { type: String },
@@ -242,4 +244,6 @@ const ExamenHospitalisationSchema = new Schema<IExamenHospitalisation>(
     },
     { timestamps: true }
 );
+ExamenHospitalisationSchema.index({ entrepriseId: 1, numeroAutomate: 1 }, { unique: true, partialFilterExpression: { numeroAutomate: { $type: 'string' } } });
+
 export const ExamenHospitalisation: Model<IExamenHospitalisation> = mongoose.models.ExamenHospitalisation || mongoose.model<IExamenHospitalisation>('ExamenHospitalisation', ExamenHospitalisationSchema);

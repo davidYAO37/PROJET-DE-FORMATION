@@ -41,6 +41,14 @@ export interface IEntreprise extends Document {
   // les actions "intrants_lecture" / "intrants_gestion" des permissions.
   intrantsServices?: string[];
 
+  // Suivi d'activité en temps réel : activable uniquement par le
+  // super-admin (opt-in entreprise). L'admin du tenant consent ensuite en
+  // choisissant les services suivis (suiviServices) ; chaque modification
+  // est tracée dans suiviConsentement.
+  suiviTempsReel?: boolean;
+  suiviServices?: string[];
+  suiviConsentement?: { par?: string; le?: Date };
+
   // Licence
   licenceType?: LicenceType;
   licencePlan?: string;
@@ -95,6 +103,12 @@ const EntrepriseSchema = new Schema<IEntreprise>(
     // super-admin ne l'a pas activé pour l'entreprise.
     gestionIntrants: { type: Boolean, default: false },
     intrantsServices: { type: [String], default: [] },
+    suiviTempsReel: { type: Boolean, default: false },
+    suiviServices: { type: [String], default: [] },
+    suiviConsentement: {
+      par: { type: String, maxlength: 150 },
+      le: { type: Date },
+    },
 
     // Licence
     licenceType: {

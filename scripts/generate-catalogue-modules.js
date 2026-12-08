@@ -49,7 +49,9 @@ const MODULES = [
     description:
       "Réception des demandes d'examens de laboratoire, saisie et " +
       "validation des résultats, gestion des tubes et prélèvements, " +
-      "envoi des résultats validés aux prescripteurs.",
+      "envoi des résultats validés aux prescripteurs. Connexion directe " +
+      "aux automates via le module Easy Connect (import automatique " +
+      "des résultats).",
   },
   {
     code: "biologiste",
@@ -59,6 +61,27 @@ const MODULES = [
       "Validation biologique des résultats d'analyses, gestion des " +
       "automates, paramétrage des examens (biochimie, hématologie), " +
       "statistiques et supervision technique du laboratoire.",
+  },
+  {
+    code: "easyconnect",
+    label: "Easy Connect / Automates",
+    guideDir: null,
+    liste: [
+      "Hématologie / NFS",
+      "Biochimie",
+      "Hormonologie",
+      "Vitesse de sédimentation (VS)",
+      "Autres examens : immunologie, bactériologie, sérologie, etc.",
+    ],
+    description:
+      "Interfaçage direct des automates d'analyses avec Easy Medical. " +
+      "Les résultats sont récupérés automatiquement (envoi par " +
+      "l'automate ou récupération planifiée) et rattachés au bon " +
+      "dossier patient grâce au code prestation ou au numéro " +
+      "d'échantillon numérique imprimé sur l'étiquette code-barres, " +
+      "sans aucune ressaisie. Historique complet des résultats " +
+      "téléchargés avec recherche par date, code, échantillon ou " +
+      "patient. Familles d'automates prises en charge :",
   },
   {
     code: "radio",
@@ -217,6 +240,13 @@ doc.font("Helvetica").fontSize(16)
 doc.moveDown(0.5);
 doc.fontSize(12)
   .text(`Solution de gestion hospitalière — ${MODULES.length} modules`, { align: "center" });
+doc.moveDown(0.8);
+doc.fontSize(10.5)
+  .text(
+    "Tél : +225 07 08 83 65 59 — WhatsApp : 05 65 55 10 80\n" +
+    "Email : yaoentier@gmail.com — Site : medical-easy.com",
+    { align: "center" }
+  );
 
 doc.y = 340;
 doc.fillColor(GRIS).font("Helvetica").fontSize(11.5)

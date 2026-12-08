@@ -9,9 +9,11 @@ export class NfsImportError extends Error {
     constructor(message: string, public status = 422) { super(message); }
 }
 
+const LOT_PARALLEL = 100;
+
 export async function importerNfs(connection: Connection, entrepriseId: string, filter: Record<string, string>, lignes: unknown) {
     if (!entrepriseId) throw new NfsImportError("Une entreprise est requise pour recevoir les résultats NFS", 403);
-    if (!Array.isArray(lignes) || lignes.some((ligne) => !ligne || typeof ligne !== "object" || Array.isArray(ligne))) {
+    if (!Array.isArray(lignes)) {
         throw new NfsImportError("Réponse Easy Connect NFS invalide : tableau de résultats attendu", 502);
     }
     const Nfs = getTenantModel<INfsTraitement>(connection, "NfsTraitement");
@@ -19,17 +21,21 @@ export async function importerNfs(connection: Connection, entrepriseId: string, 
     const Acte = getTenantModel<IActeClinique>(connection, "ActeClinique");
     const normaliser = (value: unknown) => String(value ?? "").trim().toUpperCase();
     const params = await Parametre.find();
-    const parCode = new Map(params.filter(p => normaliser(p.PARAMETRE) && p.DESCRIPTION).map(p => [normaliser(p.PARAMETRE), p]));
-    const inconnus = [...new Set(lignes.filter(l => !parCode.has(normaliser(l.parametres))).map(l => String(l.parametres ?? "(absent)")))];
-    if (inconnus.length) throw new NfsImportError(`Correspondances NFS manquantes : ${inconnus.join(", ")}. Aucun résultat importé ; historique conservé.`);
+    const parCode = new Map(params.filter(p => normaliser(p.PARAMETRE) && p.DESCRIPTION).map((p, i) => [normaliser(p.PARAMETRE), { description: p.DESCRIPTION!, ordre: i }]));
+    const ignores = new Set<string>();
     const acte = await Acte.findOne({ designationacte: "NUMERATION FORMULE SANGUINE (NFS)" });
-    const documents = lignes.map(ligne => {
+    const documents: { doc: INfsTraitement; ordre: number }[] = [];
+    for (const ligne of lignes as Record<string, unknown>[]) {
+        if (!ligne || typeof ligne !== "object" || Array.isArray(ligne)) { ignores.add("(ligne invalide)"); continue; }
+        const code = normaliser(ligne.parametres);
+        const param = parCode.get(code);
+        if (!param) { ignores.add(code || "(code vide)"); continue; }
         if ((typeof ligne.id !== "number" && typeof ligne.id !== "string") || String(ligne.id).trim() === "" || !Number.isSafeInteger(Number(ligne.id)) || Number(ligne.id) < 0) {
-            throw new NfsImportError("Identifiant de résultat NFS absent ou invalide ; aucun résultat importé");
+            ignores.add(`(id invalide: ${code})`);
+            continue;
         }
-        const param = parCode.get(normaliser(ligne.parametres))!;
         const morceaux = String(ligne.plageRef || "").split("-");
-        const _id = new Types.ObjectId(createHash("sha256").update(JSON.stringify(["nfs", entrepriseId, Number(ligne.id), normaliser(ligne.parametres)])).digest("hex").slice(0, 24));
+        const _id = new Types.ObjectId(createHash("sha256").update(JSON.stringify(["nfs", entrepriseId, Number(ligne.id), code])).digest("hex").slice(0, 24));
         const doc = new Nfs({
             _id, entrepriseId,
             Patient_Nom: ligne.nom, Patient_prenom: ligne.prenom,
@@ -40,30 +46,40 @@ export async function importerNfs(connection: Connection, entrepriseId: string, 
             NFS_idEchantillon: ligne.idEchantillon, diagnostiQ: ligne.diagnostic,
             NFS_status: ligne.status, NFS_unite: ligne.unite,
             NFS_resultat: ligne.resultat, NFS_plageRef: ligne.plageRef,
-            NFS_id: Number(ligne.id), NFS_parametres: param.DESCRIPTION,
+            NFS_id: Number(ligne.id), NFS_parametres: param.description,
             IDFAMILLE_ACTE_BIOLOGIE: acte?.IDFAMILLE_ACTE_BIOLOGIE,
             CodePrestation: ligne.idEchantillon,
             ValeurMinNormale: Number(morceaux[0]) || 0,
             ValeurMaxNormale: Number(morceaux[1]) || 0,
         });
-        const error = doc.validateSync();
-        if (error) throw new NfsImportError("Résultat NFS invalide (date, type ou longueur de champ) ; aucun résultat importé");
-        return doc;
-    });
+        if (doc.validateSync()) { ignores.add(`(données invalides: ${code})`); continue; }
+        documents.push({ doc, ordre: param.ordre });
+    }
+    // Ordre d'insertion = ordre de la table ParametreNfs (comme le WinDev)
+    documents.sort((a, b) => a.ordre - b.ordre);
+    // Une seule requête pour repérer les anciens résultats déjà importés (id + paramètre)
+    const legacyDocs = await Nfs.find({ ...filter, NFS_id: { $in: documents.map(d => d.doc.NFS_id) } }).select("NFS_id NFS_parametres").lean();
+    const legacySet = new Set(legacyDocs.map(d => `${d.NFS_id}|${d.NFS_parametres}`));
     let importes = 0;
     let dejaImportes = 0;
-    for (const doc of documents) {
-        const legacy = await Nfs.exists({ ...filter, NFS_id: doc.NFS_id, NFS_parametres: doc.NFS_parametres });
-        if (legacy) { dejaImportes++; continue; }
-        try {
-            const result = await Nfs.updateOne({ _id: doc._id, entrepriseId }, { $setOnInsert: doc.toObject() }, { upsert: true, runValidators: true });
-            if (result.upsertedCount) importes++;
-            else dejaImportes++;
-        } catch (error) {
-            if ((error as { code?: number }).code !== 11000 || !await Nfs.exists({ _id: doc._id, entrepriseId })) throw error;
-            dejaImportes++;
-        }
+    const aInserer = documents.filter(({ doc }) => {
+        if (legacySet.has(`${doc.NFS_id}|${doc.NFS_parametres}`)) { dejaImportes++; return false; }
+        return true;
+    });
+    for (let i = 0; i < aInserer.length; i += LOT_PARALLEL) {
+        await Promise.all(aInserer.slice(i, i + LOT_PARALLEL).map(async ({ doc }) => {
+            try {
+                const result = await Nfs.updateOne({ _id: doc._id, entrepriseId }, { $setOnInsert: doc.toObject() }, { upsert: true, runValidators: true });
+                if (result.upsertedCount) importes++;
+                else dejaImportes++;
+            } catch (error) {
+                if ((error as { code?: number }).code !== 11000 || !await Nfs.exists({ _id: doc._id, entrepriseId })) throw error;
+                dejaImportes++;
+            }
+        }));
     }
-    return { total: lignes.length, importes, dejaImportes, progression: lignes.length ? 100 : 0,
-        message: lignes.length ? `NFS : ${importes} nouveau(x) résultat(s), ${dejaImportes} déjà reçu(s). Historique conservé.` : "Aucun résultat NFS disponible ; historique conservé" };
+    const ignoresArr = [...ignores];
+    const ignoresTxt = ignoresArr.length ? ` ${ignoresArr.length} élément(s) ignoré(s) : ${ignoresArr.join(", ")}.` : "";
+    return { total: lignes.length, importes, dejaImportes, ignores: ignoresArr, progression: lignes.length ? 100 : 0,
+        message: lignes.length ? `NFS : ${importes} nouveau(x) résultat(s), ${dejaImportes} déjà reçu(s).${ignoresTxt} Historique conservé.` : "Aucun résultat NFS disponible ; historique conservé" };
 }
