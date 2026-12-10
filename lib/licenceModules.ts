@@ -1,6 +1,7 @@
 export const LICENCE_MODULES = [
   { code: "accueil", label: "Accueil / Patients", servicePath: "/pages/serviceaccueil" },
   { code: "medecin", label: "Médecin / Consultation", servicePath: "/pages/servicemedecin" },
+  { code: "dentaire", label: "Cabinet dentaire", servicePath: "/pages/servicedentaire" },
   { code: "infirmier", label: "Infirmier / Soins", servicePath: "/pages/serviceinfirmier" },
   { code: "laboratoire", label: "Laboratoire", servicePath: "/pages/servicelaboratoire" },
   { code: "biologiste", label: "Biologiste", servicePath: "/pages/servicebiologiste" },

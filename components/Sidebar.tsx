@@ -821,15 +821,7 @@ export default function Sidebar() {
                         Gestion licences
                       </Link>
                     </li>
-                    <li>
-                      <Link
-                        href="/dashboard/parametres/temoignages"
-                        className="sidebar-link-medical d-flex align-items-center"
-                      >
-                        <i className="bi bi-chat-square-quote me-2 text-info"></i>{" "}
-                        Témoignages
-                      </Link>
-                    </li>
+
                   </>
                 )}
               </ul>

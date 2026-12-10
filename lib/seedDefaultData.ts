@@ -112,6 +112,34 @@ const DEFAULT_MODES_PAIEMENT = [
   { Modepaiement: "Caution" },
 ];
 
+// Actes dentaires par défaut (module Cabinet dentaire).
+// lettreCle "D" : comme les autres lettres de nomenclature, le prix se
+// paramètre en masse via ModifieParLettreCle — ici prix 0 = à tarifer.
+const DEFAULT_ACTES_DENTAIRES = [
+  { designationacte: "Consultation dentaire" },
+  { designationacte: "Détartrage complet (2 arcades)" },
+  { designationacte: "Détartrage (1 arcade)" },
+  { designationacte: "Polissage" },
+  { designationacte: "Traitement de carie - composite 1 face" },
+  { designationacte: "Traitement de carie - composite 2 faces" },
+  { designationacte: "Traitement de carie - composite 3 faces" },
+  { designationacte: "Amalgame" },
+  { designationacte: "Extraction dentaire simple" },
+  { designationacte: "Extraction chirurgicale" },
+  { designationacte: "Extraction de dent de sagesse" },
+  { designationacte: "Dévitalisation dent monoradiculée" },
+  { designationacte: "Dévitalisation dent pluriradiculée" },
+  { designationacte: "Couronne céramo-métallique" },
+  { designationacte: "Couronne céramique" },
+  { designationacte: "Inlay / Onlay" },
+  { designationacte: "Bridge" },
+  { designationacte: "Prothèse partielle" },
+  { designationacte: "Prothèse complète (dentier)" },
+  { designationacte: "Implant dentaire" },
+  { designationacte: "Traitement gingival / parodontal" },
+  { designationacte: "Radiographie rétro-alvéolaire" },
+];
+
 interface DefaultSeedConfig {
   modelName: string;
   docs: Record<string, unknown>[];
@@ -158,5 +186,53 @@ export async function seedDefaultDataForConnection(
     }
   }
 
+  results.push(await seedActesDentaires(connection));
+
   return results;
+}
+
+/**
+ * Insère les actes dentaires types "ajoute si absent" (upsert par
+ * designationacte, contrairement aux autres seeds « collection vide »).
+ * Résout ou crée le TypeActe DENTISTERIE. N'écrase jamais un acte existant.
+ */
+export async function seedActesDentaires(
+  connection: Connection
+): Promise<SeedResult> {
+  try {
+    const TypeActe = getTenantModel<any>(connection, "TypeActe");
+    const ActeClinique = getTenantModel<any>(connection, "ActeClinique");
+
+    let typeDentisterie: any = await TypeActe.findOne({ Designation: "DENTISTERIE" }).lean();
+    if (!typeDentisterie) {
+      typeDentisterie = await TypeActe.create({ Designation: "DENTISTERIE" });
+    }
+
+    let inserted = 0;
+    for (const acte of DEFAULT_ACTES_DENTAIRES) {
+      const res = await ActeClinique.updateOne(
+        { designationacte: acte.designationacte },
+        {
+          $setOnInsert: {
+            ...acte,
+            lettreCle: "D",
+            coefficient: 1,
+            prixClinique: 0,
+            IDTYPE_ACTE: typeDentisterie._id,
+            TYPEACTE: "DENTISTERIE",
+          },
+        },
+        { upsert: true }
+      );
+      inserted += res.upsertedCount;
+    }
+    return { model: "ActeClinique (dentaire)", copied: inserted };
+  } catch (error) {
+    console.error("Erreur seed actes dentaires:", error);
+    return {
+      model: "ActeClinique (dentaire)",
+      copied: 0,
+      error: error instanceof Error ? error.message : "Erreur inconnue",
+    };
+  }
 }

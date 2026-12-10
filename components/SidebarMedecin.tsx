@@ -42,6 +42,19 @@ export default function SidebarMedecin() {
     rendezVousDuJour: 0
   });
   const [loading, setLoading] = useState(true);
+  const [dentaireVisible, setDentaireVisible] = useState(false);
+
+  // Le lien "Cabinet dentaire" ne s'affiche que si le module est licencié
+  useEffect(() => {
+    fetch('/api/licence/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        setDentaireVisible(
+          !!data && !data.isBlocked && (!data.modules?.length || data.modules.includes('dentaire'))
+        );
+      })
+      .catch(() => setDentaireVisible(false));
+  }, []);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('nom_utilisateur') || localStorage.getItem('userName') || '';
@@ -203,6 +216,18 @@ export default function SidebarMedecin() {
               )}
             </Nav.Item>
           ))}
+          {dentaireVisible && (
+            <Nav.Item className="mb-2">
+              <Link
+                href="/pages/servicedentaire/tdentaire"
+                className={`sidebar-link-medical d-flex align-items-center ${pathname.startsWith('/pages/servicedentaire') ? 'active' : ''}`}
+                onClick={handleLinkClick}
+              >
+                <i className="bi bi-clipboard2-pulse me-2 text-info"></i>
+                <span>Cabinet dentaire</span>
+              </Link>
+            </Nav.Item>
+          )}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["medecin"]} />

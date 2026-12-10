@@ -137,6 +137,7 @@ export const ROLE_ACTIONS: Record<string, string[]> = {
 export const SERVICE_HOME: Record<string, string> = {
   accueil: "/pages/serviceaccueil/tpatient",
   medecin: "/pages/servicemedecin/tmedecin",
+  dentaire: "/pages/servicedentaire/tdentaire",
   infirmier: "/pages/serviceinfirmier/tinfirmier",
   pharmacie: "/pages/servicepharmacie",
   radio: "/pages/serviceradio/tradio",

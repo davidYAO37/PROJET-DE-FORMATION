@@ -17,9 +17,6 @@ export default function Home() {
   const [creatingSuperAdmin, setCreatingSuperAdmin] = useState(false);
   const [entreprises, setEntreprises] = useState<any[]>([]);
   const [loadingEntreprises, setLoadingEntreprises] = useState(false);
-  const [testimonials, setTestimonials] = useState<any[]>([]);
-  const [loadingTestimonials, setLoadingTestimonials] = useState(false);
-
   const chargerEntreprises = async () => {
     setLoadingEntreprises(true);
     try {
@@ -37,26 +34,8 @@ export default function Home() {
     }
   };
 
-  const chargerTestimonials = async () => {
-    setLoadingTestimonials(true);
-    try {
-      const response = await fetch('/api/testimonials');
-      if (response.ok) {
-        const data = await response.json();
-        setTestimonials(data.data || []);
-      } else {
-        console.error('Erreur lors du chargement des témoignages');
-      }
-    } catch (error) {
-      console.error('Erreur:', error);
-    } finally {
-      setLoadingTestimonials(false);
-    }
-  };
-
   useEffect(() => {
     chargerEntreprises();
-    chargerTestimonials();
   }, []);
 
   const createSuperAdminIfNeeded = async () => {
@@ -117,29 +96,6 @@ export default function Home() {
       setSending(false);
     }
   };
-
-  const TestimonialCard = ({ testimonial }: { testimonial: any }) => (
-    <Card className="h-100 border-0 shadow rounded-4 p-4 hover-lift">
-      <Card.Body>
-        <div className="text-warning mb-3">
-          {'★'.repeat(testimonial.rating || 5)}{'☆'.repeat(5 - (testimonial.rating || 5))}
-        </div>
-        <Card.Text className="text-muted fst-italic mb-4">"{testimonial.text}"</Card.Text>
-        <div className="d-flex align-items-center gap-3">
-          <div
-            className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-            style={{ width: 48, height: 48, background: 'linear-gradient(135deg, #0d6efd 0%, #0dcaf0 100%)' }}
-          >
-            {testimonial.name?.charAt(0) || 'U'}
-          </div>
-          <div>
-            <p className="mb-0 fw-bold">{testimonial.name}</p>
-            <p className="mb-0 small text-muted">{testimonial.role}</p>
-          </div>
-        </div>
-      </Card.Body>
-    </Card>
-  );
 
   useEffect(() => {
     const handleScroll = () => {
@@ -498,58 +454,6 @@ export default function Home() {
               </div>
             </Col>
           </Row>
-        </Container>
-      </section>
-
-      {/* --- Témoignages --- */}
-      <section id="testimonials" className="py-5 bg-light js-fade">
-        <Container>
-          <Row className="justify-content-center mb-5">
-            <Col md={8} className="text-center">
-              <h6 className="text-uppercase fw-bold text-info mb-2">Témoignages</h6>
-              <h2 className="fw-bold mb-3 text-primary">Ce que disent nos utilisateurs</h2>
-              <p className="text-muted lead">
-                Des professionnels de santé nous font confiance au quotidien.
-              </p>
-            </Col>
-          </Row>
-
-          {loadingTestimonials ? (
-            <div className="text-center py-4">
-              <Spinner animation="border" role="status" variant="primary">
-                <span className="visually-hidden">Chargement...</span>
-              </Spinner>
-            </div>
-          ) : testimonials.length === 0 ? (
-            <p className="text-center text-muted">Aucun témoignage à afficher pour le moment.</p>
-          ) : testimonials.length <= 3 ? (
-            <Row className="g-4">
-              {testimonials.map((t: any, i: number) => (
-                <Col key={i} md={4}>
-                  <TestimonialCard testimonial={t} />
-                </Col>
-              ))}
-            </Row>
-          ) : (
-            <Carousel indicators={false} controls={true} interval={5000} pause="hover" className="testimonials-carousel">
-              {testimonials.reduce((acc: any[][], t: any, index: number) => {
-                const chunkIndex = Math.floor(index / 3);
-                if (!acc[chunkIndex]) acc[chunkIndex] = [];
-                acc[chunkIndex].push(t);
-                return acc;
-              }, []).map((chunk: any[], idx: number) => (
-                <Carousel.Item key={idx}>
-                  <Row className="g-4 justify-content-center">
-                    {chunk.map((t: any, i: number) => (
-                      <Col key={i} md={4}>
-                        <TestimonialCard testimonial={t} />
-                      </Col>
-                    ))}
-                  </Row>
-                </Carousel.Item>
-              ))}
-            </Carousel>
-          )}
         </Container>
       </section>
 

@@ -33,7 +33,7 @@ export * from './SocieteAssurance';
 export * from './SocietePartenaire';
 export * from './SortieStock';
 export * from './Stock';
-export * from './Testimonial';
+
 export * from './TypeActe';
 export * from './VitesseTraitement';
 export * from './acteParamBiochimie';
@@ -113,7 +113,7 @@ import './SocieteAssurance';
 import './SocietePartenaire';
 import './SortieStock';
 import './Stock';
-import './Testimonial';
+
 import './TypeActe';
 import './VitesseTraitement';
 import './acteParamBiochimie';
@@ -184,3 +184,10 @@ import './intrants/Intrant';
 import './intrants/LotIntrant';
 import './intrants/MouvementIntrant';
 import './intrants/RegleComparaisonIntrant';
+
+// --- Modèles du module Cabinet dentaire ---
+export * from './dentaire/Odontogramme';
+export * from './dentaire/PlanTraitementDentaire';
+
+import './dentaire/Odontogramme';
+import './dentaire/PlanTraitementDentaire';

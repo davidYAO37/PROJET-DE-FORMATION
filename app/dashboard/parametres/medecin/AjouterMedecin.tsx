@@ -22,6 +22,7 @@ const SPECIALITES = [
   'Chirurgie Plastique',
   'Chirurgie Thoracique',
   'Chirurgie Vasculaire',
+  'Chirurgie Dentaire',
   'Dermatologie',
   'Endocrinologie',
   'Gastro-entérologie',
