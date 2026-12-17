@@ -13,11 +13,13 @@ function Verifconnecion({ children }: { children: React.ReactNode }) {
     // Le portail patient possède sa propre authentification (cookie dédié),
     // indépendante de la session utilisateur EasyMedical.
     const isPortalPage = pathname.startsWith('/portail');
+    // Écran TV de salle d'attente : authentification par jeton (hash), sans session.
+    const isEcranAttente = pathname.startsWith('/ecran-attente');
 
     React.useEffect(() => {
         if (typeof window !== 'undefined') {
             // Allow public pages without authentication
-            if (publicPages.includes(pathname) || isPortalPage) {
+            if (publicPages.includes(pathname) || isPortalPage || isEcranAttente) {
                 setElaoder(false);
                 return;
             }

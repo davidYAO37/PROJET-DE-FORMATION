@@ -58,6 +58,8 @@ export type ExamenHospitalisationForm = {
     typeacte: string;
     Assure: string
     medecinPrescripteur: string;
+    medecinPrescripteurId?: string;
+    medecinPrescripteurExterne?: boolean;
     assurance: Assurance;
     factureTotal: number;
     resteAPayer: number;

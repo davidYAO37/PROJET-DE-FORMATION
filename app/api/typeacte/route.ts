@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { ITypeActe } from "@/models/TypeActe";
+import { normaliserLettresCles } from "@/lib/typeActe";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -29,7 +30,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "La désignation est obligatoire" }, { status: 400 });
         }
 
-        const newActe = new TypeActe({ Designation, Hospitalisation });
+        const LettresCles = normaliserLettresCles(body.LettresCles);
+        const newActe = new TypeActe({ Designation, Hospitalisation, LettresCles });
         await newActe.save();
 
         return NextResponse.json(newActe, { status: 201 });

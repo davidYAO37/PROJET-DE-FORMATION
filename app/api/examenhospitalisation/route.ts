@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withTenant } from "@/lib/withTenant";
+import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IExamenHospitalisation } from "@/models/examenHospit";
 import { ILignePrestation } from "@/models/lignePrestation";
 import { IAssurance } from "@/models/assurance";
 import { IConsultation } from "@/models/consultation";
 import { IChambre } from "@/models/chambre";
-import { Entreprise, IEntreprise } from "@/models/entreprise";
+import { IPrescripteurExterne } from "@/models/PrescripteurExterne";
+import "@/models/entreprise";
 import { affecterLitDepuisLignes, LitServiceError } from "@/lib/litService";
+import { checkApporteurActif, extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 import mongoose from "mongoose";
 
 const ROLES = ["admin", "medecin", "accueil"];
@@ -70,11 +72,7 @@ export async function POST(req: NextRequest) {
         const Chambre = getTenantModel<IChambre>(connection, "Chambre"); // enregistre le modèle pour les populations
 
         // Vérifier si l'entreprise travaille avec des apporteurs
-        let apporteurActif = true;
-        if (context.entrepriseId) {
-            const entreprise = await Entreprise.findById(context.entrepriseId).lean<IEntreprise | null>();
-            apporteurActif = !!entreprise?.travailleAvecApporteur;
-        }
+        const apporteurActif = await checkApporteurActif(context.entrepriseId);
 
         const body = await req.json();
         const { header, lignes, Recupar } = body || {};
@@ -141,11 +139,26 @@ export async function POST(req: NextRequest) {
                 : [prescripteurInput?.nom, prescripteurInput?.prenoms].filter(Boolean).join(" ")
         ).trim() || consultationData.Medecin || "";
 
+        // Prescripteur externe du registre : flag + id conservés, jamais payé
+        const PrescripteurExterne = getTenantModel<IPrescripteurExterne>(connection, "PrescripteurExterne");
+        const prescripteurIdInput = header.medecinPrescripteurId ?? header.assuranceInfo?.medecinPrescripteurId;
+        let prescripteurExterne = Boolean(header.medecinPrescripteurExterne ?? header.assuranceInfo?.medecinPrescripteurExterne);
+        let idPrescripteurExterne: mongoose.Types.ObjectId | null = null;
+        if (mongoose.isValidObjectId(prescripteurIdInput)) {
+            const prescripteur = await PrescripteurExterne.findOne({ _id: prescripteurIdInput, ...getTenantFilter(context) }).lean();
+            if (prescripteur) {
+                prescripteurExterne = true;
+                idPrescripteurExterne = new mongoose.Types.ObjectId(String(prescripteur._id));
+            }
+        }
+
         // Préparer les données de l'examen avec les champs supplémentaires
         const examenData = {
             ...header,
             // Utiliser le médecin du formulaire, de l'assurance ou celui de la consultation
             NomMed: prescripteurNom,
+            prescripteurExterne,
+            idPrescripteurExterne,
             idMedecin: prescripteurNom ?
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
@@ -182,6 +195,19 @@ export async function POST(req: NextRequest) {
             }),
             accepteSurplus: header.accepteSurplus,
         };
+
+        // Refuse la modification des actes déjà inclus dans un bordereau d'honoraires apporteur
+        const refusApporteur = await verifierModificationsLignesApporteur(connection, lignes
+            .filter((l: any) => l.IDLignePrestation)
+            .map((l: any) => ({
+                id: String(l.IDLignePrestation),
+                doc: extraireChampsProtegesApporteur({
+                    ...l,
+                    prixTotal: toInt(l.PrixTotal),
+                    acteApporteur: apporteurActif && l.StatutApporteur === "OUI" ? "OUI" : "NON",
+                }),
+            })));
+        if (refusApporteur) return refusApporteur;
 
         // Création ou mise à jour de l'examen
         const isUpdate = Boolean(header._id);
@@ -287,6 +313,8 @@ export async function POST(req: NextRequest) {
                         taxe: toInt(l.TAXE),
                         Assurance: header.Assurance || "",
                         medecinPrescripteur: prescripteurNom,
+                        prescripteurExterne,
+                        idPrescripteurExterne,
                         Code_dossier: codeDossier,
                         SOCIETE_PATIENT: header.assuranceInfo?.societePatient || header.SOCIETE_PATIENT || "",
                         IDSOCIETEPARTENAIRE: saved.IDSOCIETEPARTENAIRE || null,

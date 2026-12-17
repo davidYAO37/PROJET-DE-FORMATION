@@ -47,6 +47,8 @@ export interface IExamenHospitalisation extends Omit<Document, '_id'> {
     PartApporteur?: number;
     idMedecin?: Types.ObjectId;
     idMedecinAnesthesiste?: Types.ObjectId;
+    prescripteurExterne?: boolean;
+    idPrescripteurExterne?: Types.ObjectId;
     Statumed?: string;
     BanqueC?: string;
     NumCheque?: string;
@@ -168,6 +170,9 @@ const ExamenHospitalisationSchema = new Schema<IExamenHospitalisation>(
         PartApporteur: { type: Number },
         idMedecin: { type: Schema.Types.ObjectId, ref: 'Medecin' },
         idMedecinAnesthesiste: { type: Schema.Types.ObjectId, ref: 'Medecin' },
+        // Prescripteur externe (registre) : nom dupliqué dans NomMed, jamais payé
+        prescripteurExterne: { type: Boolean },
+        idPrescripteurExterne: { type: Schema.Types.ObjectId, ref: 'PrescripteurExterne' },
         Statumed: { type: String, maxlength: 5 },
         BanqueC: { type: String, maxlength: 50 },
         NumCheque: { type: String, maxlength: 50 },

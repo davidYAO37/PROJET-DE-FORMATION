@@ -12,7 +12,7 @@ interface CliniqueInfoProps {
     apporteurActif?: boolean;
 }
 
-type Apporteur = { _id: string; nom: string; taux: number };
+type Apporteur = { _id: string; nom: string; taux: number; actif?: boolean };
 
 
 
@@ -27,7 +27,7 @@ export default function CliniqueInfoCaisseManuelle({ formData, setFormData, hasA
             try {
                 const [data, apporteursData] = await Promise.all([
                     getMedecins(),
-                    fetch("/api/apporteurs?actifs=true").then(res => res.json()),
+                    fetch("/api/apporteurs").then(res => res.json()),
                 ]);
                 setMedecinExecutant(data);
                 setApporteurs(Array.isArray(apporteursData) ? apporteursData : []);
@@ -125,7 +125,7 @@ export default function CliniqueInfoCaisseManuelle({ formData, setFormData, hasA
                         <Form.Label>Apporteur</Form.Label>
                         <Form.Select value={formData.apporteurId || ""} onChange={e => setFormData(prev => ({ ...prev, apporteurId: e.target.value }))} required={hasActesApporteur} disabled={!hasActesApporteur || loading}>
                             <option value="">{hasActesApporteur ? "Sélectionner un apporteur" : "Aucun acte pour apporteur"}</option>
-                            {apporteurs.map(a => <option key={a._id} value={a._id}>{a.nom} ({a.taux}%)</option>)}
+                            {apporteurs.filter(a => a.actif !== false || String(a._id) === (formData.apporteurId || "")).map(a => <option key={a._id} value={a._id}>{a.nom} ({a.taux}%)</option>)}
                         </Form.Select>
                     </Form.Group>
                     )}

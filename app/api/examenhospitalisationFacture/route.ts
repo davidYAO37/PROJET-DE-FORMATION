@@ -7,10 +7,11 @@ import { IFacturation } from "@/models/Facturation";
 import { IPatient } from "@/models/patient";
 import { IConsultation } from "@/models/consultation";
 import { IApporteur } from "@/models/Apporteur";
-import { Entreprise, IEntreprise } from "@/models/entreprise";
-import { withTenant } from "@/lib/withTenant";
+import { IPrescripteurExterne } from "@/models/PrescripteurExterne";
+import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { affecterLitDepuisLignes, LitServiceError } from "@/lib/litService";
+import { checkApporteurActif, extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier", "caisse"];
@@ -100,11 +101,7 @@ export async function POST(req: NextRequest) {
         const Apporteur = getTenantModel<IApporteur>(context.connection, "Apporteur");
 
         // Vérifier si l'entreprise travaille avec des apporteurs
-        let apporteurActif = true;
-        if (context.entrepriseId) {
-            const entreprise = await Entreprise.findById(context.entrepriseId).lean<IEntreprise | null>();
-            apporteurActif = !!entreprise?.travailleAvecApporteur;
-        }
+        const apporteurActif = await checkApporteurActif(context.entrepriseId);
 
         const body = await req.json();
         const { header, lignes, Recupar } = body || {};
@@ -157,11 +154,26 @@ export async function POST(req: NextRequest) {
                 : [prescripteurInput?.nom, prescripteurInput?.prenoms].filter(Boolean).join(" ")
         ).trim() || consultationData.Medecin || "";
 
+        // Prescripteur externe du registre : flag + id conservés, jamais payé
+        const PrescripteurExterne = getTenantModel<IPrescripteurExterne>(context.connection, "PrescripteurExterne");
+        const prescripteurIdInput = header.medecinPrescripteurId ?? header.assuranceInfo?.medecinPrescripteurId;
+        let prescripteurExterne = Boolean(header.medecinPrescripteurExterne ?? header.assuranceInfo?.medecinPrescripteurExterne);
+        let idPrescripteurExterne: mongoose.Types.ObjectId | null = null;
+        if (mongoose.isValidObjectId(prescripteurIdInput)) {
+            const prescripteur = await PrescripteurExterne.findOne({ _id: prescripteurIdInput, ...getTenantFilter(context) }).lean();
+            if (prescripteur) {
+                prescripteurExterne = true;
+                idPrescripteurExterne = new mongoose.Types.ObjectId(String(prescripteur._id));
+            }
+        }
+
         // Préparer les données de l'examen avec les champs supplémentaires
         const examenData = {
             ...header,
             // Utiliser le médecin du formulaire, de l'assurance ou celui de la consultation
             NomMed: prescripteurNom,
+            prescripteurExterne,
+            idPrescripteurExterne,
             idMedecin: prescripteurNom ?
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
@@ -195,6 +207,55 @@ export async function POST(req: NextRequest) {
                 accepteSurplus: header.accepteSurplus
             }),
         };
+
+        // Apporteur résolu avant toute écriture : il conditionne le taux et le verrouillage des lignes
+        const apporteur = apporteurActif && header.apporteurId ? await Apporteur.findById(header.apporteurId).lean() : null;
+        const contientActeApporteur = apporteurActif && lignes.some((l: any) => l.StatutApporteur === "OUI");
+        if (contientActeApporteur && !apporteur) {
+            return NextResponse.json({ error: "Un apporteur valide est obligatoire" }, { status: 400 });
+        }
+
+        // Pré-charger les lignes existantes : le taux déjà appliqué est conservé en modification
+        const idsExistants = lignes
+            .map((l: any) => l.IDLignePrestation)
+            .filter((id: any) => typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id));
+        const lignesExistantes: any[] = idsExistants.length
+            ? await LignePrestation.find({ _id: { $in: idsExistants } }).lean()
+            : [];
+        const existanteParId = new Map(lignesExistantes.map((l: any) => [String(l._id), l]));
+
+        // Un apporteur inactif n'est accepté que s'il est déjà celui de toutes les lignes existantes concernées
+        if (apporteur && !apporteur.actif) {
+            const concernees = lignesExistantes.filter((l: any) => l.acteApporteur === "OUI");
+            if (!concernees.length || concernees.some((l: any) => String(l.idApporteur || "") !== String(apporteur._id))) {
+                return NextResponse.json({ error: "Apporteur inactif", message: "Cet apporteur est inactif" }, { status: 400 });
+            }
+        }
+
+        const tauxApporteurLigne = (l: any) => {
+            const existante = l.IDLignePrestation ? existanteParId.get(String(l.IDLignePrestation)) : undefined;
+            if (existante && String(existante.idApporteur || "") === String(apporteur?._id || "") && existante.tauxApporteur !== undefined && existante.tauxApporteur !== null) {
+                return Number(existante.tauxApporteur);
+            }
+            return Number(apporteur?.taux || 0);
+        };
+
+        // Refuse la modification des actes déjà inclus dans un bordereau d'honoraires apporteur
+        const refusApporteur = await verifierModificationsLignesApporteur(context.connection, lignes
+            .filter((l: any) => l.IDLignePrestation)
+            .map((l: any) => ({
+                id: String(l.IDLignePrestation),
+                doc: extraireChampsProtegesApporteur({
+                    ...l,
+                    prixTotal: toInt(l.PrixTotal),
+                    acteApporteur: apporteurActif && l.StatutApporteur === "OUI" ? "OUI" : "NON",
+                    idApporteur: apporteurActif && l.StatutApporteur === "OUI" ? apporteur?._id : undefined,
+                    tauxApporteur: apporteurActif && l.StatutApporteur === "OUI" ? tauxApporteurLigne(l) : 0,
+                    montantApporteur: apporteurActif && l.StatutApporteur === "OUI" ? toInt(Number(l.PrixTotal || 0) * tauxApporteurLigne(l) / 100) : 0,
+                    actePayeCaisse: l.AFacturer && String(l.AFacturer).trim().toLowerCase() === 'payé' ? 'Payé' : 'Non Payé',
+                }),
+            })));
+        if (refusApporteur) return refusApporteur;
 
         // Création ou mise à jour de l'examen
         let factureSaved: any = null;
@@ -237,7 +298,9 @@ export async function POST(req: NextRequest) {
             // Construire facturation à partir du header (noms conformes au schéma Facturation) Medecin et PatientP sont obligatoires
             const factData: any = {
                 CodePrestation: header.CodePrestation || "",
-                NomMed: consultationData.Medecin || header.NomMed || "Non renseigné",
+                NomMed: prescripteurNom || "Non renseigné",
+                prescripteurExterne,
+                idPrescripteurExterne,
                 PatientP: consultationData.PatientP || header.PatientP || "Non renseigné",
                 Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
                 DatePres: header.DatePres ? new Date(header.DatePres) : currentDate,
@@ -325,12 +388,6 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        const apporteur = apporteurActif && header.apporteurId ? await Apporteur.findById(header.apporteurId).lean() : null;
-        const contientActeApporteur = apporteurActif && lignes.some((l: any) => l.StatutApporteur === "OUI");
-        if (contientActeApporteur && !apporteur) {
-            return NextResponse.json({ error: "Un apporteur valide est obligatoire" }, { status: 400 });
-        }
-
         // Mise à jour ou insertion des lignes de prestation
         const results = await Promise.allSettled(
             lignes.map(async (l: any, index: number) => {
@@ -363,8 +420,8 @@ export async function POST(req: NextRequest) {
                         acteMedecin: l.StatutMedecinActe === "OUI" ? "OUI" : "NON",
                         acteApporteur: apporteurActif && l.StatutApporteur === "OUI" ? "OUI" : "NON",
                         idApporteur: apporteurActif && l.StatutApporteur === "OUI" ? apporteur?._id : undefined,
-                        tauxApporteur: apporteurActif && l.StatutApporteur === "OUI" ? Number(apporteur?.taux || 0) : 0,
-                        montantApporteur: apporteurActif && l.StatutApporteur === "OUI" ? toInt(Number(l.PrixTotal || 0) * Number(apporteur?.taux || 0) / 100) : 0,
+                        tauxApporteur: apporteurActif && l.StatutApporteur === "OUI" ? tauxApporteurLigne(l) : 0,
+                        montantApporteur: apporteurActif && l.StatutApporteur === "OUI" ? toInt(Number(l.PrixTotal || 0) * tauxApporteurLigne(l) / 100) : 0,
                         totalCoefficient: toInt(l.TotalRelicatCoefAssur),
                         reliquatCoefAssurance: toInt(l.Coef_ASSUR),
                         exclusionActe: l.Exclusion || "Accepter",
@@ -379,6 +436,8 @@ export async function POST(req: NextRequest) {
                         taxe: toInt(l.TAXE),
                         Assurance: header.Assurance || "",
                         medecinPrescripteur: prescripteurNom,
+                        prescripteurExterne,
+                        idPrescripteurExterne,
                         SOCIETE_PATIENT: header.assuranceInfo?.societePatient || header.SOCIETE_PATIENT || "",
                         Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
 

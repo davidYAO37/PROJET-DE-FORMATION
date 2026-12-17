@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <RoleGuard allowedRoles={['caisse', 'accueil-caisse', 'admin']}>
       <div className="d-flex flex-column flex-md-row min-vh-100" style={{ minHeight: '100vh' }}>
         <Sidebarcaisse />
-        <main className="flex-grow-1 p-3">
+        <main className="flex-grow-1 p-3" style={{ minWidth: 0, overflowX: 'auto' }}>
 
           {children}
         </main>

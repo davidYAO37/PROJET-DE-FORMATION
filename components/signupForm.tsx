@@ -14,6 +14,7 @@ const USER_ROLES: { value: string; label: string; module?: LicenceModuleCode }[]
   { value: "caisse", label: "Caissière", module: "caisse" },
   { value: "comptable", label: "Comptabilité", module: "comptabilite" },
   { value: "infirmier", label: "Infirmier", module: "infirmier" },
+  { value: "sagefemme", label: "Sage-Femme", module: "sagefemme" },
   { value: "medecin", label: "Medecin", module: "medecin" },
   { value: "pharmacien", label: "Pharmacie", module: "pharmacie" },
   { value: "radiologue", label: "Radiologie", module: "radio" },

@@ -8,6 +8,7 @@ import AutresServicesLinks from '@/components/AutresServicesLinks';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 interface MenuLink {
   label: string;
@@ -56,6 +57,7 @@ export default function SidebarAccueilCaisse() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
+  const salleAttenteVisible = useSalleAttenteAcces();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     'Service Accueil': true,
     'Service Caisse': true,
@@ -166,6 +168,14 @@ export default function SidebarAccueilCaisse() {
                 )}
               </Nav.Item>
             ))}
+            {salleAttenteVisible && (
+              <Nav.Item className="mb-2">
+                <Link href="/pages/serviceaccueilcaisse/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                  <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                  <span>Appel patients</span>
+                </Link>
+              </Nav.Item>
+            )}
             <Nav.Item className="mb-2">
               <ParametrageEntryLink />
               <AutresServicesLinks current={["accueil", "caisse"]} />

@@ -9,6 +9,7 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import DisponibilitePrescriptuerModalRadio from '@/app/pages/serviceradio/tradio/components/DisponibilitePrescripteurModalRadio';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 interface Statistiques {
   patientsEnAttente: number;
@@ -35,6 +36,7 @@ export default function SidebarRadio() {
     rendezVousDuJour: 0
   });
   const [loading, setLoading] = useState(true);
+  const salleAttenteVisible = useSalleAttenteAcces();
 
   useEffect(() => {
     const storedUser = localStorage.getItem('nom_utilisateur') || localStorage.getItem('userName') || '';
@@ -230,6 +232,14 @@ export default function SidebarRadio() {
               )}
             </Nav.Item>
           ))}
+          {salleAttenteVisible && (
+            <Nav.Item className="mb-2">
+              <Link href="/pages/serviceradio/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                <span>Appel patients</span>
+              </Link>
+            </Nav.Item>
+          )}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["radio"]} />

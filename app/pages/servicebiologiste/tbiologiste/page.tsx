@@ -91,6 +91,8 @@ export default function Dashboard() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || data?.error || 'Erreur lors de la validation.');
+      // Affiche automatiquement le résultat validé (PDF avec entête)
+      window.open(`/api/laboratoire/resultat/${idHospitalisation}/pdf?avecEntete=true`, '_blank');
       await loadAValider();
       window.dispatchEvent(new Event('examens-avalider-updated'));
       alert('✅ Résultat validé avec succès.');

@@ -45,6 +45,8 @@ export interface LignePrestation {
     situationGeo?: string;
     resultatSaisiePar?: string;
     medecinPrescripteur?: string;
+    prescripteurExterne?: boolean;
+    idPrescripteurExterne?: string;
     idFamilleActeBiologie?: string;
     familleActe?: string;
     prixAccepte?: number;

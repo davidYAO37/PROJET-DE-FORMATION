@@ -6,6 +6,7 @@ import { IFacturation } from "@/models/Facturation";
 import { IAssurance } from "@/models/assurance";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier", "caisse"];
@@ -102,6 +103,12 @@ export async function POST(req: NextRequest) {
 
     // Nettoyer le header avant la mise à jour/création
     const cleanedHeader = cleanPayload(header);
+
+    // Refuse la modification des actes déjà inclus dans un bordereau d'honoraires apporteur
+    const refusApporteur = await verifierModificationsLignesApporteur(context.connection, lignes
+      .filter((l: any) => l.IDLignePrestation)
+      .map((l: any) => ({ id: String(l.IDLignePrestation), doc: extraireChampsProtegesApporteur(l) })));
+    if (refusApporteur) return refusApporteur;
 
     let savedExamen;
     let examenCree = false;

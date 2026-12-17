@@ -10,6 +10,7 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import DisponibilitePrescriptuerModal from '@/app/pages/servicemedecin/tmedecin/components/DisponibilitePrescripteurModal';
 import ServiceRadioModal from '@/components/ServiceRadioModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 import { useRouter } from 'next/navigation';
 
 interface Statistiques {
@@ -43,6 +44,7 @@ export default function SidebarMedecin() {
   });
   const [loading, setLoading] = useState(true);
   const [dentaireVisible, setDentaireVisible] = useState(false);
+  const salleAttenteVisible = useSalleAttenteAcces();
 
   // Le lien "Cabinet dentaire" ne s'affiche que si le module est licencié
   useEffect(() => {
@@ -225,6 +227,14 @@ export default function SidebarMedecin() {
               >
                 <i className="bi bi-clipboard2-pulse me-2 text-info"></i>
                 <span>Cabinet dentaire</span>
+              </Link>
+            </Nav.Item>
+          )}
+          {salleAttenteVisible && (
+            <Nav.Item className="mb-2">
+              <Link href="/pages/servicemedecin/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                <span>Appel patients</span>
               </Link>
             </Nav.Item>
           )}

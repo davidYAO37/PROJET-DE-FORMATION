@@ -6,6 +6,9 @@ import { IConsultation } from "@/models/consultation";
 import { IPatient } from "@/models/patient";
 import { IAssurance } from "@/models/assurance";
 import { IMedecin } from "@/models/medecin";
+import { IApporteur } from "@/models/Apporteur";
+import { IActeClinique } from "@/models/acteclinique";
+import { checkApporteurActif, verifierModificationsConsultationsApporteur } from "@/lib/apporteurService";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "caisse"];
 
@@ -154,6 +157,47 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         consultation.StatutPaiement = toutEncaisse ? "En cours de Paiement" : "Pas facturé";
         consultation.StatutC = true;
 
+        // Apporteur : commission sur le prix clinique si l'acte est marqué « pour apporteur »
+        const apporteurActif = await checkApporteurActif(context.entrepriseId);
+        const ActeClinique = getTenantModel<IActeClinique>(context.connection, "ActeClinique");
+        const Apporteur = getTenantModel<IApporteur>(context.connection, "Apporteur");
+        const acte = await ActeClinique.findById(data.selectedActe).lean<any>();
+        const actePourApporteur = apporteurActif && !!acte && [true, 1, "1", "OUI"].includes(acte.ActePourApporteur);
+        if (actePourApporteur) {
+            const apporteur = data.apporteurId ? await Apporteur.findById(data.apporteurId).lean() : null;
+            if (!apporteur) return NextResponse.json({ error: "Un apporteur valide est obligatoire pour cet acte" }, { status: 400 });
+            const memeApporteur = String(consultation.idApporteur || "") === String(apporteur._id);
+            if (apporteur.actif === false && !memeApporteur) {
+                return NextResponse.json({ error: "Cet apporteur est inactif" }, { status: 400 });
+            }
+            const tauxApporteur = memeApporteur && consultation.tauxApporteur != null
+                ? consultation.tauxApporteur
+                : Number(apporteur.taux || 0);
+            consultation.idApporteur = apporteur._id;
+            consultation.acteApporteur = "OUI";
+            consultation.tauxApporteur = tauxApporteur;
+            consultation.montantApporteur = Math.round((consultation.PrixClinique || 0) * tauxApporteur / 100);
+        } else {
+            consultation.idApporteur = undefined;
+            consultation.acteApporteur = "NON";
+            consultation.tauxApporteur = 0;
+            consultation.montantApporteur = 0;
+            consultation.apporteurPaye = false;
+        }
+
+        // Verrouillée tant qu'elle est incluse dans un bordereau d'honoraires apporteur
+        const verrou = await verifierModificationsConsultationsApporteur(context.connection, [{
+            id: String(consultation._id),
+            doc: {
+                PrixClinique: consultation.PrixClinique,
+                idApporteur: consultation.idApporteur,
+                acteApporteur: consultation.acteApporteur,
+                tauxApporteur: consultation.tauxApporteur,
+                montantApporteur: consultation.montantApporteur,
+                StatutC: consultation.StatutC,
+            },
+        }]);
+        if (verrou) return verrou;
 
         await consultation.save();
 
@@ -201,6 +245,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     try {
         const { id } = await params; // ✅ récupération correcte de l'ID
+        const verrou = await verifierModificationsConsultationsApporteur(context.connection, [{ id, suppression: true }]);
+        if (verrou) return verrou;
         const consultation = await Consultation.findByIdAndDelete(id);
 
         if (!consultation) {

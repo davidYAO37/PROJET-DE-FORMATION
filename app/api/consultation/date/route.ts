@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
             Date_consulation: c.Date_consulation,
             Heure_Consultation: c.Heure_Consultation,
             MedecinNom: c.Medecin || 'Inconnu',
+            IDMEDECIN: c.IDMEDECIN ? String(c.IDMEDECIN) : null,
             PatientNom: c.PatientP || 'Inconnu',
             CodePrestation: c.CodePrestation,
             designationC: c.designationC,

@@ -4,20 +4,22 @@ import { useState } from "react";
 import { Button, Form, Modal } from "react-bootstrap";
 
 interface Props {
-    onSave: (data: { Designation: string; Hospitalisation: boolean }) => void;
+    onSave: (data: { Designation: string; Hospitalisation: boolean; LettresCles: string }) => void;
 }
 
 export default function AjoutTypeActe({ onSave }: Props) {
     const [show, setShow] = useState(false);
     const [designation, setDesignation] = useState("");
     const [hospitalisation, setHospitalisation] = useState(false);
+    const [lettresCles, setLettresCles] = useState("");
 
     const handleSubmit = () => {
         if (!designation.trim()) return;
-        onSave({ Designation: designation, Hospitalisation: hospitalisation });
+        onSave({ Designation: designation, Hospitalisation: hospitalisation, LettresCles: lettresCles });
         setShow(false);
         setDesignation("");
         setHospitalisation(false);
+        setLettresCles("");
     };
 
     return (
@@ -44,6 +46,17 @@ export default function AjoutTypeActe({ onSave }: Props) {
                                 checked={hospitalisation}
                                 onChange={(e) => setHospitalisation(e.target.checked)}
                             />
+                        </Form.Group>
+                        <Form.Group className="mt-2">
+                            <Form.Label>Lettres clés associées</Form.Label>
+                            <Form.Control
+                                value={lettresCles}
+                                onChange={(e) => setLettresCles(e.target.value)}
+                                placeholder="Ex : B, PLV, VS"
+                            />
+                            <Form.Text className="text-muted">
+                                Séparées par des virgules. Seuls les actes portant ces lettres clés seront proposés pour cette nature.
+                            </Form.Text>
                         </Form.Group>
                     </Form>
                 </Modal.Body>

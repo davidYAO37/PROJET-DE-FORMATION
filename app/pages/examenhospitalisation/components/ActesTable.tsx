@@ -4,6 +4,7 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert, Dropdown } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
+import { acteAppartientAuType, FiltreTypeActe } from "@/lib/typeActe";
 import LitSelector, { LitSelection } from "@/components/LitSelector";
 
 type AssuranceId = number; // 1: Non assuré, 2: Mutualiste, 3: Préférentiel
@@ -99,21 +100,27 @@ interface ActeSelectProps {
     actes: IActeClinique[];
     selectedId: string;
     onSelect: (acte: IActeClinique) => void;
+    filtreType?: FiltreTypeActe | null; // filtre la liste proposée (nature d'acte choisie)
 }
 
-const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect }: ActeSelectProps) {
+const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect, filtreType }: ActeSelectProps) {
     const [searchTerm, setSearchTerm] = useState("");
     const [showDropdown, setShowDropdown] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
+    const actesProposes = useMemo(() => {
+        if (!filtreType) return actes;
+        return actes.filter(a => acteAppartientAuType(a, filtreType));
+    }, [actes, filtreType]);
+
     const filteredActes = useMemo(() => {
-        if (!searchTerm) return actes;
-        return actes.filter(a =>
+        if (!searchTerm) return actesProposes;
+        return actesProposes.filter(a =>
             matchesSearch(searchTerm, a.Designation, a.LettreCle)
         );
-    }, [searchTerm, actes]);
+    }, [searchTerm, actesProposes]);
 
     useEffect(() => {
         if (showDropdown && inputRef.current) {
@@ -243,6 +250,7 @@ interface Props {
     externalResetKey?: number; // modifie pour réinitialiser la table depuis l'extérieur
     presetLines?: ILignePrestation[]; // lignes à charger (optionnel)
     onLinesChange?: (lignes: ILignePrestation[]) => void;
+    filtreTypeActe?: FiltreTypeActe | null; // type d'acte sélectionné (filtre le dropdown)
 }
 
 function generateLineId(): string {
@@ -293,7 +301,7 @@ const emptyLigne = (): ILignePrestation => ({
     Action: ""
 });
 
-export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange }: Props) {
+export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange, filtreTypeActe }: Props) {
     const [actes, setActes] = useState<IActeClinique[]>([]);
     const [tarifsAssurance, setTarifsAssurance] = useState<ITarifAssurance[]>([]);
     const [tarifsSocieteAssurance, setTarifsSocieteAssurance] = useState<ITarifAssurance[]>([]);
@@ -1277,6 +1285,7 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
                                                     actes={actes}
                                                     selectedId={l.IDACTE || ""}
                                                     onSelect={(acte: IActeClinique) => onSelectActe(l.IDLignePrestation, acte._id)}
+                                                    filtreType={filtreTypeActe}
                                                 />
                                                 <LitSelector
                                                     acteId={l.IDACTE || undefined}

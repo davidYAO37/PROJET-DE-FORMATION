@@ -30,6 +30,7 @@ const ROLES = [
   { value: 'caisse', label: 'Caisse' },
   { value: 'comptable', label: 'Comptable' },
   { value: 'infirmier', label: 'Infirmier' },
+  { value: 'sagefemme', label: 'Sage-Femme' },
   { value: 'medecin', label: 'Médecin' },
   { value: 'pharmacien', label: 'Pharmacie' },
   { value: 'radiologue', label: 'Radiologue' },

@@ -8,6 +8,7 @@ import { IEncaissementCaisse } from "@/models/EncaissementCaisse";
 import { IEncaissementCaisseAnnule } from "@/models/EncaissementCaisseAnnule";
 import { IPatientPrescription } from "@/models/PatientPrescription";
 import { ILignePrestation } from "@/models/lignePrestation";
+import { verifierModificationsConsultationsApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 
 const ROLES = ["admin", "caisse", "comptable", "accueil"];
 
@@ -98,6 +99,12 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ error: "Consultation non trouvée" }, { status: 404 });
             }
 
+            // L'annulation remet le prix à zéro : refusée si la commission est déjà borderautée
+            const verrouConsultation = await verifierModificationsConsultationsApporteur(context.connection, [
+                { id: String(consultation._id), doc: { PrixClinique: 0 } },
+            ]);
+            if (verrouConsultation) return verrouConsultation;
+
             // Trouver le patient
             const patient = await Patient.findById(consultation.IdPatient);
             if (!patient) {
@@ -184,6 +191,12 @@ export async function POST(req: NextRequest) {
             } else {
                 // Cas autres examens/hospitalisations - mettre à jour les lignes de prestation
                 const lignesPrestation = await LignePrestation.find({ idFacturation: facturation._id });
+                // L'annulation repasse les lignes en « Non Payé » : refusée si une commission est déjà borderautée
+                const verrouLignes = await verifierModificationsLignesApporteur(
+                    context.connection,
+                    lignesPrestation.filter(l => l.statutPrescriptionMedecin === 3).map(l => ({ id: String(l._id), doc: { actePayeCaisse: "Non Payé" } }))
+                );
+                if (verrouLignes) return verrouLignes;
                 for (const ligne of lignesPrestation) {
                     if (ligne.statutPrescriptionMedecin === 3) {
                         ligne.statutPrescriptionMedecin = 1;

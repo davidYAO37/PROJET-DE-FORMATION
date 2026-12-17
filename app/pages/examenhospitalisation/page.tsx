@@ -15,7 +15,7 @@ export default function HospitalisationPage() {
     const [formData, setFormData] = useState<ExamenHospitalisationForm>(defaultFormData);
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [typesActe, setTypesActe] = useState<{ _id: string; Designation: string }[]>([]);
+    const [typesActe, setTypesActe] = useState<{ _id: string; Designation: string; LettresCles?: string[]; ActesInclus?: string[]; ActesExclus?: string[] }[]>([]);
     const [totaux, setTotaux] = useState({
         montantTotal: 0,
         partAssurance: 0,
@@ -280,6 +280,8 @@ export default function HospitalisationPage() {
                                                             // Médecin executant
                                                             medecinId: data.NummedecinExécutant || prev.medecinId,
                                                             medecinPrescripteur: data.NomMed || data.Medecin || prev.medecinPrescripteur,
+                                                            medecinPrescripteurId: data.idPrescripteurExterne ? String(data.idPrescripteurExterne) : prev.medecinPrescripteurId,
+                                                            medecinPrescripteurExterne: data.prescripteurExterne === true ? true : prev.medecinPrescripteurExterne,
                                                             // Renseignement clinique
                                                             Rclinique: data.Rclinique || prev.Rclinique,
                                                             // Société patient
@@ -477,6 +479,7 @@ export default function HospitalisationPage() {
                                 onLinesChange={(lignes) => {
                                     setCurrentLignes(lignes);
                                 }}
+                                filtreTypeActe={typesActe.find((t) => t.Designation === formData.typeacte) || null}
                             />
                         </Row>
                         <Row>
@@ -557,6 +560,8 @@ export default function HospitalisationPage() {
                                     SOCIETE_PATIENT: formData.societePatient || "",
                                     medecinId: formData.medecinId || "",
                                     medecinPrescripteur: formData.medecinPrescripteur || "",
+                                    medecinPrescripteurId: formData.medecinPrescripteurId || "",
+                                    medecinPrescripteurExterne: formData.medecinPrescripteurExterne || false,
                                 };
 
                                 const resp = await fetch('/api/examenhospitalisation', {

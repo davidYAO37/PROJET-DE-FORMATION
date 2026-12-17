@@ -6,6 +6,7 @@ import { ILignePrestation } from "@/models/lignePrestation";
 import mongoose from "mongoose";
 import { IAssurance } from "@/models/assurance";
 import { IConsultation } from "@/models/consultation";
+import { extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
@@ -111,12 +112,20 @@ export async function POST(req: NextRequest) {
             });
         }
 
+        // Normaliser le prescripteur : accepte un objet {nom, prenoms} ou un nom simple (médecin externe)
+        const prescripteurInput = header.assuranceInfo?.medecinPrescripteur ?? header.medecinPrescripteur;
+        const prescripteurNom = (
+            typeof prescripteurInput === "string"
+                ? prescripteurInput
+                : [prescripteurInput?.nom, prescripteurInput?.prenoms].filter(Boolean).join(" ")
+        ).trim() || consultationData.Medecin || "";
+
         // Préparer les données de l'examen avec les champs supplémentaires
         const examenData = {
             ...header,
             // Utiliser le médecin du formulaire, de l'assurance ou celui de la consultation
-            NomMed: header.assuranceInfo?.medecinPrescripteur.nom || header.medecinPrescripteur.nom || consultationData.Medecin || "",
-            idMedecin: header.medecinPrescripteur ?
+            NomMed: prescripteurNom,
+            idMedecin: prescripteurNom ?
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
             // Utiliser les informations patient de la consultation
@@ -145,6 +154,15 @@ export async function POST(req: NextRequest) {
                 accepteSurplus: header.accepteSurplus
             }),
         };
+
+        // Refuse la modification des actes déjà inclus dans un bordereau d'honoraires apporteur
+        const refusApporteur = await verifierModificationsLignesApporteur(context.connection, lignes
+            .filter((l: any) => l.IDLignePrestation)
+            .map((l: any) => ({
+                id: String(l.IDLignePrestation),
+                doc: extraireChampsProtegesApporteur({ ...l, prixTotal: toInt(l.PrixTotal) }),
+            })));
+        if (refusApporteur) return refusApporteur;
 
         // Création ou mise à jour de l'examen
         const isUpdate = Boolean(header._id);
@@ -232,7 +250,7 @@ export async function POST(req: NextRequest) {
                         coefficientClinique: l.CoefClinique || l.Coefficient || 1,
                         taxe: toInt(l.TAXE),
                         Assurance: header.Assurance || "",
-                        medecinPrescripteur: header.assuranceInfo?.medecinPrescripteur?.nom || header.medecinPrescripteur?.nom || consultationData.Medecin || "",
+                        medecinPrescripteur: prescripteurNom,
                         SOCIETE_PATIENT: header.assuranceInfo?.societePatient || header.SOCIETE_PATIENT || "",
                     };
 

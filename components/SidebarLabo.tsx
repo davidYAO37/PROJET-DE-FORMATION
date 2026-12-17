@@ -13,6 +13,7 @@ import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 const menu = [
     { label: 'Tableau de bord', path: '/pages/servicelaboratoire/tlaboratoire', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
     { label: 'Statistiques', path: '/pages/servicelaboratoire/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-primary"></i> },
@@ -31,6 +32,7 @@ export default function SidebarLabo() {
     const pathname = usePathname();
     const router = useRouter();
     const { autorise: intrantsAutorise } = useIntrantsAcces();
+    const salleAttenteVisible = useSalleAttenteAcces();
     const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
     const [open, setOpen] = useState(false);
     const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
@@ -213,6 +215,14 @@ export default function SidebarLabo() {
                             )}
                         </Nav.Item>
                     ))}
+                        {salleAttenteVisible && (
+                          <Nav.Item className="mb-2">
+                            <Link href="/pages/servicelaboratoire/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                              <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                              <span>Appel patients</span>
+                            </Link>
+                          </Nav.Item>
+                        )}
                         <Nav.Item className="mb-2">
                           <ParametrageEntryLink />
                           <AutresServicesLinks current={["laboratoire"]} />
@@ -290,7 +300,7 @@ export default function SidebarLabo() {
                     <Modal.Title>Résultats Validés</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="bg-light p-4 rounded-3">
-                    <ListeResultatValides />
+                    <ListeResultatValides serviceAppel="laboratoire" />
                 </Modal.Body>
                 <Modal.Footer className="border-0">
                     <Button variant="secondary" onClick={() => setShowResultatsValidésModal(false)}>Fermer</Button>

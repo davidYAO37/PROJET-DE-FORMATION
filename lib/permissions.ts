@@ -29,6 +29,21 @@ export interface ResolvedPermissions {
 
 /** Catalogue des actions sensibles attribuables individuellement. */
 export const PERMISSION_ACTIONS = [
+  { code: "personnel_documents", label: "Consulter et déposer les documents privés du personnel", modules: ["personnel"] },
+  { code: "personnel_validation", label: "Valider congés, avenants et départs", modules: ["personnel"] },
+  { code: "parc_informatique_validation", label: "Valider les remises de matériel", modules: ["parc_informatique"] },
+  { code: "consommables_validation", label: "Valider achats, demandes et inventaires", modules: ["consommables"] },
+  { code: "paie_lecture", label: "Consulter les salaires et bulletins", modules: ["personnel"] },
+  { code: "paie_preparation", label: "Préparer la paie", modules: ["personnel"] },
+  { code: "paie_validation", label: "Valider et clôturer la paie", modules: ["personnel"] },
+  { code: "paie_paiement", label: "Enregistrer les paiements de salaire", modules: ["personnel"] },
+  { code: "paie_parametrage", label: "Configurer et approuver les barèmes de paie", modules: ["personnel"] },
+  { code: "personnel_lecture", label: "Consulter le personnel et les contrats", modules: ["personnel"] },
+  { code: "personnel_gestion", label: "Gérer le personnel et les contrats", modules: ["personnel"] },
+  { code: "parc_informatique_lecture", label: "Consulter le parc informatique", modules: ["parc_informatique"] },
+  { code: "parc_informatique_gestion", label: "Gérer le parc et les entretiens", modules: ["parc_informatique"] },
+  { code: "consommables_lecture", label: "Consulter les consommables", modules: ["consommables"] },
+  { code: "consommables_gestion", label: "Gérer les consommables et leur stock", modules: ["consommables"] },
   {
     code: "parametrage_actes_clinique",
     label: "Paramétrer les actes cliniques",
@@ -113,6 +128,7 @@ export const ROLE_SERVICES: Record<string, LicenceModuleCode[]> = {
   "accueil-caisse": ["accueil", "caisse"],
   medecin: ["medecin"],
   infirmier: ["infirmier"],
+  sagefemme: ["sagefemme"],
   pharmacien: ["pharmacie"],
   radiologue: ["radio"],
   biologiste: ["biologiste"],
@@ -135,10 +151,14 @@ export const ROLE_ACTIONS: Record<string, string[]> = {
 
 /** Page d'accueil par service, pour la redirection après connexion. */
 export const SERVICE_HOME: Record<string, string> = {
+  personnel: "/pages/gestion/personnel",
+  parc_informatique: "/pages/gestion/parc_informatique",
+  consommables: "/pages/gestion/consommables",
   accueil: "/pages/serviceaccueil/tpatient",
   medecin: "/pages/servicemedecin/tmedecin",
   dentaire: "/pages/servicedentaire/tdentaire",
   infirmier: "/pages/serviceinfirmier/tinfirmier",
+  sagefemme: "/pages/servicesagefemme/tsagefemme",
   pharmacie: "/pages/servicepharmacie",
   radio: "/pages/serviceradio/tradio",
   biologiste: "/pages/servicebiologiste/tbiologiste",

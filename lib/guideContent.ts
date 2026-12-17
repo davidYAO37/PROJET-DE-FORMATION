@@ -62,6 +62,19 @@ export const GUIDE_SERVICES: GuideService[] = [
     ],
   },
   {
+    code: "sagefemme",
+    label: "Service Sage-Femme / Maternité",
+    icon: "bi-person-hearts",
+    color: "danger",
+    intro:
+      "Le service Sage-Femme couvre le suivi de la grossesse, l'accompagnement de l'accouchement, les suites de couches et la gynécologie de prévention. Il partage les mêmes outils que le service soins : patients en charge, hospitalisations, constantes et planning des soins.",
+    points: [
+      { image: "/guide/infirmier/01-tableau-de-bord.png", title: "Tableau de bord", detail: "Vue d'ensemble de l'activité maternité : patientes en charge, constantes saisies aujourd'hui, observations et avis d'hospitalisation à admettre (avec « Admettre un patient » et « Gestion Chambre »)." },
+      { image: "/guide/infirmier/02-liste-des-patients.png", title: "Liste des patientes", detail: "Liste complète des patientes actuellement prises en charge par la sage-femme connectée, avec accès à leur dossier (suivi de grossesse, suites de couches, consultations de prévention)." },
+      { image: "/guide/infirmier/03-patients-hospitalises.png", title: "Patientes hospitalisées", detail: "Liste des patientes hospitalisées à suivre : saisie des constantes quotidiennes, observations de soins et surveillance post-partum." },
+    ],
+  },
+  {
     code: "laboratoire",
     label: "Service Laboratoire",
     icon: "bi-virus",

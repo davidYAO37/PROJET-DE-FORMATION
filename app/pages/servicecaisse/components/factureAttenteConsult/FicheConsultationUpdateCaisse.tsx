@@ -6,6 +6,7 @@ import type { Patient } from "@/types/patient";
 import type { Assurance } from "@/types/assurance";
 import type { Medecin } from "@/types/medecin";
 import type { ConsultationType } from "@/types/consultation";
+import { useEntreprise } from "@/hooks/useEntreprise";
 import InfosPatientUpdateCaisse from "./InfosPatientUpdateCaisse";
 import BlocAssuranceUpdateCaisse from "./BlocAssuranceUpdateCaisse";
 import ResumeMontantsUpdateCaisse from "./ResumeMontantsUpdateCaisse";
@@ -65,6 +66,16 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
     const [reduction, setReduction] = useState<number>(0);
     const [motifRemise, setMotifRemise] = useState<string>("");
 
+    const { entreprise } = useEntreprise();
+    const apporteurActif = !!entreprise?.travailleAvecApporteur;
+    const [apporteurs, setApporteurs] = useState<Array<{ _id: string; nom: string; taux: number; actif?: boolean }>>([]);
+    const [selectedApporteur, setSelectedApporteur] = useState<string>("");
+    const actePourApporteur = (() => {
+        const acte = actes.find((a) => a._id === selectedActe);
+        const flag = acte?.ActePourApporteur;
+        return flag === true || flag === 1 || flag === "1" || flag === "OUI";
+    })();
+
     // Fonction pour gérer le changement du montant encaissé avec la formule de calcul
     const handleMontantEncaisseChange = (value: number) => {
         const montantRegle = Math.max(0, (totalPatient || 0) - reduction);
@@ -98,6 +109,11 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
         fetch("/api/medecins")
             .then((res) => res.json())
             .then((data) => setMedecinPrescripteur(Array.isArray(data) ? data : []));
+
+        fetch("/api/apporteurs")
+            .then((res) => res.json())
+            .then((data) => setApporteurs(Array.isArray(data) ? data : []))
+            .catch(() => {});
     }, []);
 
     useEffect(() => {
@@ -161,6 +177,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
             // Appliquer la formule de calcul au montant encaisse chargé
             handleMontantEncaisseChange(currentConsultation.Montantencaisse || 0);
             setModePaiement(currentConsultation.Modepaiement || "Espèce");
+            setSelectedApporteur(String((currentConsultation as any).idApporteur || ""));
 
             // Marquer comme chargé après avoir tout mis à jour
             setConsultationLoaded(true);
@@ -388,6 +405,9 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
             if (reduction !== 0 && !(motifRemise || "").trim()) {
                 throw new Error("Veuillez saisir le motif de la remise SVP");
             }
+            if (apporteurActif && actePourApporteur && !selectedApporteur) {
+                throw new Error("Merci de choisir l'apporteur");
+            }
 
             const montantRegle = Math.max(0, totalPatient - reduction);
             const resteAPayer = Math.max(0, montantRegle - montantEncaisse);
@@ -420,6 +440,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                     CodePrestation: currentConsultation.CodePrestation,
                     reduction,
                     MotifRemise: motifRemise,
+                    apporteurId: apporteurActif && actePourApporteur ? selectedApporteur : "",
 
                     // Nouveaux champs facturation
                     Toutencaisse: toutEncaisse,
@@ -516,6 +537,29 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                         )}
                     </Col>
                 </Row>
+                {apporteurActif && actePourApporteur && (
+                    <Row className="mt-3">
+                        <Col md={5}>
+                            <Form.Label className="fw-semibold">Apporteur</Form.Label>
+                            <Form.Select
+                                value={selectedApporteur}
+                                onChange={e => setSelectedApporteur(e.target.value)}
+                                size="lg"
+                                className="border-warning"
+                                required
+                            >
+                                <option value="">-- Sélectionner un apporteur --</option>
+                                {apporteurs
+                                    .filter(a => a.actif !== false || String(a._id) === selectedApporteur)
+                                    .map(a => (
+                                        <option key={a._id} value={a._id}>
+                                            {a.nom} ({a.taux}%){a.actif === false ? " — inactif" : ""}
+                                        </option>
+                                    ))}
+                            </Form.Select>
+                        </Col>
+                    </Row>
+                )}
                 {actesSupplementaires.length > 0 && (
                     <div className="mt-3">
                         <h6 className="text-secondary mb-2">

@@ -68,7 +68,7 @@ export default function HospitalisationPageCaisse({
     });
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [typesActe, setTypesActe] = useState<{ _id: string; Designation: string }[]>([]);
+    const [typesActe, setTypesActe] = useState<{ _id: string; Designation: string; LettresCles?: string[]; ActesInclus?: string[]; ActesExclus?: string[] }[]>([]);
     const [totaux, setTotaux] = useState({
         montantTotal: 0,
         partAssurance: 0,
@@ -185,6 +185,12 @@ export default function HospitalisationPageCaisse({
 
             // Si des lignes existent, on est en mode modification
             setModeModification(rawLines.length > 0);
+
+            // Restaurer l'apporteur des lignes existantes en modification
+            const apporteurExistant = rawLines.find((l: any) => l.acteApporteur === "OUI" && l.idApporteur)?.idApporteur;
+            if (apporteurExistant) {
+                setFormData(prev => prev.apporteurId ? prev : { ...prev, apporteurId: String(apporteurExistant?._id ?? apporteurExistant) });
+            }
             // Récupérer le lit déjà attribué au séjour pour restaurer la sélection
             let sejourLit: { litId?: string; chambreId?: string } = {};
             if (idHospitalisation) {
@@ -472,6 +478,8 @@ export default function HospitalisationPageCaisse({
             },
             medecinId: data.NummedecinExécutant || data.medecinId || prev.medecinId,
             medecinPrescripteur: data.NomMed || data.Medecin || data.medecinPrescripteur || prev.medecinPrescripteur,
+            medecinPrescripteurId: data.idPrescripteurExterne ? String(data.idPrescripteurExterne) : prev.medecinPrescripteurId,
+            medecinPrescripteurExterne: data.prescripteurExterne === true ? true : prev.medecinPrescripteurExterne,
             // en mode modif on reflète strictement la base; si vide, on laisse vide
             Rclinique: data.Rclinique ?? "",
             societePatient: data.SOCIETE_PATIENT ?? prev.societePatient,
@@ -494,6 +502,13 @@ export default function HospitalisationPageCaisse({
         if (resLignes.ok) {
             const payload = await resLignes.json();
             const rawLines = Array.isArray(payload?.data) ? payload.data : [];
+
+            // Restaurer l'apporteur des lignes existantes en modification
+            const apporteurExistant = rawLines.find((l: any) => l.acteApporteur === "OUI" && l.idApporteur)?.idApporteur;
+            if (apporteurExistant) {
+                setFormData(prev => prev.apporteurId ? prev : { ...prev, apporteurId: String(apporteurExistant?._id ?? apporteurExistant) });
+            }
+
             const mappedLines = rawLines.map((l: any) => ({
                 DATE: l.dateLignePrestation ? new Date(l.dateLignePrestation).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
                 Acte: l.prestation || "",
@@ -709,6 +724,7 @@ export default function HospitalisationPageCaisse({
                             onLinesChange={(lignes) => {
                                 setCurrentLignes(lignes);
                             }}
+                            filtreTypeActe={typesActe.find((t) => t.Designation === (formData.typeacte || formData.Designationtypeacte)) || null}
                         />
                     </Row>
                     <Row>
@@ -860,6 +876,8 @@ export default function HospitalisationPageCaisse({
                                 medecinId: medecinExecutantId || "",
                                 apporteurId: apporteurActif && lignesAvecApporteur.length > 0 ? formData.apporteurId : "",
                                 medecinPrescripteur: (formData.medecinPrescripteur || "").toString().trim(),
+                                medecinPrescripteurId: formData.medecinPrescripteurId || "",
+                                medecinPrescripteurExterne: formData.medecinPrescripteurExterne || false,
                                 MontantRecu: Number.isFinite(montantEncaisse) ? montantEncaisse : 0,
                                 reduction: formData.reduction || 0,
                                 MotifRemise: formData.MotifRemise || "",

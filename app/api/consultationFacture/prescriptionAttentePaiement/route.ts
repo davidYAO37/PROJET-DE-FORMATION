@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
             })
             .populate({
                 path: 'IdPatient',
-                select: 'Nom Prenoms',
+                select: 'Nom Prenoms Code_dossier',
                 model: 'Patient'
             })
             .sort({ DatePres: -1 })
@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
                 return {
                     id: p._id?.toString() || "",
                     code: p.CodePrestation || "N/A",
+                    codeDossier: p.Code_dossier || p.IdPatient?.Code_dossier || "",
                     patient: p.PatientP || (p.IdPatient ? `${p.IdPatient?.Nom || ''} ${p.IdPatient?.Prenoms || ''}`.trim() : "Patient inconnu"),
                     designation: p.Designation || "PHARMACIE",
                     // Calcul du montant selon la logique : TotalapayerPatient ou Montanttotal

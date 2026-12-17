@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IConsultation } from "@/models/consultation";
+import { orienterApresConstantes } from "@/lib/salleAttenteService";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier"];
 
@@ -46,6 +47,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         consultation.attenteMedecin = 1;
 
         await consultation.save();
+
+        // Système d'appel : le ticket appelé pour les constantes retourne dans la file du médecin.
+        if (context.entrepriseId) {
+            try {
+                await orienterApresConstantes(
+                    context.connection,
+                    context.entrepriseId,
+                    String(id),
+                    { id: data.medecin ? String(data.medecin) : undefined, nom: consultation.Medecin || undefined },
+                    String(context.userObjectId)
+                );
+            } catch (e) {
+                console.error("Salle d'attente : orientation après constantes impossible", e);
+            }
+        }
 
         return NextResponse.json({ success: true, message: "Constantes enregistrées avec succès" });
     } catch (error: any) {

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
         const prestations = await ExamenHospitalisation.find(filter)
             .populate({
                 path: 'IdPatient',
-                select: 'Nom Prenoms',
+                select: 'Nom Prenoms Code_dossier',
                 model: 'Patient'
             })
             .populate({
@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
         const result = prestations.map((p: any) => ({
     id: p._id,
     code: p.CodePrestation || "N/A",
+    codeDossier: p.Code_dossier || p.IdPatient?.Code_dossier || "",
     patient: p.PatientP || (p.IdPatient ? `${p.IdPatient.Nom || ''} ${p.IdPatient.Prenoms || ''}`.trim() : "Patient inconnu"),
     designation: p.Designationtypeacte || "Prestation sans désignation",
     montant: Number((p.Partassure || 0) + (p.TotalReliquatPatient || 0)),

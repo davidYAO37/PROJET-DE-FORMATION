@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { CompteurPrestationSchema } from "./compteurPrestation";
 
 export interface IActeSupplementaire {
   idActe: string;
@@ -58,6 +59,11 @@ export interface IConsultation extends Document {
   Sexe?: string;
 
   IDAPPORTEUR?: string;
+  idApporteur?: mongoose.Types.ObjectId;
+  acteApporteur?: string;
+  tauxApporteur?: number;
+  montantApporteur?: number;
+  apporteurPaye?: boolean;
   statutPrescriptionMedecin?: number;
   Diagnostic?: string;
   ExamenClinique?: string;
@@ -163,6 +169,12 @@ const ConsultationSchema: Schema<IConsultation> = new Schema(
     MedecinExterne: { type: Boolean, default: false },
     MontantMedecin: { type: Number, default: 0 },
     Sexe: { type: String },
+    IDAPPORTEUR: { type: String },
+    idApporteur: { type: Schema.Types.ObjectId, ref: "Apporteur" },
+    acteApporteur: { type: String, default: "NON" },
+    tauxApporteur: { type: Number, default: 0 },
+    montantApporteur: { type: Number, default: 0 },
+    apporteurPaye: { type: Boolean, default: false },
     statutPrescriptionMedecin: { type: Number, default: 2 },
     Diagnostic: { type: String },
     ExamenClinique: { type: String },
@@ -227,15 +239,32 @@ ConsultationSchema.pre<IConsultation>("save", async function (next) {
     }
 
     const ConsultationModel = Model.db.model("Consultation");
-    const countConsultations = await ConsultationModel.countDocuments();
+    const Compteur =
+      Model.db.models.CompteurPrestation ||
+      Model.db.model("CompteurPrestation", CompteurPrestationSchema);
 
     const initialNom = patient.Nom ? patient.Nom.substring(0, 1).toUpperCase() : "X";
     const initialPrenom = patient.Prenoms ? patient.Prenoms.substring(0, 1).toUpperCase() : "X";
     const initials = `${initialNom}${initialPrenom}`;
 
-    const numero = (countConsultations + 1).toString().padStart(3, "0");
+    // Compteur atomique : à la première utilisation, il démarre du nombre de
+    // consultations existantes (compatible avec l'ancien countDocuments), puis
+    // chaque save fait +1 par $inc — insensible aux suppressions et aux
+    // enregistrements simultanés.
+    await Compteur.updateOne(
+      { _id: "consultation" },
+      { $setOnInsert: { seq: await ConsultationModel.countDocuments() } },
+      { upsert: true }
+    ).catch((e: any) => {
+      if (e?.code !== 11000) throw e; // upsert concurrent déjà inséré : ignorer
+    });
+    const compteur = await Compteur.findOneAndUpdate(
+      { _id: "consultation" },
+      { $inc: { seq: 1 } },
+      { new: true }
+    ).lean() as unknown as { seq: number };
 
-    this.CodePrestation = `${initials}${numero}`;
+    this.CodePrestation = `${initials}${String(compteur.seq).padStart(3, "0")}`;
 
     next();
   } catch (err) {

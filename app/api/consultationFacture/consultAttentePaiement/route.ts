@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
         const consultations = await Consultation.find(filter)
             .populate({
                 path: 'IdPatient',
-                select: 'Nom Prenoms',
+                select: 'Nom Prenoms Code_dossier',
                 model: 'Patient'
             })
             .populate({
@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
         const result = consultations.map((c: any) => ({
             id: c._id,
             code: c.CodePrestation || "N/A",
+            codeDossier: c.Code_dossier || c.IdPatient?.Code_dossier || "",
             patient: c.PatientP || (c.IdPatient ? `${c.IdPatient?.Nom || ''} ${c.IdPatient?.Prenoms || ''}`.trim() : "Patient inconnu"),
             designation: c.designationC || "Consultation",
             // Calcul du montant selon la logique WLanguage: tiket_moderateur + ReliquatPatient

@@ -16,6 +16,7 @@ import ModalPointSaisieAccueil from './ModalPointSaisieAccueil';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { useAuthUser } from '@/hooks/useAuthUser';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 const menu = [
   { label: 'Tableau de bord', path: '/pages/serviceaccueil/tpatient', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
   { label: 'Accueil Patient', path: '/pages/serviceaccueil/patient', icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
@@ -37,6 +38,7 @@ export default function Sidebaracceuil() {
   const pathname = usePathname();
   const router = useRouter();
   const { user: authUser } = useAuthUser();
+  const salleAttenteVisible = useSalleAttenteAcces();
   const [open, setOpen] = useState(false);
   const [showTransfertModal, setShowTransfertModal] = useState(false);
   const [showSalleAttenteModal, setShowSalleAttenteModal] = useState(false);
@@ -199,6 +201,14 @@ export default function Sidebaracceuil() {
               )}
             </Nav.Item>
           ))}
+          {salleAttenteVisible && (
+            <Nav.Item className="mb-2">
+              <Link href="/pages/serviceaccueil/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                <span>Appel patients</span>
+              </Link>
+            </Nav.Item>
+          )}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["accueil"]} />

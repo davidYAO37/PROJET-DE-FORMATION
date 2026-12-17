@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { logFetchIssue } from '@/lib/clientFetchLog';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { useAuthUser } from '@/hooks/useAuthUser';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 
 const menu = [
@@ -42,6 +43,7 @@ export default function Sidebarcaisse() {
   const pathname = usePathname();
   const router = useRouter();
   const { user: authUser } = useAuthUser();
+  const salleAttenteVisible = useSalleAttenteAcces();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState('');
   const [showFactureModal, setShowFactureModal] = useState(false);
@@ -365,6 +367,14 @@ export default function Sidebarcaisse() {
               )}
             </Nav.Item>
           ))}
+          {salleAttenteVisible && (
+            <Nav.Item className="mb-2">
+              <Link href="/pages/servicecaisse/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                <span>Appel patients</span>
+              </Link>
+            </Nav.Item>
+          )}
           <Nav.Item className="mb-2" style={{ cursor: 'pointer' }}>
             <ParametrageEntryLink />
             <AutresServicesLinks current={["caisse"]} />

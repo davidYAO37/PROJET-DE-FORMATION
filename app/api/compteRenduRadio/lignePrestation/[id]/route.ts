@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { ILignePrestation } from '@/models/lignePrestation';
+import { verifierModificationsLignesApporteur } from '@/lib/apporteurService';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'radiologue'];
 
@@ -19,6 +20,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         { status: 400 }
       );
     }
+
+    const refusApporteur = await verifierModificationsLignesApporteur(context.connection, [{ id, doc: updateData }]);
+    if (refusApporteur) return refusApporteur;
 
     // Logique WinDev : HModifie(LIGNE_PRESTATION)
     // Mettre à jour la ligne de prestation avec les nouvelles données

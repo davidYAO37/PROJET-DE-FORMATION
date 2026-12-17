@@ -7,7 +7,7 @@ export interface IHonoraireApporteur {
     fin: Date;
     nombreActes: number;
     montantTotalActes: number;
-    taux: number;
+    taux?: number;
     totalTaxe?: number;
     totalNetAPayer: number;
     montantPaye: number;
@@ -23,7 +23,7 @@ const HonoraireApporteurSchema = new Schema<IHonoraireApporteur>({
     fin: { type: Date, required: true },
     nombreActes: { type: Number, default: 0 },
     montantTotalActes: { type: Number, default: 0 },
-    taux: { type: Number, default: 0 },
+    taux: { type: Number },
     totalTaxe: { type: Number, default: 0 },
     totalNetAPayer: { type: Number, default: 0 },
     montantPaye: { type: Number, default: 0 },

@@ -57,6 +57,7 @@ export default function ConnexionPage() {
           if (profil?.type === 'admin') router.push('/dashboard');
           else if (profil?.type === 'medecin') router.push('/pages/servicemedecin/tmedecin');
           else if (profil?.type === 'infirmier') router.push('/pages/serviceinfirmier/tinfirmier');
+          else if (profil?.type === 'sagefemme') router.push('/pages/servicesagefemme/tsagefemme');
           else if (profil?.type === 'pharmacien') router.push('/pages/servicepharmacie');
           else if (profil?.type === 'radiologue') router.push('/pages/serviceradio/tradio');
           else if (profil?.type === 'biologiste') router.push('/pages/servicebiologiste/tbiologiste');

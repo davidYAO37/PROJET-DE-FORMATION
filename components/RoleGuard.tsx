@@ -20,6 +20,7 @@ const ROLE_HOME: Record<string, string> = {
   adminsuper: "/dashboard",
   medecin: "/pages/servicemedecin/tmedecin",
   infirmier: "/pages/serviceinfirmier/tinfirmier",
+  sagefemme: "/pages/servicesagefemme/tsagefemme",
   pharmacien: "/pages/servicepharmacie",
   radiologue: "/pages/serviceradio/tradio",
   biologiste: "/pages/servicebiologiste/tbiologiste",

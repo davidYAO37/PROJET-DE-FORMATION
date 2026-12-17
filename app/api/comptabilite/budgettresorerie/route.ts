@@ -7,18 +7,14 @@ import { IEncaissementCaisse } from '@/models/EncaissementCaisse';
 import { ICaisse } from '@/models/caisse';
 import { IHonorairePaye } from '@/models/HonorairePaye';
 import { IPaiementApporteur } from '@/models/PaiementApporteur';
-import { Entreprise, IEntreprise } from '@/models/entreprise';
+import { checkApporteurActif } from '@/lib/apporteurService';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation'];
 
 const MOIS_LABELS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const MODES_EXCLUS = ['chèque', 'carte de crédit'];
 
-async function apporteurActif(entrepriseId?: string) {
-  if (!entrepriseId) return true;
-  const entreprise = await Entreprise.findById(entrepriseId).lean<IEntreprise | null>();
-  return !!entreprise?.travailleAvecApporteur;
-}
+const apporteurActif = checkApporteurActif;
 
 const modeExclu = (mode?: string | null) => {
   if (!mode) return false;

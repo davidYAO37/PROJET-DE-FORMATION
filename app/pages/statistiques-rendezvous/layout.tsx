@@ -5,6 +5,7 @@ import Sidebaracceuil from '@/components/Sidebaracceuil';
 import SidebarMedecin from '@/components/SidebarMedecin';
 import SidebarComptabilite from '@/components/SidebarComptabilite';
 import SidebarInfirmier from '@/components/SidebarInfirmier';
+import SidebarSageFemme from '@/components/SidebarSageFemme';
 import Verifconnecion from '@/components/verifconnecion';
 
 export default function StatistiquesRendezvousLayout({ children }: { children: React.ReactNode }) {
@@ -15,7 +16,7 @@ export default function StatistiquesRendezvousLayout({ children }: { children: R
     if (userData) {
       try {
         const profil = JSON.parse(userData);
-        switch (profil.role) {
+        switch (profil.type || profil.role) {
           case 'medecin':
             setSidebar(() => SidebarMedecin);
             break;
@@ -27,6 +28,9 @@ export default function StatistiquesRendezvousLayout({ children }: { children: R
             break;
           case 'infirmier':
             setSidebar(() => SidebarInfirmier);
+            break;
+          case 'sagefemme':
+            setSidebar(() => SidebarSageFemme);
             break;
           default:
             setSidebar(() => Sidebaracceuil);

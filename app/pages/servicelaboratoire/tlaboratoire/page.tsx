@@ -7,6 +7,8 @@ import { Card, Row, Col, Button, Container, Form, InputGroup, ButtonGroup, Nav, 
 import Barcode from 'react-barcode';
 import SaisieResultat from '../../SaisieResultat/page';
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
+import BoutonAppel, { SelecteurPoste, posteCourant } from "@/components/salleAttente/BoutonAppel";
+import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtatsAppel";
 
 export default function Dashboard() {
    // Par défaut : premier et dernier jour du mois en cours
@@ -20,6 +22,9 @@ export default function Dashboard() {
   const [activeKey, setActiveKey] = useState<string>('reception');
 
   const [receptions, setReceptions] = useState<any[]>([]);
+  const referencesAppel = receptions.map((item) => `examen:${item._id}`).filter((r) => !r.endsWith('undefined'));
+  const { moduleActif: appelActif, etats: etatsAppel, rafraichir: rafraichirAppels } = useEtatsAppel('laboratoire', referencesAppel);
+  const postesAppel = usePostesAppel(appelActif);
   const [loadingReceptions, setLoadingReceptions] = useState(false);
   const [receptionError, setReceptionError] = useState<string | null>(null);
   const [receptionningId, setReceptionningId] = useState<string | null>(null);
@@ -310,7 +315,10 @@ export default function Dashboard() {
         {/* Liste des receptions */}
         {activeKey === 'reception' && (
           <div className="mt-3">
-            <strong className="text-dark mb-3">Liste des examens à réceptionner</strong>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <strong className="text-dark">Liste des examens à réceptionner</strong>
+              {appelActif && <SelecteurPoste service="laboratoire" postes={postesAppel} />}
+            </div>
             <Table responsive striped bordered hover className="align-middle">
               <thead>
                 <tr>
@@ -361,6 +369,17 @@ export default function Dashboard() {
                             <i className="bi bi-check-circle"></i>
                           )}
                         </Button>
+                        {appelActif && item._id && (
+                          <BoutonAppel
+                            service="laboratoire"
+                            reference={`examen:${item._id}`}
+                            nomComplet={item.PatientP || 'Patient'}
+                            codePrestation={item.CodePrestation}
+                            poste={posteCourant('laboratoire', postesAppel)}
+                            etat={etatsAppel[`examen:${item._id}`]}
+                            onAppele={rafraichirAppels}
+                          />
+                        )}
                       </td>
                     </tr>
                   ))

@@ -13,6 +13,7 @@ import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 
 
@@ -34,6 +35,7 @@ export default function SidebarBiologiste() {
     const pathname = usePathname();
     const router = useRouter();
     const { autorise: intrantsAutorise } = useIntrantsAcces();
+    const salleAttenteVisible = useSalleAttenteAcces();
     const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
     const [open, setOpen] = useState(false);
     const [nbAValider, setNbAValider] = useState(0);
@@ -182,6 +184,14 @@ export default function SidebarBiologiste() {
                             )}
                         </Nav.Item>
                     ))}
+                        {salleAttenteVisible && (
+                          <Nav.Item className="mb-2">
+                            <Link href="/pages/servicebiologiste/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                              <i className="bi bi-megaphone-fill me-2 text-warning"></i>
+                              <span>Appel patients</span>
+                            </Link>
+                          </Nav.Item>
+                        )}
                         <Nav.Item className="mb-2">
                           <ParametrageEntryLink />
                           <AutresServicesLinks current={["biologiste"]} />
@@ -232,7 +242,7 @@ export default function SidebarBiologiste() {
                     <Modal.Title>Résultats Validés</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="bg-light p-4 rounded-3">
-                    <ListeResultatValides />
+                    <ListeResultatValides serviceAppel="biologiste" />
                 </Modal.Body>
                 <Modal.Footer className="border-0">
                     <Button variant="secondary" onClick={() => setShowResultatsValidésModal(false)}>Fermer</Button>
@@ -245,7 +255,7 @@ export default function SidebarBiologiste() {
                     <Modal.Title>Liste Examens Validés</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="bg-light p-4 rounded-3">
-                    <ListeResultatValides />
+                    <ListeResultatValides serviceAppel="biologiste" />
                 </Modal.Body>
                 <Modal.Footer className="border-0">
                     <Button variant="secondary" onClick={() => setShowExamensValidésModal(false)}>Fermer</Button>

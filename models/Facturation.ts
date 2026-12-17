@@ -99,6 +99,8 @@ export interface IFacturation extends Omit<Document, '_id'> {
     IdPatient?: Types.ObjectId;
     IDASSURANCE?: Types.ObjectId;
     IDMEDECIN?: Types.ObjectId;
+    prescripteurExterne?: boolean;
+    idPrescripteurExterne?: Types.ObjectId;
     entrepriseId?: string;
 }
 
@@ -201,6 +203,9 @@ const FacturationSchema = new Schema<IFacturation>(
         Code_dossier: { type: String },
         IDASSURANCE: { type: Schema.Types.ObjectId, ref: 'Assurance', required: false },
         IDMEDECIN: { type: Schema.Types.ObjectId, ref: 'Medecin', required: false },
+        // Prescripteur externe (registre) : nom dupliqué dans NomMed, jamais payé
+        prescripteurExterne: { type: Boolean },
+        idPrescripteurExterne: { type: Schema.Types.ObjectId, ref: 'PrescripteurExterne', required: false },
         entrepriseId: { type: String },
     },
     { timestamps: true }

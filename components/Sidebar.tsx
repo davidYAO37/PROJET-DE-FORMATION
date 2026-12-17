@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { ListeAnnulationEncaissementModal, ListeAnnulationFactureModal } from "@/app/pages/servicecaisse/components";
 import ProtectedAccordionItem from "@/components/licence/ProtectedAccordionItem";
 import { SERVICE_HOME } from "@/lib/permissions";
+import { useLicenceModules } from "@/hooks/useLicenceModules";
 
 export default function Sidebar() {
   const [showMenu, setShowMenu] = useState(false);
@@ -27,6 +28,7 @@ export default function Sidebar() {
   const [showParametreNfsModal, setShowParametreNfsModal] = useState(false);
   const { user, loading } = useAuthUser();
   const { entreprise } = useEntreprise();
+  const { modules, loading: licenceLoading, isBlocked } = useLicenceModules();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -38,6 +40,12 @@ export default function Sidebar() {
     isPrivileged || userActions.includes("*") || userActions.includes(code);
   const hasAnyAction = (...codes: string[]) => codes.some(hasAction);
   const serviceHome = SERVICE_HOME[user?.permissions?.services?.[0] || ""];
+  // Modules à inclusion explicite : masqués pendant le chargement ou si la licence est bloquée.
+  const licenceOk = !licenceLoading && !isBlocked;
+  const modulesGestionVisibles = (["personnel", "parc_informatique", "consommables"] as const).filter(
+    (code) => licenceOk && modules?.includes(code) && (isPrivileged || (user?.permissions?.services || []).includes(code))
+  );
+  const salleAttenteVisible = licenceOk && !!modules?.includes("salle_attente") && isPrivileged;
 
   // Entrée « Suivi temps réel » : visible seulement si le module est
   // activé pour l'entreprise et accessible à l'utilisateur (admin
@@ -449,6 +457,31 @@ export default function Sidebar() {
             </ul>
           </ProtectedAccordionItem>
           <ProtectedAccordionItem
+            eventKey="7b"
+            module="sagefemme"
+            header={
+              <>
+                <i
+                  className="bi bi-person-hearts me-2 text-danger"
+                  style={{ fontSize: "20px" }}
+                ></i>
+                Service Sage-Femme
+              </>
+            }
+          >
+            <ul className="nav flex-column gap-2">
+              <li>
+                <Link
+                  href="/pages/servicesagefemme/tsagefemme"
+                  className="sidebar-link-medical d-flex align-items-center"
+                >
+                  <i className="bi bi-person-hearts me-2 text-danger"></i> Gestion
+                  Maternité
+                </Link>
+              </li>
+            </ul>
+          </ProtectedAccordionItem>
+          <ProtectedAccordionItem
             eventKey="8"
             module="radio"
             header={
@@ -474,6 +507,46 @@ export default function Sidebar() {
             </ul>
           </ProtectedAccordionItem>
           </>
+          )}
+          {/* Gestion administrative : modules à inclusion explicite */}
+          {modulesGestionVisibles.length > 0 && (
+            <Accordion.Item eventKey="gestion">
+              <Accordion.Header>
+                <i className="bi bi-briefcase-fill me-2 text-primary" style={{ fontSize: "20px" }}></i>
+                Gestion administrative
+              </Accordion.Header>
+              <Accordion.Body className="ps-2">
+                <ul className="nav flex-column gap-2">
+                  {modulesGestionVisibles.map((code) => (
+                    <li key={code}>
+                      <Link href={`/pages/gestion/${code}`} className="sidebar-link-medical d-flex align-items-center">
+                        <i className={`bi ${code === "personnel" ? "bi-people" : code === "parc_informatique" ? "bi-pc-display" : "bi-box-seam"} me-2 text-primary`}></i>
+                        {code === "personnel" ? "Personnel & contrats" : code === "parc_informatique" ? "Parc informatique" : "Consommables"}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Accordion.Body>
+            </Accordion.Item>
+          )}
+          {/* Salle d'attente / appel patients (inclusion explicite) */}
+          {salleAttenteVisible && (
+            <Accordion.Item eventKey="salle-attente">
+              <Accordion.Header>
+                <i className="bi bi-megaphone-fill me-2 text-warning" style={{ fontSize: "20px" }}></i>
+                Salle d&apos;attente
+              </Accordion.Header>
+              <Accordion.Body className="ps-2">
+                <ul className="nav flex-column gap-2">
+                  <li>
+                    <Link href="/dashboard/salle-attente" className="sidebar-link-medical d-flex align-items-center">
+                      <i className="bi bi-megaphone me-2 text-warning"></i>
+                      Appel patients
+                    </Link>
+                  </li>
+                </ul>
+              </Accordion.Body>
+            </Accordion.Item>
           )}
           {/* Paramètre utilisateur */}
           <Accordion.Item eventKey="9">
@@ -603,6 +676,17 @@ export default function Sidebar() {
                         >
                           <i className="bi bi-person-badge-fill me-2 text-success"></i>{" "}
                           Gestion Medecins
+                        </Link>
+                      </li>
+                      )}
+                      {hasAction("parametrage_medecins") && (
+                      <li>
+                        <Link
+                          href="/dashboard/parametres/prescripteurs"
+                          className="sidebar-link-medical d-flex align-items-center"
+                        >
+                          <i className="bi bi-person-vcard me-2 text-secondary"></i>{" "}
+                          Prescripteurs externes
                         </Link>
                       </li>
                       )}
@@ -773,6 +857,29 @@ export default function Sidebar() {
                         >
                           <i className="bi bi-clipboard-pulse me-2 text-danger"></i>{" "}
                           Acte Biochimie
+                        </Link>
+                      </li>
+                    </ul>
+                  </Accordion.Body>
+                </Accordion.Item>
+                )}
+
+                {/* Paramètre salle d'attente */}
+                {salleAttenteVisible && (
+                <Accordion.Item eventKey="13">
+                  <Accordion.Header>
+                    <i className="bi bi-display me-2 text-primary" style={{ fontSize: "20px" }}></i>
+                    Paramètre salle d&apos;attente
+                  </Accordion.Header>
+                  <Accordion.Body className="ps-2">
+                    <ul className="nav flex-column gap-2">
+                      <li>
+                        <Link
+                          href="/dashboard/parametres/salle-attente"
+                          className="sidebar-link-medical d-flex align-items-center"
+                        >
+                          <i className="bi bi-display me-2 text-primary"></i>{" "}
+                          Écrans &amp; postes d&apos;appel
                         </Link>
                       </li>
                     </ul>

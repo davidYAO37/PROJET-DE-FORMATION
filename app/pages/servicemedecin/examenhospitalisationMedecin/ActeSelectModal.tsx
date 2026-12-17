@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Modal, Form, Button, Col, Row, Badge, Alert } from "react-bootstrap";
 import { IActeClinique } from "./ActesTableMedecin";
 import { matchesSearch } from "@/lib/searchText";
+import { acteAppartientAuType, FiltreTypeActe } from "@/lib/typeActe";
 
 interface ActeSelectModalProps {
   show: boolean;
@@ -11,6 +12,7 @@ interface ActeSelectModalProps {
   actes: IActeClinique[];
   onActesSelect: (actes: IActeClinique[]) => void;
   selectedActeIds?: string[];
+  filtreType?: FiltreTypeActe | null; // filtre la liste proposée (nature d'acte choisie)
 }
 
 const PAGE_SIZE = 20;
@@ -20,7 +22,8 @@ export default function ActeSelectModal({
   onHide,
   actes,
   onActesSelect,
-  selectedActeIds = []
+  selectedActeIds = [],
+  filtreType
 }: ActeSelectModalProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filteredActes, setFilteredActes] = useState<IActeClinique[]>([]);
@@ -45,16 +48,17 @@ export default function ActeSelectModal({
     }
   }, [show]);
 
-  // Filtrer les actes selon la recherche
+  // Filtrer les actes selon la recherche (sur la liste déjà restreinte aux lettres clés du type choisi)
   useEffect(() => {
+    const base = filtreType ? actes.filter(a => acteAppartientAuType(a, filtreType)) : actes;
     const filtered = searchTerm
-      ? actes.filter(a =>
+      ? base.filter(a =>
           matchesSearch(searchTerm, a.Designation, a.LettreCle, a.IDTYPE_ACTE)
         )
-      : actes;
+      : base;
     setFilteredActes(filtered);
     setCurrentPage(1);
-  }, [searchTerm, actes]);
+  }, [searchTerm, actes, filtreType]);
 
   const handleActeToggle = (acteId: string) => {
     setSelectedActes(prev => {

@@ -164,6 +164,7 @@ export default function SidebarInfirmier() {
       <SalleAttenteModal
         show={showSalleAttenteModal}
         onHide={() => setShowSalleAttenteModal(false)}
+        serviceAppel="infirmier"
       />
 
       <SalleConstante

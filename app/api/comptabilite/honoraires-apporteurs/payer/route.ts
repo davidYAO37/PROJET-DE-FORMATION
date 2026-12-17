@@ -3,15 +3,9 @@ import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IHonoraireApporteur } from "@/models/HonoraireApporteur";
 import { IPaiementApporteur } from "@/models/PaiementApporteur";
-import { Entreprise, IEntreprise } from "@/models/entreprise";
+import { checkApporteurActif, synchroniserApporteurPaye } from "@/lib/apporteurService";
 
 const ROLES = ["admin", "adminsuper", "comptable", "facturation"];
-
-async function checkApporteurActif(entrepriseId?: string) {
-    if (!entrepriseId) return true;
-    const entreprise = await Entreprise.findById(entrepriseId).lean<IEntreprise | null>();
-    return !!entreprise?.travailleAvecApporteur;
-}
 
 export async function GET(request: NextRequest) {
     const { context, response } = await withTenant(request, ROLES, { actions: ["export_comptable"] });
@@ -59,6 +53,7 @@ export async function POST(request: NextRequest) {
     }
     try {
         await Paiement.create({ Apporteur: honoraire.Apporteur, HonoraireApporteur: honoraire._id, montant: montantPaiement, resteAPayer: honoraire.resteAPayer, date: datePaiement ? new Date(datePaiement) : new Date(), heure: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), modePaiement, banque, numeroCheque, payePar, recuPar, entrepriseId: context.entrepriseId, ligneIds: [] });
+        await synchroniserApporteurPaye(context.connection, honoraire._id);
         return NextResponse.json({ success: true });
     } catch (error) {
         await Honoraire.findByIdAndUpdate(honoraire._id, { $inc: { montantPaye: -montantPaiement, resteAPayer: montantPaiement } });

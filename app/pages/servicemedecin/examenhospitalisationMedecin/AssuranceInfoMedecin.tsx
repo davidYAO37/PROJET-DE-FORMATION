@@ -16,6 +16,7 @@ type Props = {
 export default function AssuranceInfoMedecin({ formData, setFormData, currentLignes = [], onRecalculateLines }: Props) {
     const [medecins, setMedecins] = useState<{ nom: string; prenoms: string; _id: string }[]>([]);
     const [prescripteurExterne, setPrescripteurExterne] = useState(false);
+    const [prescripteursExt, setPrescripteursExt] = useState<{ _id: string; nom: string; prenoms?: string; specialite?: string }[]>([]);
     const [assurances, setAssurances] = useState<Assurance[]>([]);
     const previousAssureStatus = useRef(formData.Assure);
     const previousAssuranceId = useRef(formData.assurance.assuranceId);
@@ -40,6 +41,9 @@ export default function AssuranceInfoMedecin({ formData, setFormData, currentLig
         fetch("/api/medecins")
             .then((res) => res.json())
             .then((data) => setMedecins(Array.isArray(data) ? data : []));
+        fetch("/api/prescripteurs?actifs=true")
+            .then((res) => res.json())
+            .then((data) => setPrescripteursExt(Array.isArray(data) ? data : []));
     }, []);
 
     // Normalise le prescripteur rechargé : les anciennes données peuvent stocker
@@ -59,11 +63,21 @@ export default function AssuranceInfoMedecin({ formData, setFormData, currentLig
         if (v !== raw) {
             setFormData((prev) => ({ ...prev, medecinPrescripteur: v }));
         }
-        // Si le prescripteur chargé n'est pas un médecin interne, l'afficher en saisie libre (externe)
+        // Si le prescripteur chargé n'est pas un médecin interne : externe du
+        // registre (par id ou nom) sinon saisie libre.
         if (v && !medecins.some((m) => `${m.nom} ${m.prenoms}` === v)) {
-            setPrescripteurExterne(true);
+            const ext = prescripteursExt.find((p) =>
+                String(p._id) === String(formData.medecinPrescripteurId || "") ||
+                `${p.nom} ${p.prenoms || ""}`.trim() === v
+            );
+            if (ext) {
+                setPrescripteurExterne(false);
+                setFormData((prev) => ({ ...prev, medecinPrescripteur: `${ext.nom} ${ext.prenoms || ""}`.trim(), medecinPrescripteurId: String(ext._id), medecinPrescripteurExterne: true }));
+            } else {
+                setPrescripteurExterne(true);
+            }
         }
-    }, [medecins, formData.medecinPrescripteur, setFormData]);
+    }, [medecins, prescripteursExt, formData.medecinPrescripteur, formData.medecinPrescripteurId, setFormData]);
 
     // Charger assurances
     useEffect(() => {
@@ -214,14 +228,20 @@ export default function AssuranceInfoMedecin({ formData, setFormData, currentLig
                     <Form.Group className="mt-1">
                         <Form.Label>Médecin prescripteur</Form.Label>
                         <Form.Select
-                            value={prescripteurExterne ? "__EXTERNE__" : formData.medecinPrescripteur}
+                            value={prescripteurExterne ? "__EXTERNE__" : formData.medecinPrescripteurExterne && formData.medecinPrescripteurId ? `ext:${formData.medecinPrescripteurId}` : formData.medecinPrescripteur}
                             onChange={(e) => {
-                                if (e.target.value === "__EXTERNE__") {
+                                const val = e.target.value;
+                                if (val === "__EXTERNE__") {
                                     setPrescripteurExterne(true);
-                                    setFormData({ ...formData, medecinPrescripteur: "" });
-                                } else {
+                                    setFormData({ ...formData, medecinPrescripteur: "", medecinPrescripteurId: "", medecinPrescripteurExterne: true });
+                                } else if (val.startsWith("ext:")) {
+                                    const p = prescripteursExt.find((x) => String(x._id) === val.slice(4));
                                     setPrescripteurExterne(false);
-                                    setFormData({ ...formData, medecinPrescripteur: e.target.value });
+                                    setFormData({ ...formData, medecinPrescripteur: p ? `${p.nom} ${p.prenoms || ""}`.trim() : "", medecinPrescripteurId: p ? String(p._id) : "", medecinPrescripteurExterne: true });
+                                } else {
+                                    const m = medecins.find((x) => `${x.nom} ${x.prenoms}` === val);
+                                    setPrescripteurExterne(false);
+                                    setFormData({ ...formData, medecinPrescripteur: val, medecinPrescripteurId: m ? String(m._id) : "", medecinPrescripteurExterne: false });
                                 }
                             }}
                         >
@@ -229,6 +249,11 @@ export default function AssuranceInfoMedecin({ formData, setFormData, currentLig
                             {medecins.map((m) => (
                                 <option key={m._id} value={`${m.nom} ${m.prenoms}`}>
                                     {m.nom} {m.prenoms}
+                                </option>
+                            ))}
+                            {prescripteursExt.map((p) => (
+                                <option key={`ext-${p._id}`} value={`ext:${p._id}`}>
+                                    {p.nom} {p.prenoms} — externe{p.specialite ? ` (${p.specialite})` : ""}
                                 </option>
                             ))}
                             <option value="__EXTERNE__">— Médecin externe (saisie libre) —</option>

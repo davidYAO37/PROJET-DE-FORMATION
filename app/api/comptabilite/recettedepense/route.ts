@@ -7,17 +7,13 @@ import { IFacturation } from '@/models/Facturation';
 import { IEncaissementCaisse } from '@/models/EncaissementCaisse';
 import { IHonorairePaye } from '@/models/HonorairePaye';
 import { IPaiementApporteur } from '@/models/PaiementApporteur';
-import { Entreprise, IEntreprise } from '@/models/entreprise';
+import { checkApporteurActif } from '@/lib/apporteurService';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation'];
 
 const MODES_EXCLUS = ['cheque', 'carte de credit'];
 
-async function apporteurActif(entrepriseId?: string) {
-  if (!entrepriseId) return true;
-  const entreprise = await Entreprise.findById(entrepriseId).lean<IEntreprise | null>();
-  return !!entreprise?.travailleAvecApporteur;
-}
+const apporteurActif = checkApporteurActif;
 
 const modeExclu = (mode?: string | null) => {
   if (!mode) return false;

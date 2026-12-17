@@ -4,6 +4,9 @@ export interface IApporteur {
     _id: mongoose.Types.ObjectId | string;
     nom: string;
     telephone?: string;
+    adresse?: string;
+    typeApporteur?: string;
+    notes?: string;
     taux: number;
     actif: boolean;
     entrepriseId?: string;
@@ -12,6 +15,9 @@ export interface IApporteur {
 const ApporteurSchema = new Schema<IApporteur>({
     nom: { type: String, required: true, trim: true },
     telephone: { type: String, trim: true },
+    adresse: { type: String, trim: true },
+    typeApporteur: { type: String, trim: true },
+    notes: { type: String, trim: true },
     taux: { type: Number, required: true, min: 0, max: 100 },
     actif: { type: Boolean, default: true },
     entrepriseId: { type: String },

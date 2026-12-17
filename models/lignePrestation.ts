@@ -48,6 +48,8 @@ export interface ILignePrestation extends Omit<Document, '_id'> {
     situationGeo?: string;
     resultatSaisiePar?: string;
     medecinPrescripteur?: string;
+    prescripteurExterne?: boolean;
+    idPrescripteurExterne?: Types.ObjectId | string;
     idFamilleActeBiologie?: Types.ObjectId | string;
     familleActe?: string;
     prixAccepte?: number;
@@ -137,6 +139,8 @@ const LignePrestationSchema = new Schema<ILignePrestation>(
         situationGeo: { type: String },
         resultatSaisiePar: { type: String },
         medecinPrescripteur: { type: String },
+        prescripteurExterne: { type: Boolean },
+        idPrescripteurExterne: { type: Schema.Types.ObjectId, ref: "PrescripteurExterne" },
         idFamilleActeBiologie: { type: Schema.Types.ObjectId, ref: "FamilleActeBiologie" },
         familleActe: { type: String },
         prixAccepte: { type: Number },

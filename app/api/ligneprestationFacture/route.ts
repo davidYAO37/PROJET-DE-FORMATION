@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ILignePrestation } from "@/models/lignePrestation";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier"];
@@ -144,6 +145,9 @@ export async function PUT(req: NextRequest) {
             );
         }
 
+        const refusApporteur = await verifierModificationsLignesApporteur(context.connection, [{ id: String(_id), doc: updateData }]);
+        if (refusApporteur) return refusApporteur;
+
         const updated = await LignePrestation.findByIdAndUpdate(_id, updateData, { new: true });
 
         if (!updated) {
@@ -182,6 +186,9 @@ export async function DELETE(req: NextRequest) {
                 { status: 400 }
             );
         }
+
+        const refusApporteur = await verifierModificationsLignesApporteur(context.connection, [{ id, suppression: true }]);
+        if (refusApporteur) return refusApporteur;
 
         const deleted = await LignePrestation.findByIdAndDelete(id);
 

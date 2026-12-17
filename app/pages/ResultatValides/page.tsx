@@ -4,8 +4,11 @@
 import React, { useState, useEffect } from 'react';
 import { Alert, Badge, Button, Card, Col, Container, Dropdown, Form, Modal, Pagination, Row, Spinner, Table } from 'react-bootstrap';
 import { ArrowCounterclockwise, CheckCircle, FileEarmark, Funnel, Person, Printer, Search, Send } from 'react-bootstrap-icons';
+import BoutonAppel, { SelecteurPoste, posteCourant } from "@/components/salleAttente/BoutonAppel";
+import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtatsAppel";
+import type { ServiceFile } from "@/lib/salleAttente";
 
-export default function ListeResultatValides() {
+export default function ListeResultatValides({ serviceAppel = "biologiste" }: { serviceAppel?: ServiceFile }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [resultats, setResultats] = useState<any[]>([]);
@@ -80,6 +83,10 @@ export default function ListeResultatValides() {
     if (item._id && typeof item._id.toString === 'function') return item._id.toString();
     return '';
   };
+
+  const referencesAppel = resultats.filter((item) => !item.dateRemiseResultat).map((item) => `examen:${getItemId(item)}`).filter((r) => !r.endsWith(':'));
+  const { moduleActif: appelActif, etats: etatsAppel, rafraichir: rafraichirAppels } = useEtatsAppel(serviceAppel, referencesAppel);
+  const postesAppel = usePostesAppel(appelActif);
 
   const loadResultats = async () => {
     setResultatsError(null);
@@ -258,6 +265,7 @@ export default function ListeResultatValides() {
               <small className="text-muted">{filteredResultats.length} résultat{filteredResultats.length > 1 ? 's' : ''} trouvé{filteredResultats.length > 1 ? 's' : ''}</small>
             </div>
             {loadingResultats && <Spinner animation="border" size="sm" variant="primary" />}
+            {appelActif && <SelecteurPoste service={serviceAppel} postes={postesAppel} />}
           </Card.Header>
           <div className="table-scroll">
             <Table hover className="resultats-table align-middle mb-0">
@@ -325,6 +333,17 @@ export default function ListeResultatValides() {
                               <Button variant="success" size="sm" onClick={() => { setRemiseItem(item); setRecuPar(''); setTelephone(''); setRemiseError(''); }}>
                                 <CheckCircle className="me-1" /> Remise
                               </Button>
+                            )}
+                            {!remis && appelActif && itemId && (
+                              <BoutonAppel
+                                service={serviceAppel}
+                                reference={`examen:${itemId}`}
+                                nomComplet={item.PatientP || 'Patient'}
+                                codePrestation={item.CodePrestation}
+                                poste={posteCourant(serviceAppel, postesAppel)}
+                                etat={etatsAppel[`examen:${itemId}`]}
+                                onAppele={rafraichirAppels}
+                              />
                             )}
                             <Dropdown>
                               <Dropdown.Toggle variant="outline-primary" size="sm">

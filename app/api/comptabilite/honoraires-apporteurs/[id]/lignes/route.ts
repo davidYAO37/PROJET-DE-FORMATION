@@ -3,13 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IHonoraireApporteur } from "@/models/HonoraireApporteur";
 import { ILigneHonoraireApporteur } from "@/models/LigneHonoraireApporteur";
-import { Entreprise, IEntreprise } from "@/models/entreprise";
-
-async function checkApporteurActif(entrepriseId?: string) {
-    if (!entrepriseId) return true;
-    const entreprise = await Entreprise.findById(entrepriseId).lean<IEntreprise | null>();
-    return !!entreprise?.travailleAvecApporteur;
-}
+import { checkApporteurActif } from "@/lib/apporteurService";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { context, response } = await withTenant(request, ["admin", "adminsuper", "comptable", "facturation"]);

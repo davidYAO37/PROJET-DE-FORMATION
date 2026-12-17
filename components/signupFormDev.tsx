@@ -456,6 +456,7 @@ const SignupFormDev = () => {
                   <option value="caisse">Caissière</option>
                   <option value="comptable">Comptabilité</option>
                   <option value="infirmier">Infirmier</option>
+                  <option value="sagefemme">Sage-Femme</option>
                   <option value="medecin">Medecin</option>
                   <option value="pharmacien">Pharmacie</option>
                   <option value="radiologue">Radiologie</option>

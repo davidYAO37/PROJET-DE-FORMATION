@@ -103,6 +103,8 @@ export default function ActionsButtonsCaisseManuelle({
         Taux: formData.assurance.taux || 0,
         NumBon: formData.assurance.numeroBon || "",
         medecinPrescripteur: { nom: formData.medecinPrescripteur },
+        medecinPrescripteurId: formData.medecinPrescripteurId || "",
+        medecinPrescripteurExterne: formData.medecinPrescripteurExterne || false,
         CodePrestation: formData.CodePrestation,
         reduction: formData.reduction || 0,
         MotifRemise: formData.MotifRemise || "",
