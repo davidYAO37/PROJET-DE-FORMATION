@@ -13,6 +13,10 @@ interface DossiersPatientDropdownProps {
   onCompteRenduOperatoire?: () => void;
   onRapportHospitalisation?: () => void;
   onCertificatDeces?: () => void;
+  onCertificatMedical?: () => void;
+  onCourrierMedical?: () => void;
+  onConsentement?: () => void;
+  onFicheAnesthesie?: () => void;
 }
 
 export default function DossiersPatientDropdown({ 
@@ -24,7 +28,11 @@ export default function DossiersPatientDropdown({
   onArretTravail,
   onCompteRenduOperatoire,
   onRapportHospitalisation,
-  onCertificatDeces
+  onCertificatDeces,
+  onCertificatMedical,
+  onCourrierMedical,
+  onConsentement,
+  onFicheAnesthesie
 }: DossiersPatientDropdownProps) {
   const [avisCount, setAvisCount] = useState(0);
   const [arretCount, setArretCount] = useState(0);
@@ -119,6 +127,28 @@ export default function DossiersPatientDropdown({
       {onCertificatDeces && <Dropdown.Item onClick={onCertificatDeces} className="d-flex align-items-center">
         <FaFileMedical className="me-2 text-secondary" />
         <span className="fw-bold">Certificat de décès</span>
+      </Dropdown.Item>}
+
+      <Dropdown.Divider />
+
+      {onCertificatMedical && <Dropdown.Item onClick={onCertificatMedical} className="d-flex align-items-center">
+        <FaFileMedical className="me-2 text-primary" />
+        <span className="fw-bold">Certificat médical</span>
+      </Dropdown.Item>}
+
+      {onCourrierMedical && <Dropdown.Item onClick={onCourrierMedical} className="d-flex align-items-center">
+        <FaFileMedical className="me-2 text-info" />
+        <span className="fw-bold">Courrier / lettre de liaison</span>
+      </Dropdown.Item>}
+
+      {onConsentement && <Dropdown.Item onClick={onConsentement} className="d-flex align-items-center">
+        <FaFileMedical className="me-2 text-success" />
+        <span className="fw-bold">Consentement éclairé</span>
+      </Dropdown.Item>}
+
+      {onFicheAnesthesie && <Dropdown.Item onClick={onFicheAnesthesie} className="d-flex align-items-center">
+        <FaFileMedical className="me-2 text-warning" />
+        <span className="fw-bold">Fiche d'anesthésie</span>
       </Dropdown.Item>}
     </DropdownButton>
   );

@@ -27,6 +27,7 @@ export interface IEncaissementCaisseAnnule extends Document {
     annulationOrdonnepar?: string;
     Annulerle?: Date;
     AnnulerPar?: string;
+    sessionCaisseId?: string;
     motifAnnulation?: string;
     DetailActePharm?: Types.ObjectId;
     Hospitalisation?: Types.ObjectId;
@@ -68,6 +69,7 @@ const EncaissementCaisseAnnuleSchema = new Schema<IEncaissementCaisseAnnule>(
         annulationOrdonnepar: { type: String, maxlength: 50 },
         Annulerle: { type: Date },
         AnnulerPar: { type: String, maxlength: 50 },
+        sessionCaisseId: { type: String },
         motifAnnulation: { type: String, maxlength: 100 },
         DetailActePharm: { type: Schema.Types.ObjectId, ref: 'DetailActePharm' },
         Hospitalisation: { type: Schema.Types.ObjectId, ref: 'Hospitalisation' },

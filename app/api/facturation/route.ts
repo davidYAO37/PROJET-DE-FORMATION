@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IFacturation } from "@/models/Facturation";
 import { IPatient } from "@/models/patient";
+import { requireSessionCaisse } from "@/lib/sessionCaisseService";
 import mongoose from "mongoose";
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'facturation', 'caisse'];
@@ -72,10 +73,23 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
 
+        // Sessions de caisse : une facture encaissée exige une session ouverte si le flag est actif
+        let sessionCaisse: any = null;
+        if (Number(body.MontantRecu) > 0) {
+            const { session, error: sessionError } = await requireSessionCaisse(context);
+            if (sessionError) return sessionError;
+            sessionCaisse = session;
+        }
+
         // Mapper les champs et gérer les ObjectId
         const facturationData: any = {
             ...body
         };
+        if (sessionCaisse) {
+            facturationData.SaisiPar = sessionCaisse.caissiere;
+            facturationData.Caissiere = sessionCaisse.caissiere;
+            facturationData.sessionCaisseId = String(sessionCaisse._id);
+        }
 
         // Gérer les champs ObjectId - ne les inclure que s'ils sont valides
         if (body.IDASSURANCE && body.IDASSURANCE.trim() !== "") {
@@ -149,6 +163,16 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json();
         const { _id, ...updateData } = body;
+
+        // Sessions de caisse : un montant encaissé exige une session ouverte si le flag est actif
+        if (Number(updateData.MontantRecu) > 0) {
+            const { session, error: sessionError } = await requireSessionCaisse(context);
+            if (sessionError) return sessionError;
+            if (session) {
+                updateData.SaisiPar = session.caissiere;
+                updateData.sessionCaisseId = String(session._id);
+            }
+        }
 
         if (!_id) {
             return NextResponse.json(

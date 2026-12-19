@@ -5,7 +5,9 @@ import {
   Modal, Button, Form, Row, Col, Table,
   Spinner, Badge,
 } from 'react-bootstrap';
-import { FaNotesMedical, FaSave, FaHistory } from 'react-icons/fa';
+import { FaNotesMedical, FaSave, FaHistory, FaPrint } from 'react-icons/fa';
+import { useEntreprise } from '@/hooks/useEntreprise';
+import { createPrintWindowA4, generatePrintHeader, generatePrintFooter } from '@/utils/printRecu';
 
 interface FeuilleSoinsModalProps {
   show: boolean;
@@ -47,6 +49,7 @@ const TYPES_SOINS = [
 export default function FeuilleSoinsModal({
   show, onHide, patientId, patientNom, patientPrenoms, codeDossier,
 }: FeuilleSoinsModalProps) {
+  const { entreprise } = useEntreprise();
   const [typeSoin, setTypeSoin]         = useState('');
   const [description, setDescription]   = useState('');
   const [loading, setLoading]           = useState(false);
@@ -108,6 +111,38 @@ export default function FeuilleSoinsModal({
 
   const formatDate = (d?: string) =>
     d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+
+  const esc = (v?: string) =>
+    (v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  const imprimer = () => {
+    const lignes = historique.map(s => `
+      <tr>
+        <td>${formatDate(s.DateSoin || s.createdAt)}</td>
+        <td>${esc(s.Heure)}</td>
+        <td style="text-align:left">${esc(s.TypeSoin)}</td>
+        <td style="text-align:left">${esc(s.Description)}</td>
+        <td>${esc(s.InfirmierNom)}</td>
+      </tr>`).join('');
+    const content = `
+      <h2 style="text-align:center;margin-bottom:15px">FEUILLE DE SOINS</h2>
+      <div class="info" style="border:1px solid #333;padding:10px;margin-bottom:15px">
+        <strong>Patient(e) :</strong> ${esc(patientNom)} ${esc(patientPrenoms)}
+        &nbsp;&nbsp;<strong>Dossier :</strong> ${esc(codeDossier || '—')}
+        &nbsp;&nbsp;<strong>Édité le :</strong> ${new Date().toLocaleDateString('fr-FR')}
+      </div>
+      <table>
+        <thead><tr><th>Date</th><th>Heure</th><th>Type de soin</th><th>Description / Observations</th><th>Infirmier(e)</th></tr></thead>
+        <tbody>${lignes}</tbody>
+      </table>
+      <div style="margin-top:40px;text-align:right;font-size:12px;color:#555">
+        ${historique.length} soin(s) — relevé nominatif et horodaté.
+      </div>`;
+    createPrintWindowA4(
+      `Feuille de soins — ${patientNom} ${patientPrenoms || ''}`,
+      generatePrintHeader(entreprise), content, generatePrintFooter(entreprise)
+    );
+  };
 
   return (
     <Modal show={show} onHide={onHide} centered size="lg" backdrop="static" keyboard={false}>
@@ -214,6 +249,11 @@ export default function FeuilleSoinsModal({
               </div>
             )}
             <div className="text-end mt-2">
+              {historique.length > 0 && (
+                <Button variant="outline-dark" size="sm" onClick={imprimer} className="me-2">
+                  <FaPrint className="me-1" />Imprimer la feuille
+                </Button>
+              )}
               <Button variant="secondary" onClick={onHide}>Fermer</Button>
             </div>
           </>

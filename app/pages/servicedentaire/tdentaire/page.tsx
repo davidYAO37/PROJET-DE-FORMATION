@@ -11,6 +11,8 @@ import AvisHospitModal from '@/app/pages/servicemedecin/tmedecin/components/Avis
 import CompteRenduOperatoireModal from '@/components/CompteRenduOperatoireModal';
 import OrdonnanceDentaireModal from '@/components/dentaire/OrdonnanceDentaireModal';
 import ConsentementDentaireModal from '@/components/dentaire/ConsentementDentaireModal';
+import CertificatMedicalModal from '@/components/documents/CertificatMedicalModal';
+import CourrierMedicalModal from '@/components/documents/CourrierMedicalModal';
 import LicenceModuleGuard from '@/components/licence/LicenceModuleGuard';
 import { useEntreprise } from '@/hooks/useEntreprise';
 import {
@@ -139,7 +141,7 @@ function DentaireContent() {
 
   // Documents du dossier patient
   const [docOuvert, setDocOuvert] = useState<
-    '' | 'ordonnance' | 'consentement' | 'operatoire' | 'arret' | 'deces' | 'hospit'
+    '' | 'ordonnance' | 'consentement' | 'operatoire' | 'arret' | 'deces' | 'hospit' | 'certificat' | 'courrier'
   >('');
 
   const [onglet, setOnglet] = useState<'dossier' | 'historique'>('dossier');
@@ -713,6 +715,12 @@ function DentaireContent() {
                         <Dropdown.Item onClick={() => setDocOuvert('deces')}>
                           <i className="bi bi-file-earmark-text me-2"></i>Certificat de décès
                         </Dropdown.Item>
+                        <Dropdown.Item onClick={() => setDocOuvert('certificat')}>
+                          <i className="bi bi-file-earmark-medical me-2"></i>Certificat médical
+                        </Dropdown.Item>
+                        <Dropdown.Item onClick={() => setDocOuvert('courrier')}>
+                          <i className="bi bi-envelope me-2"></i>Courrier médical
+                        </Dropdown.Item>
                         <Dropdown.Item onClick={() => setDocOuvert('hospit')}>
                           <i className="bi bi-hospital me-2"></i>Avis d'hospitalisation
                         </Dropdown.Item>
@@ -1156,6 +1164,20 @@ function DentaireContent() {
             patientNom={patient.Nom}
             patientPrenoms={patient.Prenoms}
             Code_dossier={patient.Code_dossier}
+          />
+          <CertificatMedicalModal
+            show={docOuvert === 'certificat'}
+            onHide={() => setDocOuvert('')}
+            patientId={patient._id}
+            patientNom={patient.Nom}
+            patientPrenoms={patient.Prenoms}
+          />
+          <CourrierMedicalModal
+            show={docOuvert === 'courrier'}
+            onHide={() => setDocOuvert('')}
+            patientId={patient._id}
+            patientNom={patient.Nom}
+            patientPrenoms={patient.Prenoms}
           />
         </>
       )}

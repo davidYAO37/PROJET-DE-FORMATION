@@ -10,6 +10,10 @@ import RapportHospitalisationModal from './RapportHospitalisationModal';
 import CertificatDecesModal from './CertificatDecesModal';
 import AvisHospitModal from './AvisHospit/AvisHospitModal';
 import CompteRenduOperatoireModal from './CompteRenduOperatoireModal';
+import CertificatMedicalModal from '@/components/documents/CertificatMedicalModal';
+import CourrierMedicalModal from '@/components/documents/CourrierMedicalModal';
+import ConsentementMedicalModal from '@/components/documents/ConsentementMedicalModal';
+import FicheAnesthesieModal from '@/components/documents/FicheAnesthesieModal';
 
 
 const ITEMS_PER_PAGE = 10;
@@ -38,6 +42,10 @@ export default function ListePatientMedecin() {
   const [showCompteRenduOperatoireModal, setShowCompteRenduOperatoireModal] = useState(false);
   const [showRapportHospitalisationModal, setShowRapportHospitalisationModal] = useState(false);
   const [showCertificatDecesModal, setShowCertificatDecesModal] = useState(false);
+  const [showCertificatMedicalModal, setShowCertificatMedicalModal] = useState(false);
+  const [showCourrierMedicalModal, setShowCourrierMedicalModal] = useState(false);
+  const [showConsentementModal, setShowConsentementModal] = useState(false);
+  const [showFicheAnesthesieModal, setShowFicheAnesthesieModal] = useState(false);
   const [selectedPatientForModals, setSelectedPatientForModals] = useState<Patient | null>(null);
 
   const showNotification = (message: string, variant: 'success' | 'info' | 'danger') => {
@@ -221,6 +229,10 @@ export default function ListePatientMedecin() {
                         onCompteRenduOperatoire={() => handleCompteRenduOperatoire(patient)}
                         onRapportHospitalisation={() => handleRapportHospitalisation(patient)}
                         onCertificatDeces={() => { setSelectedPatientForModals(patient); setShowCertificatDecesModal(true); }}
+                        onCertificatMedical={() => { setSelectedPatientForModals(patient); setShowCertificatMedicalModal(true); }}
+                        onCourrierMedical={() => { setSelectedPatientForModals(patient); setShowCourrierMedicalModal(true); }}
+                        onConsentement={() => { setSelectedPatientForModals(patient); setShowConsentementModal(true); }}
+                        onFicheAnesthesie={() => { setSelectedPatientForModals(patient); setShowFicheAnesthesieModal(true); }}
                       />
                     </td>
                   </tr>
@@ -335,6 +347,38 @@ export default function ListePatientMedecin() {
       {selectedPatientForModals && <CertificatDecesModal
         show={showCertificatDecesModal}
         onHide={() => setShowCertificatDecesModal(false)}
+        patientId={selectedPatientForModals._id?.toString() || ''}
+        patientNom={selectedPatientForModals.Nom}
+        patientPrenoms={selectedPatientForModals.Prenoms}
+      />}
+
+      {selectedPatientForModals && <CertificatMedicalModal
+        show={showCertificatMedicalModal}
+        onHide={() => setShowCertificatMedicalModal(false)}
+        patientId={selectedPatientForModals._id?.toString() || ''}
+        patientNom={selectedPatientForModals.Nom}
+        patientPrenoms={selectedPatientForModals.Prenoms}
+      />}
+
+      {selectedPatientForModals && <CourrierMedicalModal
+        show={showCourrierMedicalModal}
+        onHide={() => setShowCourrierMedicalModal(false)}
+        patientId={selectedPatientForModals._id?.toString() || ''}
+        patientNom={selectedPatientForModals.Nom}
+        patientPrenoms={selectedPatientForModals.Prenoms}
+      />}
+
+      {selectedPatientForModals && <ConsentementMedicalModal
+        show={showConsentementModal}
+        onHide={() => setShowConsentementModal(false)}
+        patientId={selectedPatientForModals._id?.toString() || ''}
+        patientNom={selectedPatientForModals.Nom}
+        patientPrenoms={selectedPatientForModals.Prenoms}
+      />}
+
+      {selectedPatientForModals && <FicheAnesthesieModal
+        show={showFicheAnesthesieModal}
+        onHide={() => setShowFicheAnesthesieModal(false)}
         patientId={selectedPatientForModals._id?.toString() || ''}
         patientNom={selectedPatientForModals.Nom}
         patientPrenoms={selectedPatientForModals.Prenoms}

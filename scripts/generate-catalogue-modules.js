@@ -25,6 +25,19 @@ const MODULES = [
       "médecins et disponibilités.",
   },
   {
+    code: "salle_attente",
+    label: "Salle d'attente / Appel patients",
+    guideDir: "salle_attente",
+    description:
+      "Files d'attente par service avec écran public d'appel : " +
+      "l'accueil oriente chaque patient vers la file du service concerné " +
+      "(médecin, infirmier, sage-femme, caisse, laboratoire, radio), " +
+      "le personnel appelle les patients à tour de rôle et l'affichage " +
+      "annonce le poste et le service. Après la prise des constantes, " +
+      "le ticket repart automatiquement vers le médecin : aucun patient " +
+      "ne reste bloqué en file.",
+  },
+  {
     code: "medecin",
     label: "Médecin / Consultation",
     guideDir: "medecin",
@@ -43,6 +56,36 @@ const MODULES = [
       "patients hospitalisés ou ambulants.",
   },
   {
+    code: "sagefemme",
+    label: "Sage-Femme / Maternité",
+    guideDir: null,
+    liste: [
+      "Carnet de grossesse : DDR → DPA calculée, gestité/parité, niveau de risque",
+      "Consultations prénatales : tension, hauteur utérine, RCF, mouvements fœtaux",
+      "Séances de préparation à la naissance",
+      "Suivi du travail en temps réel avec partogramme (dilatation / RCF)",
+      "Dossier d'accouchement : mode, périnée, complications",
+      "Nouveau-né : APGAR, poids, état, dossier patient créé automatiquement",
+      "Ordonnances ambulatoires (contraception, post-partum)",
+      "Clôture structurée des interruptions de grossesse (méthode, terme)",
+    ],
+    description:
+      "Service maternité complet, de la consultation prénatale au " +
+      "post-partum. La sage-femme suit la grossesse de bout en bout " +
+      "et hérite des outils de soins du service infirmier (constantes, " +
+      "planning, patients hospitalisés, salle d'attente dédiée). " +
+      "Principales fonctionnalités :",
+  },
+  {
+    code: "dentaire",
+    label: "Cabinet dentaire",
+    guideDir: null,
+    description:
+      "Interface dédiée au cabinet dentaire, activable en complément " +
+      "du service médecin pour la prise en charge odontologique : " +
+      "tableau de bord du cabinet, actes dentaires et suivi des patients.",
+  },
+  {
     code: "laboratoire",
     label: "Laboratoire",
     guideDir: "laboratoire",
@@ -51,7 +94,9 @@ const MODULES = [
       "validation des résultats, gestion des tubes et prélèvements, " +
       "envoi des résultats validés aux prescripteurs. Connexion directe " +
       "aux automates via le module Easy Connect (import automatique " +
-      "des résultats).",
+      "des résultats). Gestion des intrants : réactifs et consommables " +
+      "de laboratoire, lots avec sortie FEFO, alertes de stock et " +
+      "comparaison activité / consommation.",
   },
   {
     code: "biologiste",
@@ -147,6 +192,37 @@ const MODULES = [
       "Configuration de l'établissement : utilisateurs et rôles, " +
       "planning des médecins, prestations, tarifs, services, assurances " +
       "et paramètres généraux.",
+  },
+  {
+    code: "personnel",
+    label: "Gestion RH / Personnel",
+    guideDir: null,
+    description:
+      "Dossiers du personnel et contrats : postes et affectations, " +
+      "échéances de contrat avec rappels automatiques, congés et " +
+      "absences, avenants immédiats ou planifiés, checklist de départ, " +
+      "paie (barèmes datés et immuables, prorata des entrées/sorties, " +
+      "bulletins PDF figés) et documents RH archivés en base.",
+  },
+  {
+    code: "parc_informatique",
+    label: "Parc informatique",
+    guideDir: null,
+    description:
+      "Inventaire du parc informatique : équipements par site et " +
+      "catégorie (ordinateurs, imprimantes, serveurs, réseau, onduleurs), " +
+      "incidents, remises et restitutions d'équipements, entretiens " +
+      "et échéances suivies avec rappels automatiques.",
+  },
+  {
+    code: "consommables",
+    label: "Consommables",
+    guideDir: null,
+    description:
+      "Stock des consommables et fournitures : articles par catégorie, " +
+      "entrées et distributions en unités entières, demandes internes, " +
+      "commandes avec réceptions partielles, inventaires et journal " +
+      "horodaté de chaque mouvement.",
   },
   {
     code: "impressions",

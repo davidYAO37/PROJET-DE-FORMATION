@@ -69,6 +69,8 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
   const [caissiere, setCaissiere] = useState('');
   const [modesPaiement, setModesPaiement] = useState<string[]>([]);
   const [caissieres, setCaissieres] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [sessionId, setSessionId] = useState('');
   const { entreprise } = useEntreprise();
 
   // Initialiser les dates avec le mois actuel
@@ -130,6 +132,22 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
     chargerCaissieres();
   }, []);
 
+  // Charger les sessions de caisse (visibles selon le rôle : ses propres sessions ou toutes)
+  useEffect(() => {
+    const chargerSessions = async () => {
+      try {
+        const response = await fetch('/api/sessioncaisse?liste=1');
+        if (response.ok) {
+          const data = await response.json();
+          setSessions(data.data || []);
+        }
+      } catch (error) {
+        console.error('Erreur lors du chargement des sessions de caisse:', error);
+      }
+    };
+    chargerSessions();
+  }, []);
+
   // Charger les encaissements selon les filtres
   const chargerEncaissements = async (overrides?: Partial<{
     dateDebut: string;
@@ -139,6 +157,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
     modePaiement: string;
     typePatient: string;
     caissiere: string;
+    sessionId: string;
   }>): Promise<Encaissement[]> => {
     const filtres = {
       dateDebut,
@@ -148,10 +167,11 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       modePaiement,
       typePatient,
       caissiere,
+      sessionId,
       ...overrides
     };
 
-    if (!filtres.dateDebut || !filtres.dateFin) {
+    if (!filtres.sessionId && (!filtres.dateDebut || !filtres.dateFin)) {
       alert('Veuillez sélectionner une période');
       return [];
     }
@@ -168,6 +188,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
         typePatient: filtres.typePatient,
         caissiere: filtres.caissiere
       });
+      if (filtres.sessionId) params.set('sessionId', filtres.sessionId);
 
       const response = await fetch(`/api/pointcaisse?${params}`);
 
@@ -601,6 +622,33 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
                   onChange={(e) => setDateFin(e.target.value)}
                   className="border-primary-subtle"
                 />
+              </div>
+
+              <div className="col-md-4">
+                <Form.Label className="fw-semibold text-muted small">
+                  <FaUserTie className="me-1" />
+                  Session de caisse (poste jour/nuit)
+                </Form.Label>
+                <Form.Select
+                  value={sessionId}
+                  onChange={(e) => {
+                    const newSessionId = e.target.value;
+                    setSessionId(newSessionId);
+                    setEncaissements([]);
+                    if (newSessionId) {
+                      setTimeout(() => chargerEncaissements({ sessionId: newSessionId }), 100);
+                    }
+                  }}
+                  className="border-primary-subtle"
+                >
+                  <option value="">Par période (dates)</option>
+                  {sessions.map((s: any) => (
+                    <option key={s._id} value={s._id}>
+                      {s.caissiere} — {s.dateOuverture ? new Date(s.dateOuverture).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}
+                      {s.statut === 'ouverte' ? ' (en cours)' : ''}
+                    </option>
+                  ))}
+                </Form.Select>
               </div>
 
               <div className="col-md-4">

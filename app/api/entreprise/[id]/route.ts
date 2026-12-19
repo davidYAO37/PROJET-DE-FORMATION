@@ -68,6 +68,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const gestionIntrants = gestionIntrantsRaw !== null ? gestionIntrantsRaw === "true" : undefined;
       const suiviTempsReelRaw = formData.get("suiviTempsReel") as string | null;
       const suiviTempsReel = suiviTempsReelRaw !== null ? suiviTempsReelRaw === "true" : undefined;
+      const caisseSessionsRaw = formData.get("caisseSessions") as string | null;
+      const caisseSessions = caisseSessionsRaw !== null ? caisseSessionsRaw === "true" : undefined;
       const logoFile = formData.get("logoFile") as File | null;
 
       let logoPath = LogoE; // Par défaut, garde le chemin existant
@@ -107,6 +109,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (cleConnectRaw !== null) updateData.cleConnect = cleConnectRaw.trim() || null;
       if (typeof gestionIntrants !== "undefined") updateData.gestionIntrants = gestionIntrants;
       if (typeof suiviTempsReel !== "undefined") updateData.suiviTempsReel = suiviTempsReel;
+      if (typeof caisseSessions !== "undefined") updateData.caisseSessions = caisseSessions;
     } else {
       // Gérer JSON (ancien format)
       const body = await req.json();

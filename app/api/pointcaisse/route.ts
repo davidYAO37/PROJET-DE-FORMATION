@@ -4,6 +4,7 @@ import { IConsultation } from '@/models/consultation';
 import { IFacturation } from '@/models/Facturation';
 import { ILignePrestation } from '@/models/lignePrestation';
 import { IPatientPrescription } from '@/models/PatientPrescription';
+import { ISessionCaisse } from '@/models/sessionCaisse';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 
@@ -20,13 +21,29 @@ export async function GET(request: NextRequest) {
     const PatientPrescription = getTenantModel<IPatientPrescription>(context.connection, "PatientPrescription");
 
     const { searchParams } = new URL(request.url);
-    const dateDebut = searchParams.get('dateDebut');
-    const dateFin = searchParams.get('dateFin');
+    let dateDebut = searchParams.get('dateDebut');
+    let dateFin = searchParams.get('dateFin');
+    const sessionId = searchParams.get('sessionId') || '';
     const modeAffichage = searchParams.get('modeAffichage') || 'famille';
     const ongletActif = searchParams.get('ongletActif') || 'parCaissiere';
     const modePaiement = searchParams.get('modePaiement') || 'TOUS LES PAIEMENTS';
     const typePatient = searchParams.get('typePatient') || '';
-    const caissiere = searchParams.get('caissiere') || '';
+    let caissiere = searchParams.get('caissiere') || '';
+
+    let session: any = null;
+    if (sessionId) {
+      // Filtrage par session de caisse : la fenêtre [ouverture;fermeture] remplace
+      // les dates calendaires et la caissière est celle de la session.
+      const SessionCaisse = getTenantModel<ISessionCaisse>(context.connection, 'SessionCaisse');
+      session = await SessionCaisse.findOne({ _id: sessionId, ...getTenantFilter(context) }).lean();
+      if (!session) {
+        return NextResponse.json({ success: false, message: 'Session introuvable' }, { status: 404 });
+      }
+      dateDebut = new Date(session.dateOuverture || '').toISOString();
+      const finSession = session.dateFermeture ? new Date(session.dateFermeture) : new Date();
+      dateFin = finSession.toISOString();
+      caissiere = session.caissiere || '';
+    }
 
     if (!dateDebut || !dateFin) {
       return NextResponse.json(
@@ -37,7 +54,9 @@ export async function GET(request: NextRequest) {
 
     const debutDate = new Date(dateDebut);
     const finDate = new Date(dateFin);
-    finDate.setHours(23, 59, 59, 999); // Inclure toute la journée de fin
+    if (!sessionId) {
+      finDate.setHours(23, 59, 59, 999); // Inclure toute la journée de fin
+    }
 
     const normaliser = (valeur?: string) => (valeur || '').trim().toLowerCase();
     const n = (valeur?: any) => Number(valeur) || 0;
@@ -278,7 +297,8 @@ export async function GET(request: NextRequest) {
       success: true,
       data: donneesFiltrees,
       totaux: totaux,
-      count: donneesFiltrees.length
+      count: donneesFiltrees.length,
+      session: session || null
     });
 
   } catch (error) {

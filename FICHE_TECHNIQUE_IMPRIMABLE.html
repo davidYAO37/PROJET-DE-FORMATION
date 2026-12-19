@@ -382,7 +382,7 @@
     <ul>
       <li><strong>Interface utilisateur</strong> : pages et composants React organisés par service métier.</li>
       <li><strong>API interne</strong> : routes REST Next.js couvrant l'ensemble des domaines fonctionnels.</li>
-      <li><strong>Modèles de données</strong> : ~63 schémas Mongoose pour patients, actes, factures, stocks, etc.</li>
+      <li><strong>Modèles de données</strong> : ~100 schémas Mongoose pour patients, actes, factures, stocks, maternité, gestion administrative, etc.</li>
       <li><strong>Services utilitaires</strong> : impression, calculs, génération de documents, authentification.</li>
     </ul>
 
@@ -395,6 +395,9 @@
         <tr><td>Accueil</td><td>Enregistrement patient, orientation, dossiers numériques</td></tr>
         <tr><td>Médecin</td><td>Consultations, prescriptions, examens, ordonnances</td></tr>
         <tr><td>Infirmier</td><td>Soins, constantes, observations hospitalières</td></tr>
+        <tr><td>Sage-Femme</td><td>Carnet de grossesse, CPN, partogramme, accouchement, nouveau-nés, ordonnances</td></tr>
+        <tr><td>Cabinet dentaire</td><td>Tableau de bord et prise en charge odontologique</td></tr>
+        <tr><td>Salle d'attente</td><td>Files par service, écran public d'appel patients</td></tr>
         <tr><td>Caisse</td><td>Encaissements, comptes patients, provisions, point de caisse</td></tr>
         <tr><td>Facturation</td><td>Factures, assurances, tiers payant, honoraires</td></tr>
         <tr><td>Comptabilité</td><td>Journaux, états financiers, statistiques</td></tr>
@@ -402,6 +405,8 @@
         <tr><td>Radio</td><td>Demandes d'imagerie et comptes-rendus radiologiques</td></tr>
         <tr><td>Pharmacie</td><td>Dispensation, stock, inventaire, commandes</td></tr>
         <tr><td>Paramétrage</td><td>Actes, tarifs, utilisateurs, configuration établissement</td></tr>
+        <tr><td>Gestion administrative</td><td>Personnel & paie, parc informatique, consommables</td></tr>
+        <tr><td>Intrants</td><td>Stock de réactifs en lots (FEFO), alertes, règles de comparaison</td></tr>
       </tbody>
     </table>
     <div class="page-number">Page 4</div>
@@ -415,8 +420,11 @@
       <li><strong>Soins</strong> : consultations, examens, prescriptions, hospitalisations, rendez-vous.</li>
       <li><strong>Facturation</strong> : factures, lignes de facture, encaissements, annulations, honoraires.</li>
       <li><strong>Pharmacie & stock</strong> : produits, entrées/sorties, inventaires, fournisseurs.</li>
-      <li><strong>Laboratoire</strong> : prestations, paramètres biologiques, résultats, automates.</li>
+      <li><strong>Laboratoire</strong> : prestations, paramètres biologiques, résultats, automates, intrants.</li>
+      <li><strong>Maternité</strong> : grossesses, visites prénatales, préparations à la naissance, accouchements, nouveau-nés.</li>
       <li><strong>Assurances</strong> : assurances, sociétés, tarifs conventionnés, partenaires.</li>
+      <li><strong>Gestion administrative</strong> : dossiers RH, contrats, paie, parc informatique, consommables, documents privés, notifications.</li>
+      <li><strong>Licences</strong> : plans, commandes et modules activables par établissement.</li>
     </ul>
 
     <h2>6. Sécurité</h2>

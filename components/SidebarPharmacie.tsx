@@ -6,21 +6,58 @@ import ParametrageEntryLink from '@/components/ParametrageEntryLink';
 import AutresServicesLinks from '@/components/AutresServicesLinks';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 
-const MENU = [
-    { key: 'dashboard',         label: 'Tableau de bord',          icon: 'bi bi-speedometer2',      color: 'text-primary' },
-    { key: 'stock',             label: 'Gestion du stock',          icon: 'bi bi-capsule',            color: 'text-success' },
-    { key: 'medicaments',       label: 'Médicaments',               icon: 'bi bi-capsule-pill',       color: 'text-primary' },
-    { key: 'approvisionnement', label: 'Approvisionnement',         icon: 'bi bi-cart-plus',          color: 'text-warning' },
-    { key: 'commandes',         label: 'Commandes en cours',        icon: 'bi bi-box-seam',            color: 'text-primary' },
-    { key: 'fournisseurs',      label: 'Fournisseurs',              icon: 'bi bi-truck',              color: 'text-warning' },
-    { key: 'historique',        label: 'Historique mouvements',     icon: 'bi bi-clock-history',      color: 'text-info'    },
-    { key: 'mouvements',        label: 'Mouvements manuels',        icon: 'bi bi-arrow-left-right',   color: 'text-danger'  },
-    { key: 'inventaire',        label: 'Inventaire complet',        icon: 'bi bi-clipboard2-check',   color: 'text-secondary' },
-    { key: 'impression',        label: 'Impression / Rapports',     icon: 'bi bi-printer-fill',       color: 'text-dark'      },
-    { key: 'statistiques',      label: 'Statistiques',              icon: 'bi bi-bar-chart-fill',    color: 'text-primary', isRoute: '/pages/servicepharmacie/statistiques' },
-    { key: 'guide',             label: 'Guide d\'utilisation',      icon: 'bi bi-book-half',          color: 'text-primary', isRoute: '/pages/servicepharmacie/guide' },
-    { key: 'motdepasse',        label: 'Mot de passe',              icon: 'bi bi-key-fill',           color: 'text-dark',  isModal: true },
+interface MenuItem {
+    key: string;
+    label: string;
+    icon: string;
+    color: string;
+    isRoute?: string;
+    isModal?: boolean;
+}
+
+// Regroupement par parcours métier : pilotage → stock → approvisionnement →
+// rapports → outils.
+const SECTIONS: { titre: string; items: MenuItem[] }[] = [
+    {
+        titre: 'Pilotage',
+        items: [
+            { key: 'dashboard',    label: 'Tableau de bord', icon: 'bi bi-speedometer2',   color: 'text-primary' },
+            { key: 'statistiques', label: 'Statistiques',    icon: 'bi bi-bar-chart-fill', color: 'text-primary', isRoute: '/pages/servicepharmacie/statistiques' },
+        ],
+    },
+    {
+        titre: 'Stock',
+        items: [
+            { key: 'stock',       label: 'Gestion du stock',      icon: 'bi bi-capsule',          color: 'text-success' },
+            { key: 'medicaments', label: 'Médicaments',           icon: 'bi bi-capsule-pill',     color: 'text-primary' },
+            { key: 'historique',  label: 'Historique mouvements', icon: 'bi bi-clock-history',    color: 'text-info' },
+            { key: 'mouvements',  label: 'Mouvements manuels',    icon: 'bi bi-arrow-left-right', color: 'text-danger' },
+            { key: 'inventaire',  label: 'Inventaire complet',    icon: 'bi bi-clipboard2-check', color: 'text-secondary' },
+        ],
+    },
+    {
+        titre: 'Approvisionnement',
+        items: [
+            { key: 'approvisionnement', label: 'Approvisionnement',  icon: 'bi bi-cart-plus', color: 'text-warning' },
+            { key: 'commandes',         label: 'Commandes en cours', icon: 'bi bi-box-seam',  color: 'text-primary' },
+            { key: 'fournisseurs',      label: 'Fournisseurs',       icon: 'bi bi-truck',     color: 'text-warning' },
+        ],
+    },
+    {
+        titre: 'Rapports',
+        items: [
+            { key: 'impression', label: 'Impression / Rapports', icon: 'bi bi-printer-fill', color: 'text-dark' },
+        ],
+    },
+    {
+        titre: 'Outils',
+        items: [
+            { key: 'guide',      label: 'Guide d\'utilisation', icon: 'bi bi-book-half', color: 'text-primary', isRoute: '/pages/servicepharmacie/guide' },
+            { key: 'motdepasse', label: 'Mot de passe',         icon: 'bi bi-key-fill',  color: 'text-dark', isModal: true },
+        ],
+    },
 ];
 
 export default function SidebarPharmacie() {
@@ -28,7 +65,7 @@ export default function SidebarPharmacie() {
     const searchParams = useSearchParams();
     const vueActive = searchParams.get('vue') || 'dashboard';
 
-    const [open, setOpen] = useState(false);
+    const { open, setOpen, toggle, close } = useSidebarDrawer();
     const [user, setUser] = useState('');
     const [showMotDePasse, setShowMotDePasse] = useState(false);
     const [nbAlertes, setNbAlertes] = useState(0);
@@ -65,20 +102,9 @@ export default function SidebarPharmacie() {
 
     return (
         <>
-            {/* Burger mobile */}
-            <button
-                className="sidebar-burger-medical d-lg-none"
-                aria-label="Ouvrir le menu"
-                onClick={() => setOpen(true)}
-            >
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-            </button>
-
-            {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-            <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+            <SidebarBurger open={open} onToggle={toggle} />
+            <SidebarOverlay open={open} onClose={close} />
+            <SidebarAside open={open} onRequestClose={close}>
                 <div className="sidebar-logo-medical mb-4">
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
                         <rect x="20" y="8" width="8" height="32" rx="4" fill="#fff" />
@@ -97,31 +123,36 @@ export default function SidebarPharmacie() {
 
                 <SidebarBlockOverlay module="pharmacie">
                 <Nav className="flex-column px-3">
-                    {MENU.map(item => (
-                        <Nav.Item key={item.key} className="mb-2">
-                            <a
-                                href="#"
-                                className={`sidebar-link-medical d-flex align-items-center${vueActive === item.key && !item.isModal ? ' active' : ''}`}
-                                onClick={e => {
-                                    e.preventDefault();
-                                    if (item.isModal) {
-                                        setShowMotDePasse(true);
-                                        setOpen(false);
-                                    } else if (item.isRoute) {
-                                        router.push(item.isRoute);
-                                        setOpen(false);
-                                    } else {
-                                        handleNav(item.key);
-                                    }
-                                }}
-                            >
-                                <i className={`${item.icon} me-2 ${item.color}`}></i>
-                                <span>{item.label}</span>
-                                {item.key === 'dashboard' && nbAlertes > 0 && (
-                                    <span className="badge bg-danger ms-auto">{nbAlertes}</span>
-                                )}
-                            </a>
-                        </Nav.Item>
+                    {SECTIONS.map(section => (
+                        <div key={section.titre}>
+                            <div className="sidebar-section-medical">{section.titre}</div>
+                            {section.items.map(item => (
+                                <Nav.Item key={item.key} className="mb-1">
+                                    <a
+                                        href="#"
+                                        className={`sidebar-link-medical d-flex align-items-center${vueActive === item.key && !item.isModal ? ' active' : ''}`}
+                                        onClick={e => {
+                                            e.preventDefault();
+                                            if (item.isModal) {
+                                                setShowMotDePasse(true);
+                                                setOpen(false);
+                                            } else if (item.isRoute) {
+                                                router.push(item.isRoute);
+                                                setOpen(false);
+                                            } else {
+                                                handleNav(item.key);
+                                            }
+                                        }}
+                                    >
+                                        <i className={`${item.icon} me-2 ${item.color}`}></i>
+                                        <span>{item.label}</span>
+                                        {item.key === 'dashboard' && nbAlertes > 0 && (
+                                            <span className="badge bg-danger ms-auto">{nbAlertes}</span>
+                                        )}
+                                    </a>
+                                </Nav.Item>
+                            ))}
+                        </div>
                     ))}
                         <Nav.Item className="mb-2">
                           <ParametrageEntryLink />
@@ -144,7 +175,7 @@ export default function SidebarPharmacie() {
                         <span>Se déconnecter</span>
                     </button>
                 </div>
-            </aside>
+            </SidebarAside>
 
             <ModifierMotDePasseModal
                 show={showMotDePasse}

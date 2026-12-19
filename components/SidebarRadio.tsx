@@ -9,6 +9,7 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import DisponibilitePrescriptuerModalRadio from '@/app/pages/serviceradio/tradio/components/DisponibilitePrescripteurModalRadio';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 interface Statistiques {
@@ -16,18 +17,46 @@ interface Statistiques {
   rendezVousDuJour: number;
 }
 
-const menu = [
-  { label: 'Tableau de bord', path: '/pages/serviceradio/tradio', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
-  { label: 'Statistiques', path: '/pages/serviceradio/statistiques', icon: <i className="bi bi-bar-chart-line-fill me-2 text-info"></i> },
-  { label: 'Mes Rendez-Vous', path: '#', isModal: true, modalType: 'rendezvous', icon: <i className="bi bi-calendar-check-fill me-2 text-success"></i>, showNotification: true, notificationKey: 'rendezVousDuJour' },
-  { label: 'Guide d\'utilisation', path: '/pages/serviceradio/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-  { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+interface Item {
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+  isModal?: boolean;
+  modalType?: 'rendezvous';
+  showNotification?: boolean;
+  notificationKey?: 'rendezVousDuJour';
+  cle?: 'appelPatients';
+}
+
+// Regroupement par parcours métier : accueil → pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+  {
+    titre: 'Accueil',
+    items: [
+      { label: 'Tableau de bord', path: '/pages/serviceradio/tradio',                          icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
+      { label: 'Mes Rendez-Vous', path: '#', isModal: true, modalType: 'rendezvous',           icon: <i className="bi bi-calendar-check-fill me-2 text-success"></i>, showNotification: true, notificationKey: 'rendezVousDuJour' },
+      { label: 'Appel patients',  path: '/pages/serviceradio/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+    ],
+  },
+  {
+    titre: 'Pilotage',
+    items: [
+      { label: 'Statistiques', path: '/pages/serviceradio/statistiques', icon: <i className="bi bi-bar-chart-line-fill me-2 text-info"></i> },
+    ],
+  },
+  {
+    titre: 'Outils',
+    items: [
+      { label: 'Guide d\'utilisation', path: '/pages/serviceradio/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+      { label: 'Mot de passe',         path: '#', isModal: true,          icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+    ],
+  },
 ];
 
 export default function SidebarRadio() {
   const pathname = usePathname();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [showDisponibiliteModalRadio, setShowDisponibiliteModalRadio] = useState(false);
   const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
   const [user, setUser] = useState('');
@@ -166,21 +195,9 @@ export default function SidebarRadio() {
 
   return (
     <>
-      {/* Bouton burger visible sur mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
-
-      {/* Overlay mobile */}
-      {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-      <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         {/* Logo médical moderne */}
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -194,52 +211,52 @@ export default function SidebarRadio() {
         <hr className="sidebar-separator-medical" />
         <SidebarBlockOverlay module="radio">
         <Nav className="flex-column px-3">
-          {menu.map((item, index) => (
-            <Nav.Item key={index} className="mb-2">
-              {item.isModal ? (
-                <a
-                  href="#"
-                  className="sidebar-link-medical d-flex align-items-center justify-content-between"
-                  onClick={(e) => {
-                    if (item.modalType === 'rendezvous') {
-                      handleModalClick(e, 'rendezvous');
-                    } else {
-                      handleMotDePasseClick(e);
-                    }
-                  }}
-                >
-                  <div className="d-flex align-items-center">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </div>
-                  {item.showNotification && statistiques[item.notificationKey as keyof Statistiques] > 0 && (
-                    <Badge bg="danger" pill className="notification-badge-medical">
-                      {statistiques[item.notificationKey as keyof Statistiques]}
-                    </Badge>
-                  )}
-                </a>
-              ) : (
-                <Link
-                  href={item.path}
-                  className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''}`}
-                  onClick={handleLinkClick}
-                >
-                  <div className="d-flex align-items-center">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </div>
-                </Link>
-              )}
-            </Nav.Item>
+          {sections.map((section) => (
+            <div key={section.titre}>
+              <div className="sidebar-section-medical">{section.titre}</div>
+              {section.items.map((item) => {
+                if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                return (
+                  <Nav.Item key={item.label} className="mb-1">
+                    {item.isModal ? (
+                      <a
+                        href="#"
+                        className="sidebar-link-medical d-flex align-items-center justify-content-between"
+                        onClick={(e) => {
+                          if (item.modalType === 'rendezvous') {
+                            handleModalClick(e, 'rendezvous');
+                          } else {
+                            handleMotDePasseClick(e);
+                          }
+                        }}
+                      >
+                        <div className="d-flex align-items-center">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </div>
+                        {item.showNotification && item.notificationKey && statistiques[item.notificationKey] > 0 && (
+                          <Badge bg="danger" pill className="notification-badge-medical">
+                            {statistiques[item.notificationKey]}
+                          </Badge>
+                        )}
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.path}
+                        className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        <div className="d-flex align-items-center">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </div>
+                      </Link>
+                    )}
+                  </Nav.Item>
+                );
+              })}
+            </div>
           ))}
-          {salleAttenteVisible && (
-            <Nav.Item className="mb-2">
-              <Link href="/pages/serviceradio/salle-attente" className="sidebar-link-medical d-flex align-items-center">
-                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
-                <span>Appel patients</span>
-              </Link>
-            </Nav.Item>
-          )}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["radio"]} />
@@ -256,7 +273,7 @@ export default function SidebarRadio() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       {/* Modal de modification du mot de passe */}
       <ModifierMotDePasseModal

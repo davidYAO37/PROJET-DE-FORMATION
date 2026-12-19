@@ -16,9 +16,10 @@ import { ListeAnnulationEncaissementModal, ListeAnnulationFactureModal } from "@
 import ProtectedAccordionItem from "@/components/licence/ProtectedAccordionItem";
 import { SERVICE_HOME } from "@/lib/permissions";
 import { useLicenceModules } from "@/hooks/useLicenceModules";
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from "@/components/SidebarShell";
 
 export default function Sidebar() {
-  const [showMenu, setShowMenu] = useState(false);
+  const { open, toggle, close } = useSidebarDrawer();
   const [showListeAnnulationModal, setShowListeAnnulationModal] = useState(false);
   const [showListeEncaissementAnnulationModal, setShowListeEncaissementAnnulationModal] = useState(false);
   const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
@@ -83,34 +84,9 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Toggle menu (mobile only) */}
-      <div className="d-lg-none d-flex justify-content-between align-items-center bg-light p-2">
-        <h5 className="m-0">Menu</h5>
-        <Button
-          variant="outline-primary"
-          size="sm"
-          onClick={() => setShowMenu(!showMenu)}
-        >
-          <i className={`bi ${showMenu ? "bi-x" : "bi-list"}`}></i>
-        </Button>
-      </div>
-      {/* Sidebar moderne */}
-      {/* Overlay mobile */}
-      {showMenu && (
-        <div
-          className="sidebar-overlay-medical"
-          onClick={() => setShowMenu(false)}
-        ></div>
-      )}
-      <aside
-        className={`sidebar-medical sidebar-menu${showMenu ? " open" : ""}`}
-        onClick={(e) => {
-          // N'empêche la propagation que si on clique sur le aside lui-même (pas sur les enfants)
-          if (e.target === e.currentTarget) {
-            e.stopPropagation();
-          }
-        }}
-      >
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         {/* Logo médical moderne */}
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -945,7 +921,7 @@ export default function Sidebar() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       {/* Modal Liens Automates */}
       <Modal show={showLienAutomateModal} onHide={() => setShowLienAutomateModal(false)} centered size="lg" scrollable backdrop="static" keyboard={false}>

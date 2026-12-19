@@ -9,6 +9,8 @@ import { usePagination } from "@/components/usePagination";
 import SaisieCRModal from "./SaisieCRModal";
 import PrintCompteRenduUnified from "./MesImpressions/CompteRendu/PrintCompteRenduUnified";
 import { useEntreprise } from "@/hooks/useEntreprise";
+import BoutonAppel, { SelecteurPoste, posteCourant } from "@/components/salleAttente/BoutonAppel";
+import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtatsAppel";
 
 interface Props {
   onLigneSelect: (ligne: ILignePrestation, patient: IPatient) => void;
@@ -27,6 +29,11 @@ const ListeAvalider: React.FC<Props> = ({ onLigneSelect }) => {
   const [pageSize, setPageSize] = useState(20);
 
   const { slice: paginatedLignes, page, totalPages, setPage, reset } = usePagination(lignePrestations, pageSize);
+
+  // États d'appel salle d'attente (référence "prestation:<id>").
+  const referencesAppel = lignePrestations.map((l: any) => `prestation:${l.IDLIGNE_PRESTATION?.toString()}`).filter((r) => !r.endsWith("undefined"));
+  const { moduleActif: appelActif, etats: etatsAppel, rafraichir: rafraichirAppels } = useEtatsAppel("radio", referencesAppel);
+  const postesAppel = usePostesAppel(appelActif);
   
   // États pour le modal de saisie de compte rendu
   const [showSaisieCRModal, setShowSaisieCRModal] = useState(false);
@@ -434,7 +441,10 @@ const ListeAvalider: React.FC<Props> = ({ onLigneSelect }) => {
 
       {/* Tableau des lignes de prestations à valider */}
       <div>
-        <h5><FaClock className="me-2" />Compte Rendu à Saisir/Valider</h5>
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <h5 className="mb-0"><FaClock className="me-2" />Compte Rendu à Saisir/Valider</h5>
+          {appelActif && <SelecteurPoste service="radio" postes={postesAppel} />}
+        </div>
         <Table striped bordered hover responsive>
           <thead className="table-warning">
             <tr>
@@ -486,7 +496,18 @@ const ListeAvalider: React.FC<Props> = ({ onLigneSelect }) => {
                       <td className="d-none d-md-table-cell">{ligne.MedecinExécutant || "N/A"}</td>
                       <td>{getStatutBadge(ligne)}</td>
                       <td>
-                        <div className="d-flex gap-1">
+                        <div className="d-flex gap-1 align-items-center">
+                          {appelActif && (
+                            <BoutonAppel
+                              service="radio"
+                              reference={`prestation:${ligne.IDLIGNE_PRESTATION?.toString()}`}
+                              nomComplet={patient ? `${patient.Nom} ${patient.Prenoms || ""}`.trim() : (ligne.Nompatient || "Patient")}
+                              codePrestation={ligne.CodePrestation}
+                              poste={posteCourant("radio", postesAppel)}
+                              etat={etatsAppel[`prestation:${ligne.IDLIGNE_PRESTATION?.toString()}`]}
+                              onAppele={rafraichirAppels}
+                            />
+                          )}
                           {/* Bouton Saisie/Modifier */}
                           <Button
                             size="sm"

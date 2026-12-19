@@ -72,8 +72,8 @@ export function annonceLocalePour(reglages: any): AnnonceLocale | null {
 
 /**
  * Après la prise des constantes, renvoie le ticket de la consultation
- * (s'il est à l'accueil ou à l'infirmerie) dans la file du médecin. Sans
- * effet si aucun ticket n'existe (module non utilisé).
+ * (s'il est à l'accueil, à l'infirmerie ou en maternité) dans la file du
+ * médecin. Sans effet si aucun ticket n'existe (module non utilisé).
  */
 export async function orienterApresConstantes(
   connection: Connection,
@@ -87,7 +87,7 @@ export async function orienterApresConstantes(
     entrepriseId,
     jour: jourCourant(),
     reference: `consultation:${consultationId}`,
-    serviceCourant: { $in: ["accueil", "infirmier"] },
+    serviceCourant: { $in: ["accueil", "infirmier", "sagefemme"] },
     statut: { $ne: "annule" },
   }).lean();
   if (!ticket) return null;

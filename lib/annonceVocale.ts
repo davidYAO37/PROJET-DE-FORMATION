@@ -13,22 +13,30 @@ export interface AppelAnnonce {
 const CHIFFRES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"];
 
 /**
- * Seuls les 3 derniers chiffres du numéro (code prestation du reçu) sont lus,
- * sous forme de nombre lu naturellement par la voix :
+ * Tous les chiffres du numéro (code prestation du reçu) sont lus sous forme
+ * de nombre lu naturellement par la voix :
  * « JK136 » → « 136 » (cent trente-six) ; « 012 » → « 12 » (douze).
  * Sans aucun chiffre, le code est épelé caractère par caractère.
  */
 export function numeroParle(numero: string): string {
   const chiffres = numero.replace(/\D/g, "");
-  if (chiffres) return String(parseInt(chiffres.slice(-3), 10));
+  if (chiffres) return String(parseInt(chiffres, 10));
   return numero
     .split("")
     .map((c) => (/\d/.test(c) ? CHIFFRES[Number(c)] : c))
     .join(" ");
 }
 
+/**
+ * « KOUASSI JEAN-MARC » → « Kouassi Jean-Marc » ; « N'GUESSAN » → « N'Guessan » :
+ * certaines voix épellent les noms tout en majuscules au lieu de les prononcer.
+ */
+export function nomParle(nom: string): string {
+  return nom.replace(/[A-ZÀ-Þ]{2,}/g, (mot) => mot[0] + mot.slice(1).toLowerCase());
+}
+
 export function phraseAppel(appel: AppelAnnonce): string {
-  return `Ticket ${numeroParle(appel.numero)}, ${appel.nomComplet}, veuillez vous présenter : ${appel.poste || appel.serviceLibelle || ""}.`;
+  return `Ticket ${numeroParle(appel.numero)}, ${nomParle(appel.nomComplet)}, veuillez vous présenter : ${appel.poste || appel.serviceLibelle || ""}.`;
 }
 
 /** Carillon généré en WebAudio (aucun fichier nécessaire). */
@@ -65,7 +73,7 @@ export function parler(phrase: string, repetitions: number): Promise<void> {
       u.lang = "fr-FR";
       const v = voixFrancaise();
       if (v) u.voice = v;
-      u.rate = 0.95;
+      u.rate = 0.8;
       u.onend = () => {
         restantes -= 1;
         if (restantes > 0) dire();

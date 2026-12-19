@@ -15,9 +15,14 @@ import ExamenHospitalisationModal from '../components/ExamenHospitModal';
 import FicheConsultation from '../components/ConsultationAdd/FicheConsultation';
 import PatientServiceModalLabo from '@/components/PatientServiceModalLabo';
 import ExamenHospitalisationModalBilan from '../../serviceaccueil/components/ExamenHospitModalBilan';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 
 export default function PageLabo() {
+  // La création d'une consultation exige l'action consultation_ajout.
+  const { user } = useAuthUser();
+  const userActions = user?.permissions?.actions || [];
+  const canConsultation = userActions.includes("*") || userActions.includes("consultation_ajout");
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -273,6 +278,7 @@ export default function PageLabo() {
                     <td>{patient.Contact}</td>
                     <td>{patient.Code_dossier}</td>
                     <td className="bg-secondary bg-opacity-10 ">
+                      {canConsultation && (
                       <Button
                         variant="outline-primary"
                         title="Nouvelle Consultation ou visite"
@@ -305,6 +311,7 @@ export default function PageLabo() {
                       >
                         <BiSolidBookAdd />
                       </Button>
+                      )}
 
                       <Button
                         variant="outline-success"

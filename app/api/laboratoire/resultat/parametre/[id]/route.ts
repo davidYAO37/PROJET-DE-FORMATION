@@ -6,7 +6,7 @@ import { IResultatLignePrestation } from "@/models/resultatLignePrestation";
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const { context, response } = await withTenant(req, ROLES);
+    const { context, response } = await withTenant(req, ROLES, { actions: ["laboratoire_saisie"] });
     if (!context) return response;
     const ResultatLignePrestation = getTenantModel<IResultatLignePrestation>(context.connection, "ResultatLignePrestation");
 

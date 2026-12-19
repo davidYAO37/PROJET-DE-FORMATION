@@ -16,7 +16,7 @@ import type { IExamenHospitalisation } from "@/models/examenHospit";
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
 export async function POST(req: NextRequest) {
-    const { context, response: tenantErrorResponse } = await withTenant(req, ROLES);
+    const { context, response: tenantErrorResponse } = await withTenant(req, ROLES, { actions: ["laboratoire_saisie"] });
     if (!context) return tenantErrorResponse;
     const { connection } = context;
     const filter = getTenantFilter(context);

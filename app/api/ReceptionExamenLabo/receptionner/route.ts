@@ -8,7 +8,7 @@ import { IExamenHospitalisation } from "@/models/examenHospit";
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
 export async function PUT(req: NextRequest) {
-  const { context, response } = await withTenant(req, ROLES);
+  const { context, response } = await withTenant(req, ROLES, { actions: ["laboratoire_reception"] });
   if (!context) return response;
   const ExamenHospitalisation = getTenantModel<IExamenHospitalisation>(context.connection, "ExamenHospitalisation");
 

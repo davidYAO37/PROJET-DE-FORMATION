@@ -12,6 +12,7 @@ import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { affecterLitDepuisLignes, LitServiceError } from "@/lib/litService";
 import { checkApporteurActif, extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { requireSessionCaisse } from "@/lib/sessionCaisseService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier", "caisse"];
@@ -106,6 +107,15 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { header, lignes, Recupar } = body || {};
 
+        // Sessions de caisse : un montant encaissé exige une session ouverte si le flag est actif
+        let sessionCaisse: any = null;
+        if (Number(header?.MontantRecu) > 0) {
+            const { session, error: sessionError } = await requireSessionCaisse(context);
+            if (sessionError) return sessionError;
+            sessionCaisse = session;
+        }
+        const caissiereServeur = sessionCaisse?.caissiere || Recupar;
+
         // Validation du payload
         if (!header) {
             return NextResponse.json(
@@ -190,7 +200,8 @@ export async function POST(req: NextRequest) {
             statutPrescriptionMedecin: header.Statutprescription || 3,
 
             // Informations de suivi
-            SaisiPar: Recupar,
+            SaisiPar: caissiereServeur,
+            ...(sessionCaisse && { sessionCaisseId: String(sessionCaisse._id) }),
 
             // Date de prescription (uniquement à la création)
             ...(!header._id && { DatePres: currentDate }),
@@ -304,7 +315,7 @@ export async function POST(req: NextRequest) {
                 PatientP: consultationData.PatientP || header.PatientP || "Non renseigné",
                 Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
                 DatePres: header.DatePres ? new Date(header.DatePres) : currentDate,
-                SaisiPar: Recupar || header.SaisiPar || "",
+                SaisiPar: caissiereServeur || header.SaisiPar || "",
                 Rclinique: header.Rclinique || "",
                 Montanttotal: header.Montanttotal || header.factureTotal || 0,
                 MontantRecu: header.MontantRecu || 0,
@@ -318,7 +329,8 @@ export async function POST(req: NextRequest) {
                 MotifRemise: header.MotifRemise || "",
                 tauxreduction: header.tauxreduction || 0,
                 TotaleTaxe: header.TotaleTaxe || 0,
-                Caissiere: Recupar || header.SaisiPar || "",
+                Caissiere: caissiereServeur || header.SaisiPar || "",
+                ...(sessionCaisse && { sessionCaisseId: String(sessionCaisse._id) }),
                 IdPatient: header.IdPatient || header.IdPatient || undefined,
                 Numcarte: header.Numcarte || "",
                 IDTYPE_ACTE: header.IDTYPE_ACTE || undefined,

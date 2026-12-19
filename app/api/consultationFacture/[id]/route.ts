@@ -9,6 +9,7 @@ import { IMedecin } from "@/models/medecin";
 import { IApporteur } from "@/models/Apporteur";
 import { IActeClinique } from "@/models/acteclinique";
 import { checkApporteurActif, verifierModificationsConsultationsApporteur } from "@/lib/apporteurService";
+import { requireSessionCaisse } from "@/lib/sessionCaisseService";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "caisse"];
 
@@ -111,6 +112,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         const montantEncaisse = Math.min(Number(data.Montantencaisse) || 0, montantRegle);
         const resteAPayer = Math.max(0, montantRegle - montantEncaisse);
 
+        // Sessions de caisse : un encaissement exige une session ouverte si le flag est actif
+        let sessionCaisse: any = null;
+        if (montantEncaisse > 0) {
+            const { session, error: sessionError } = await requireSessionCaisse(context);
+            if (sessionError) return sessionError;
+            sessionCaisse = session;
+        }
+
         // Mise à jour consultation
         consultation.designationC = data.selectedActeDesignation;
         consultation.assurance = assurance?.designationassurance || "NON ASSURE";
@@ -151,7 +160,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         consultation.Toutencaisse = toutEncaisse; // True si Restapayer = 0
         consultation.statutPrescriptionMedecin = 3;
         consultation.DateFacturation = data.DateFacturation || new Date();
-        consultation.Caissiere = data.Caissiere || data.Recupar || "";
+        consultation.Caissiere = sessionCaisse?.caissiere || data.Caissiere || data.Recupar || "";
+        if (sessionCaisse) consultation.sessionCaisseId = String(sessionCaisse._id);
         consultation.Modepaiement = data.Modepaiement || "Espèce";
         consultation.Montantencaisse = montantEncaisse;
         consultation.StatutPaiement = toutEncaisse ? "En cours de Paiement" : "Pas facturé";

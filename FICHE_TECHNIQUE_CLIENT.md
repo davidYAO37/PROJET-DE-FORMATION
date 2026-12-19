@@ -33,7 +33,9 @@ Elle centralise l'ensemble des activités quotidiennes : réception des patients
 - Ordonnances, arrêts de travail, comptes-rendus opératoires.
 - Examens biologiques et imagerie.
 - Hospitalisation : observations, examens, rapports.
+- Maternité : carnet de grossesse, suivi prénatal, partogramme en temps réel, dossier d'accouchement et nouveau-né.
 - Prise de rendez-vous et planning des médecins.
+- Salle d'attente par service avec écran d'appel des patients.
 
 ### 3.3 Facturation & caisse
 
@@ -70,6 +72,9 @@ Elle centralise l'ensemble des activités quotidiennes : réception des patients
 | **Accueil** | Enregistrement patient, orientation | Réduction des temps d'attente et des erreurs de saisie |
 | **Médecin** | Consultations, prescriptions, examens | Dossier patient accessible en un clic |
 | **Infirmier** | Soins, constantes, observations | Suivi clinique structuré |
+| **Sage-Femme** | Grossesse, travail, accouchement, nouveau-né, ordonnances | Parcours obstétrical complet de bout en bout |
+| **Cabinet dentaire** | Tableau de bord et actes dentaires | Module dédié à l'odontologie |
+| **Salle d'attente** | Files par service, écran d'appel | Flux de patients lisible et ordonné |
 | **Caisse** | Encaissements, comptes patients, reçus | Maîtrise des flux financiers |
 | **Facturation** | Factures, règlements, relances | Réduction des impayés |
 | **Comptabilité** | Bilan, états, statistiques | Vision claire de l'activité |
@@ -77,6 +82,7 @@ Elle centralise l'ensemble des activités quotidiennes : réception des patients
 | **Pharmacie** | Dispensation, gestion des stocks | Évite les ruptures et les surstocks |
 | **Radio** | Imagerie et comptes-rendus | Centralisation des résultats |
 | **Paramétrage** | Configuration des actes, tarifs, utilisateurs | Adaptation aux besoins de la structure |
+| **Gestion administrative** | Personnel & paie, parc informatique, consommables | Pilotage RH et matériel en plus du soin |
 
 ---
 

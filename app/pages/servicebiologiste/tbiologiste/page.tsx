@@ -343,13 +343,12 @@ export default function Dashboard() {
 
       {/* Modal Saisie des Résultats */}
       <Modal
- show={showSaisieResultatModal}
- onHide={() => setShowSaisieResultatModal(false)}
- size="xl"
- centered
- 
- 
- dialogClassName="modal-90w" backdrop="static" keyboard={false}>
+        show={showSaisieResultatModal}
+        onHide={() => setShowSaisieResultatModal(false)}
+        fullscreen
+        backdrop="static"
+        keyboard={false}
+      >
         <Modal.Header
           closeButton
           style={{
@@ -365,7 +364,7 @@ export default function Dashboard() {
         </Modal.Header>
         <Modal.Body
           style={{
-            maxHeight: 'calc(100vh - 200px)',
+            maxHeight: 'calc(100vh - 160px)',
             overflowY: 'auto',
             padding: '2rem',
             background: '#f8f9fa',
@@ -387,12 +386,6 @@ export default function Dashboard() {
         </Modal.Footer>
       </Modal>
 
-      <style>{`
-        .modal-90w {
-          width: 90vw !important;
-          max-width: 1200px !important;
-        }
-      `}</style>
     </Container>
     </LicenceModuleGuard>
   );

@@ -7,6 +7,7 @@ import Page from '../patientcaisse/page';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
+import SessionCaisseWidget from '@/components/sessionCaisse/SessionCaisseWidget';
 
 export default function Caisse() {
   const router = useRouter();
@@ -153,6 +154,7 @@ export default function Caisse() {
             Se déconnecter
           </Button>
         </div>
+        <SessionCaisseWidget />
         <Row className="g-3">
           <Col md={4}>
             <Card className="shadow h-75 border-0 my-2" style={{ 

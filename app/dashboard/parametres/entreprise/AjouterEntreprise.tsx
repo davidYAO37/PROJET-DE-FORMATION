@@ -35,6 +35,7 @@ export default function AjouterEntreprise({
   const [portailPatient, setPortailPatient] = useState(false);
   const [gestionIntrants, setGestionIntrants] = useState(false);
   const [suiviTempsReel, setSuiviTempsReel] = useState(false);
+  const [caisseSessions, setCaisseSessions] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleNomSocieteChange = (value: string) => {
@@ -77,6 +78,7 @@ export default function AjouterEntreprise({
       formData.append("portailPatient", String(portailPatient));
       formData.append("gestionIntrants", String(gestionIntrants));
       formData.append("suiviTempsReel", String(suiviTempsReel));
+      formData.append("caisseSessions", String(caisseSessions));
 
       if (LogoEFile) {
         formData.append("logoFile", LogoEFile);
@@ -322,6 +324,22 @@ export default function AjouterEntreprise({
                           Activé = l&apos;entreprise peut utiliser le tableau de bord temps réel.
                           L&apos;admin du tenant consent ensuite en choisissant les services
                           suivis (chaque changement est tracé).
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="caisse-sessions-switch"
+                          label="Exiger des sessions de caisse pour les encaissements"
+                          checked={caisseSessions}
+                          onChange={(e) => setCaisseSessions(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = chaque caissier (équipe jour/nuit) doit ouvrir sa session de
+                          caisse avant d&apos;encaisser, et la fermer en fin de poste avec
+                          comptage des espèces et écart contrôlé.
                         </Form.Text>
                       </Form.Group>
                     </Col>

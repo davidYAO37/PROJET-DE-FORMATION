@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Card, Row, Col, Button, Form, Table, Badge, Spinner, Alert, Tabs, Tab } from 'react-bootstrap';
+import { Card, Row, Col, Button, Form, Table, Badge, Spinner, Alert, Tabs, Tab, Modal } from 'react-bootstrap';
 import FicheCaisseModal from '../components/FicheCaisseModal';
 import ParametrageOperationsModal from '../components/ParametrageOperationsModal';
 import { useEntreprise } from '@/hooks/useEntreprise';
@@ -163,6 +163,13 @@ export default function CaissePage() {
   const [facturations, setFacturations] = useState<any[]>([]);
   const [loadingFacturations, setLoadingFacturations] = useState(false);
   const [recherchePrestations, setRecherchePrestations] = useState('');
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionsActives, setSessionsActives] = useState<boolean | null>(null);
+  const [sessionAFermer, setSessionAFermer] = useState<any | null>(null);
+  const [compteForce, setCompteForce] = useState('');
+  const [observationForcee, setObservationForcee] = useState('');
+  const [fermetureEnCours, setFermetureEnCours] = useState(false);
 
   useEffect(() => {
     setUtilisateur(localStorage.getItem('nom_utilisateur') || '');
@@ -210,6 +217,58 @@ export default function CaissePage() {
       chargerFacturations();
     }
   }, [onglet, chargerFacturations]);
+
+  const chargerSessions = useCallback(async () => {
+    setLoadingSessions(true);
+    try {
+      const params = new URLSearchParams({ liste: '1', debut: dateDebut, fin: dateFin });
+      const res = await fetch(`/api/sessioncaisse?${params}`);
+      if (res.ok) {
+        const json = await res.json();
+        setSessions(json.data || []);
+        setSessionsActives(json.active === true);
+      }
+    } catch {
+      setSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, [dateDebut, dateFin]);
+
+  useEffect(() => {
+    if (onglet === 'sessions') {
+      chargerSessions();
+    }
+  }, [onglet, chargerSessions]);
+
+  const forcerFermeture = async () => {
+    if (!sessionAFermer) return;
+    setFermetureEnCours(true);
+    try {
+      const res = await fetch('/api/sessioncaisse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'force-fermer',
+          sessionId: sessionAFermer._id,
+          montantCompteEspeces: compteForce === '' ? null : Number(compteForce),
+          observation: observationForcee,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setMessage({ type: 'success', text: `Session de ${sessionAFermer.caissiere} fermée.` });
+        setSessionAFermer(null);
+        setCompteForce('');
+        setObservationForcee('');
+        chargerSessions();
+      } else {
+        setMessage({ type: 'danger', text: json.message || 'Erreur lors de la fermeture.' });
+      }
+    } finally {
+      setFermetureEnCours(false);
+    }
+  };
 
   const docsFiltres = docs.filter(d =>
     !recherche || (d.Operation || '').toLowerCase().includes(recherche.toLowerCase()) ||
@@ -418,10 +477,10 @@ export default function CaissePage() {
             <Col xs="auto"><Form.Label style={{ fontSize: '0.65rem', fontWeight: 700, color: '#546e7a', letterSpacing: 1, textTransform: 'uppercase' }}>Début</Form.Label><Form.Control type="date" size="sm" value={dateDebut} onChange={e => setDateDebut(e.target.value)} style={{ borderRadius: 6, borderColor: '#b0bec5', fontSize: '0.76rem', width: 130 }} /></Col>
             <Col xs="auto"><Form.Label style={{ fontSize: '0.65rem', fontWeight: 700, color: '#546e7a', letterSpacing: 1, textTransform: 'uppercase' }}>Fin</Form.Label><Form.Control type="date" size="sm" value={dateFin} onChange={e => setDateFin(e.target.value)} style={{ borderRadius: 6, borderColor: '#b0bec5', fontSize: '0.76rem', width: 130 }} /></Col>
             <Col xs="auto" className="ms-auto d-flex gap-2">
-              <Button onClick={onglet === 'caisse' ? charger : chargerFacturations} disabled={loading || loadingFacturations} style={{ background: 'linear-gradient(135deg,#1b5e20,#2e7d32)', border: 'none', fontWeight: 700, fontSize: '0.78rem', padding: '5px 14px', borderRadius: 6 }}>
-                {(loading || loadingFacturations) ? <><Spinner size="sm" animation="border" className="me-1" />…</> : <><i className="bi bi-search me-1"></i>Rechercher</>}
+              <Button onClick={onglet === 'caisse' ? charger : onglet === 'sessions' ? chargerSessions : chargerFacturations} disabled={loading || loadingFacturations || loadingSessions} style={{ background: 'linear-gradient(135deg,#1b5e20,#2e7d32)', border: 'none', fontWeight: 700, fontSize: '0.78rem', padding: '5px 14px', borderRadius: 6 }}>
+                {(loading || loadingFacturations || loadingSessions) ? <><Spinner size="sm" animation="border" className="me-1" />…</> : <><i className="bi bi-search me-1"></i>Rechercher</>}
               </Button>
-              <Button variant="outline-secondary" onClick={onglet === 'caisse' ? charger : chargerFacturations} disabled={loading || loadingFacturations} style={{ borderRadius: 6, fontSize: '0.78rem', padding: '5px 10px' }}><i className="bi bi-arrow-clockwise"></i></Button>
+              <Button variant="outline-secondary" onClick={onglet === 'caisse' ? charger : onglet === 'sessions' ? chargerSessions : chargerFacturations} disabled={loading || loadingFacturations || loadingSessions} style={{ borderRadius: 6, fontSize: '0.78rem', padding: '5px 10px' }}><i className="bi bi-arrow-clockwise"></i></Button>
             </Col>
           </Row>
         </Card.Body>
@@ -679,7 +738,105 @@ export default function CaissePage() {
             </div>
           </Card>
         </Tab>
+
+        <Tab eventKey="sessions" title={<><i className="bi bi-door-open me-1"></i>Sessions de caisse</>}>
+          <Card style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
+            <div style={{ background: 'linear-gradient(90deg,#006064,#00838f)', color: '#fff', padding: '7px 14px', borderRadius: '8px 8px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.78rem', letterSpacing: 1 }}><i className="bi bi-table me-2"></i>SESSIONS DE CAISSE — {periode}</span>
+              {sessions.length > 0 && <span style={{ fontSize: '0.72rem', opacity: 0.85 }}>{sessions.length} session(s)</span>}
+            </div>
+            <Card.Body className="p-0">
+              {sessionsActives === false && (
+                <Alert variant="info" className="m-2 py-2" style={{ fontSize: '0.78rem' }}>
+                  Les sessions de caisse ne sont pas activées pour cette entreprise (case « Sessions de caisse » dans la fiche entreprise, réservée au super-admin).
+                </Alert>
+              )}
+              <div style={{ overflowX: 'auto', maxHeight: '52vh', overflowY: 'auto' }}>
+                <Table bordered className="mb-0" style={{ fontSize: '0.73rem', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                      {['Caissière', 'Poste', 'Ouverture', 'Fermeture', 'Statut', 'Fond', 'Espèces théorique', 'Compté', 'Écart', 'Fermée par', 'Actions'].map((h, hi) => (
+                        <th key={hi} style={{ background: '#cfd8dc', color: '#37474f', padding: '6px 8px', fontWeight: 700, whiteSpace: 'nowrap', borderRight: '1px solid #b0bec5', textAlign: [5, 6, 7, 8].includes(hi) ? 'right' : hi === 10 ? 'center' : 'left' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loadingSessions ? (
+                      <tr><td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: '#78909c' }}><Spinner animation="border" size="sm" className="me-2" />Chargement…</td></tr>
+                    ) : sessions.length === 0 ? (
+                      <tr><td colSpan={11} style={{ textAlign: 'center', padding: '50px', color: '#90a4ae' }}>
+                        <i className="bi bi-inbox" style={{ fontSize: '2.5rem', display: 'block', marginBottom: 8 }}></i>Aucune session trouvée pour cette période
+                      </td></tr>
+                    ) : sessions.map((s, i) => {
+                      const ouverte = s.statut === 'ouverte';
+                      const ecart = s.ecart;
+                      return (
+                        <tr key={s._id} style={{ background: i % 2 === 0 ? '#fff' : '#f7f9fc', borderLeft: `3px solid ${ouverte ? '#f57c00' : '#2e7d32'}` }}>
+                          <td style={{ padding: '3px 8px', fontWeight: 600, borderRight: '1px solid #e0e0e0' }}>{s.caissiere}</td>
+                          <td style={{ padding: '3px 8px', borderRight: '1px solid #e0e0e0' }}>{s.poste || '-'}</td>
+                          <td style={{ padding: '3px 8px', whiteSpace: 'nowrap', borderRight: '1px solid #e0e0e0' }}>
+                            {s.dateOuverture ? new Date(s.dateOuverture).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
+                          </td>
+                          <td style={{ padding: '3px 8px', whiteSpace: 'nowrap', borderRight: '1px solid #e0e0e0' }}>
+                            {s.dateFermeture ? new Date(s.dateFermeture).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
+                          </td>
+                          <td style={{ padding: '3px 8px', borderRight: '1px solid #e0e0e0' }}>
+                            <Badge bg={ouverte ? 'warning' : 'success'} style={{ fontSize: '0.6rem' }}>
+                              {ouverte ? 'Ouverte' : s.forcee ? 'Fermée (forcée)' : 'Fermée'}
+                            </Badge>
+                          </td>
+                          <td style={{ padding: '3px 8px', textAlign: 'right', borderRight: '1px solid #e0e0e0' }}>{fmt(s.fondDeCaisse || 0)}</td>
+                          <td style={{ padding: '3px 8px', textAlign: 'right', fontWeight: 700, borderRight: '1px solid #e0e0e0' }}>{fmt(s.totaux?.especesTheorique || 0)}</td>
+                          <td style={{ padding: '3px 8px', textAlign: 'right', borderRight: '1px solid #e0e0e0' }}>{s.montantCompteEspeces !== undefined && s.montantCompteEspeces !== null ? fmt(s.montantCompteEspeces) : '-'}</td>
+                          <td style={{ padding: '3px 8px', textAlign: 'right', fontWeight: 700, color: ecart === 0 ? '#2e7d32' : '#b71c1c', borderRight: '1px solid #e0e0e0' }} title={s.observation || ''}>
+                            {ecart !== undefined && ecart !== null ? fmt(ecart) : '-'}
+                          </td>
+                          <td style={{ padding: '3px 8px', borderRight: '1px solid #e0e0e0' }}>{s.fermeePar || '-'}</td>
+                          <td style={{ padding: '3px 8px', textAlign: 'center' }}>
+                            {ouverte && (
+                              <Button size="sm" variant="outline-danger" style={{ padding: '2px 6px' }} title="Forcer la fermeture"
+                                onClick={() => { setSessionAFermer(s); setCompteForce(''); setObservationForcee(''); }}>
+                                <i className="bi bi-lock-fill" style={{ fontSize: '0.7rem' }}></i>
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+              </div>
+            </Card.Body>
+          </Card>
+        </Tab>
       </Tabs>
+
+      {/* Modal fermeture forcée d'une session */}
+      <Modal show={!!sessionAFermer} onHide={() => setSessionAFermer(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: '0.95rem' }}>Forcer la fermeture — {sessionAFermer?.caissiere}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Alert variant="warning" className="py-2" style={{ fontSize: '0.78rem' }}>
+            Session ouverte le {sessionAFermer?.dateOuverture ? new Date(sessionAFermer.dateOuverture).toLocaleString('fr-FR') : '-'}.
+            La fermeture sera marquée comme forcée à votre nom.
+          </Alert>
+          <Form.Group className="mb-2">
+            <Form.Label style={{ fontSize: '0.72rem', fontWeight: 700 }}>Montant compté en espèces (optionnel)</Form.Label>
+            <Form.Control type="number" min={0} size="sm" value={compteForce} onChange={e => setCompteForce(e.target.value)} placeholder="Laisser vide si inconnu" />
+          </Form.Group>
+          <Form.Group>
+            <Form.Label style={{ fontSize: '0.72rem', fontWeight: 700 }}>Observation</Form.Label>
+            <Form.Control as="textarea" rows={2} size="sm" value={observationForcee} onChange={e => setObservationForcee(e.target.value)} placeholder="Motif de la fermeture forcée…" />
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" size="sm" onClick={() => setSessionAFermer(null)}>Annuler</Button>
+          <Button variant="danger" size="sm" onClick={forcerFermeture} disabled={fermetureEnCours}>
+            {fermetureEnCours ? <Spinner size="sm" animation="border" /> : 'Forcer la fermeture'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       <FicheCaisseModal show={showFiche} onHide={() => { setShowFiche(false); setCaisseIdEdition(null); }} caisseId={caisseIdEdition} onSaved={charger} />
       <ParametrageOperationsModal show={showParametrageOperations} onHide={() => setShowParametrageOperations(false)} />

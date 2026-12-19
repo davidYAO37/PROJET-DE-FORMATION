@@ -55,6 +55,8 @@ export async function POST(req: NextRequest) {
     const gestionIntrants = formData.get("gestionIntrants") === "true";
     // Suivi temps réel : opt-in strict, activé uniquement par le super-admin.
     const suiviTempsReel = formData.get("suiviTempsReel") === "true";
+    // Sessions de caisse obligatoires : opt-in strict, super-admin uniquement.
+    const caisseSessions = formData.get("caisseSessions") === "true";
     const modules = portailPatient
       ? []
       : ALL_MODULE_CODES.filter((code) => code !== "portail_patient");
@@ -133,6 +135,7 @@ export async function POST(req: NextRequest) {
       appliquerTaxeHonoraireApporteur,
       gestionIntrants,
       suiviTempsReel,
+      caisseSessions,
       modules,
       dbName,
       mongoUri,

@@ -12,23 +12,69 @@ import ListeResultatValides from '@/app/pages/ResultatValides/page';
 import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
 import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 
 
-const menu = [
-    { label: 'Accueil Patient', path: '/pages/servicebiologiste/patientLabo', icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
-    { label: 'Examens à valider', path: '/pages/servicebiologiste/tbiologiste', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
-    { label: 'Liste Examens Validés', path: '#', isModal: true, icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
-    { label: 'Gestion des automates', path: '#', isModal: true, icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
-    { label: 'Paramètres Examens', path: '#', isModal: true, icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
-    { label: 'Paramètres Biochimie', path: '#', isModal: true, icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
-    { label: 'Statistiques Labo', path: '/pages/servicebiologiste/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
-    { label: 'Intrants', path: '/pages/servicebiologiste/intrants', icon: <i className="bi bi-eyedropper me-2 text-primary"></i> },
-    { label: 'Relevé de Compte', path: '/pages/servicebiologiste/releveCompte', icon: <i className="bi bi-receipt me-2 text-success"></i> },
-    { label: 'Guide d\'utilisation', path: '/pages/servicebiologiste/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-    { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+type MenuAction = 'examensValides' | 'automates' | 'paramExamens' | 'paramBiochimie' | 'motdepasse';
+
+interface Item {
+    label: string;
+    path: string;
+    icon: React.ReactNode;
+    isModal?: boolean;
+    action?: MenuAction;
+    badge?: 'aValider';
+    cle?: 'appelPatients' | 'intrants';
+}
+
+// Regroupement par parcours métier : accueil → validation → paramétrage →
+// gestion → pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+    {
+        titre: 'Accueil',
+        items: [
+            { label: 'Accueil Patient',    path: '/pages/servicebiologiste/patientLabo',   icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
+            { label: 'Examens à valider',  path: '/pages/servicebiologiste/tbiologiste',   icon: <i className="bi bi-speedometer2 me-2 text-primary"></i>, badge: 'aValider' },
+            { label: 'Appel patients',     path: '/pages/servicebiologiste/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+        ],
+    },
+    {
+        titre: 'Validation',
+        items: [
+            { label: 'Liste Examens Validés', path: '#', isModal: true, action: 'examensValides', icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
+        ],
+    },
+    {
+        titre: 'Paramétrage',
+        items: [
+            { label: 'Gestion des automates', path: '#', isModal: true, action: 'automates',      icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
+            { label: 'Paramètres Examens',    path: '#', isModal: true, action: 'paramExamens',   icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
+            { label: 'Paramètres Biochimie',  path: '#', isModal: true, action: 'paramBiochimie', icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
+        ],
+    },
+    {
+        titre: 'Gestion',
+        items: [
+            { label: 'Intrants',          path: '/pages/servicebiologiste/intrants',     cle: 'intrants', icon: <i className="bi bi-eyedropper me-2 text-primary"></i> },
+            { label: 'Relevé de Compte',  path: '/pages/servicebiologiste/releveCompte', icon: <i className="bi bi-receipt me-2 text-success"></i> },
+        ],
+    },
+    {
+        titre: 'Pilotage',
+        items: [
+            { label: 'Statistiques Labo', path: '/pages/servicebiologiste/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
+        ],
+    },
+    {
+        titre: 'Outils',
+        items: [
+            { label: 'Guide d\'utilisation', path: '/pages/servicebiologiste/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+            { label: 'Mot de passe',         path: '#', isModal: true, action: 'motdepasse', icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+        ],
+    },
 ];
 
 export default function SidebarBiologiste() {
@@ -36,8 +82,7 @@ export default function SidebarBiologiste() {
     const router = useRouter();
     const { autorise: intrantsAutorise } = useIntrantsAcces();
     const salleAttenteVisible = useSalleAttenteAcces();
-    const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
-    const [open, setOpen] = useState(false);
+    const { open, setOpen, toggle, close } = useSidebarDrawer();
     const [nbAValider, setNbAValider] = useState(0);
 
     useEffect(() => {
@@ -69,40 +114,14 @@ export default function SidebarBiologiste() {
 
     const handleLinkClick = () => setOpen(false);
 
-    const handleParametreLaboClick = (e: React.MouseEvent) => {
+    const handleActionClick = (e: React.MouseEvent, action?: MenuAction) => {
         e.preventDefault();
-        setShowParametreExamenModal(true);
         setOpen(false);
-    };
-
-    const handleAutomateClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowAutomateModal(true);
-        setOpen(false);
-    };
-
-    const handleParametreBiochimieClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowParametreBiochimieModal(true);
-        setOpen(false);
-    };
-
-    const handleMotDePasseClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowModifierMotDePasseModal(true);
-        setOpen(false);
-    };
-
-    const handleResultatsValidésClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowResultatsValidésModal(true);
-        setOpen(false);
-    };
-
-    const handleExamensValidésClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowExamensValidésModal(true);
-        setOpen(false);
+        if (action === 'examensValides') setShowExamensValidésModal(true);
+        else if (action === 'automates') setShowAutomateModal(true);
+        else if (action === 'paramExamens') setShowParametreExamenModal(true);
+        else if (action === 'paramBiochimie') setShowParametreBiochimieModal(true);
+        else if (action === 'motdepasse') setShowModifierMotDePasseModal(true);
     };
 
     const handleLogout = () => {
@@ -112,21 +131,9 @@ export default function SidebarBiologiste() {
 
     return (
         <>
-            {/* Bouton burger visible sur mobile */}
-            <button
-                className="sidebar-burger-medical d-lg-none"
-                aria-label="Ouvrir le menu"
-                onClick={() => setOpen(true)}
-            >
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-            </button>
-
-            {/* Overlay mobile */}
-            {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-            <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+            <SidebarBurger open={open} onToggle={toggle} />
+            <SidebarOverlay open={open} onClose={close} />
+            <SidebarAside open={open} onRequestClose={close}>
                 <div className="sidebar-logo-medical mb-4">
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
                         <rect x="20" y="8" width="8" height="32" rx="4" fill="#fff" />
@@ -139,59 +146,44 @@ export default function SidebarBiologiste() {
                 <hr className="sidebar-separator-medical" />
                 <SidebarBlockOverlay module="biologiste">
                 <Nav className="flex-column px-3">
-                    {menuVisible.map((item, index) => (
-                        <Nav.Item key={index} className="mb-2">
-                            {item.label === 'Paramètres Examens' ? (
-                                <a
-                                    href="#"
-                                    className="sidebar-link-medical d-flex align-items-center"
-                                    onClick={handleParametreLaboClick}
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>
-                                </a>
-                            ) : item.isModal ? (
-                                <a
-                                    href="#"
-                                    className="sidebar-link-medical d-flex align-items-center"
-                                    onClick={
-                                        item.label === 'Gestion des automates'
-                                            ? handleAutomateClick
-                                            : item.label === 'Paramètres Biochimie'
-                                                ? handleParametreBiochimieClick
-                                                : item.label === 'Mot de passe'
-                                                    ? handleMotDePasseClick
-                                                    : item.label === 'Liste Examens Validés'
-                                                        ? handleExamensValidésClick
-                                                        : undefined
-                                    }
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>
-                                </a>
-                            ) : (
-                                <Link
-                                    href={item.path}
-                                    className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
-                                    onClick={handleLinkClick}
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>
-                                    {item.label === 'Examens à valider' && nbAValider > 0 && (
-                                        <span className="badge bg-danger ms-auto">{nbAValider}</span>
-                                    )}
-                                </Link>
-                            )}
-                        </Nav.Item>
-                    ))}
-                        {salleAttenteVisible && (
-                          <Nav.Item className="mb-2">
-                            <Link href="/pages/servicebiologiste/salle-attente" className="sidebar-link-medical d-flex align-items-center">
-                              <i className="bi bi-megaphone-fill me-2 text-warning"></i>
-                              <span>Appel patients</span>
-                            </Link>
-                          </Nav.Item>
-                        )}
+                    {sections.map((section) => {
+                        const items = section.items.filter((item) => item.cle !== 'intrants' || intrantsAutorise);
+                        if (items.length === 0) return null;
+                        return (
+                            <div key={section.titre}>
+                                <div className="sidebar-section-medical">{section.titre}</div>
+                                {items.map((item) => {
+                                    if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                                    return (
+                                        <Nav.Item key={item.label} className="mb-1">
+                                            {item.isModal ? (
+                                                <a
+                                                    href="#"
+                                                    className="sidebar-link-medical d-flex align-items-center"
+                                                    onClick={(e) => handleActionClick(e, item.action)}
+                                                >
+                                                    {item.icon}
+                                                    <span>{item.label}</span>
+                                                </a>
+                                            ) : (
+                                                <Link
+                                                    href={item.path}
+                                                    className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
+                                                    onClick={handleLinkClick}
+                                                >
+                                                    {item.icon}
+                                                    <span>{item.label}</span>
+                                                    {item.badge === 'aValider' && nbAValider > 0 && (
+                                                        <span className="badge bg-danger ms-auto">{nbAValider}</span>
+                                                    )}
+                                                </Link>
+                                            )}
+                                        </Nav.Item>
+                                    );
+                                })}
+                            </div>
+                        );
+                    })}
                         <Nav.Item className="mb-2">
                           <ParametrageEntryLink />
                           <AutresServicesLinks current={["biologiste"]} />
@@ -208,7 +200,7 @@ export default function SidebarBiologiste() {
                         <span>Se déconnecter</span>
                     </button>
                 </div>
-            </aside>
+            </SidebarAside>
 
             {/* Modal Paramètres Examens */}
             <Modal show={showParametreExamenModal} onHide={() => setShowParametreExamenModal(false)} centered size="xl" dialogClassName="modal-xxl" scrollable contentClassName="border-0 shadow-lg rounded-4" className="modal-modern" backdrop="static" keyboard={false}>

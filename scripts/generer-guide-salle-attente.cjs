@@ -73,7 +73,7 @@ const html = `<!doctype html>
   <div class="nom">KOUASSI Jean</div>
   <div class="poste">Caisse 1</div>
 </div>
-<p style="text-align:center;color:#64748b;font-size:9pt">Exemple d'affichage sur l'écran TV — annonce : « Ticket douze, KOUASSI Jean, veuillez vous présenter : Caisse 1. » (seuls les 3 derniers chiffres du numéro sont lus, en nombre : « 136 » → « cent trente-six »)</p>
+<p style="text-align:center;color:#64748b;font-size:9pt">Exemple d'affichage sur l'écran TV — annonce : « Ticket douze, Kouassi Jean, veuillez vous présenter : Caisse 1. » (tous les chiffres du code sont lus en nombre : « JK136 » → « cent trente-six »)</p>
 
 <h2>2. Activer le module (super-administrateur)</h2>
 <p>Le système d'appel est un module de licence. Tant qu'il n'est pas activé pour l'établissement, aucun menu ni bouton d'appel n'apparaît, pour personne (administrateur compris).</p>

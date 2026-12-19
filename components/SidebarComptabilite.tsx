@@ -7,6 +7,7 @@ import AutresServicesLinks from '@/components/AutresServicesLinks';
 import { useEffect, useState } from 'react';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 
 const BASE = '/pages/servicecomptabilite';
 const BASE_FACTURE_ASSUR = '/pages/factureassurance';
@@ -19,27 +20,53 @@ interface MenuItem {
   isMdp?: boolean;
 }
 
-const menu: MenuItem[] = [
-  { label: 'Tableau de bord', path: `${BASE}/tcompta`, icon: 'bi-speedometer2', color: 'text-primary' },
-  { label: 'Honoraires médecins', path: `${BASE}/honoraires`, icon: 'bi-person-badge-fill', color: 'text-warning' },
-  { label: 'Honoraires apporteurs', path: `${BASE}/honoraires-apporteurs`, icon: 'bi-people-fill', color: 'text-info' },
-  { label: 'Caisse', path: `${BASE}/caisse`, icon: 'bi-cash-register', color: 'text-success' },
-  { label: 'État des entrées', path: `${BASE}/etatentrees`, icon: 'bi-arrow-down-circle-fill', color: 'text-success' },
-  { label: 'État des sorties', path: `${BASE}/etatsorties`, icon: 'bi-arrow-up-circle-fill', color: 'text-danger' },
-  { label: 'Bilan financier', path: `${BASE}/bilan`, icon: 'bi-bar-chart-fill', color: 'text-info' },
-  { label: 'Budget de trésorerie', path: `${BASE}/budgettresorerie`, icon: 'bi-piggy-bank-fill', color: 'text-warning' },
-  { label: 'Recette / Dépense', path: `${BASE}/recettedepense`, icon: 'bi-file-earmark-bar-graph-fill', color: 'text-primary' },
-  { label: 'Débiteurs', path: `${BASE}/debiteurs`, icon: 'bi-people-fill', color: 'text-warning' },
-  { label: 'Facturation assurances', path: `${BASE_FACTURE_ASSUR}`, icon: 'bi-shield-fill-check', color: 'text-danger' },
-  /* { label: 'Statistiques RDV', path: '/pages/statistiques-rendezvous', icon: 'bi-calendar-event-fill', color: 'text-info' },
-  */ { label: 'Guide d\'utilisation', path: `${BASE}/guide`, icon: 'bi-book-half', color: 'text-primary' },
-  { label: 'Mot de passe', path: '#', icon: 'bi-key-fill', color: 'text-secondary', isMdp: true },
+// Regroupement par parcours métier : accueil → trésorerie → honoraires →
+// recouvrement → outils.
+const sections: { titre: string; items: MenuItem[] }[] = [
+  {
+    titre: 'Accueil',
+    items: [
+      { label: 'Tableau de bord', path: `${BASE}/tcompta`, icon: 'bi-speedometer2', color: 'text-primary' },
+    ],
+  },
+  {
+    titre: 'Trésorerie',
+    items: [
+      { label: 'Caisse',               path: `${BASE}/caisse`,           icon: 'bi-cash-register',                 color: 'text-success' },
+      { label: 'État des entrées',     path: `${BASE}/etatentrees`,      icon: 'bi-arrow-down-circle-fill',        color: 'text-success' },
+      { label: 'État des sorties',     path: `${BASE}/etatsorties`,      icon: 'bi-arrow-up-circle-fill',          color: 'text-danger' },
+      { label: 'Budget de trésorerie', path: `${BASE}/budgettresorerie`, icon: 'bi-piggy-bank-fill',               color: 'text-warning' },
+      { label: 'Recette / Dépense',    path: `${BASE}/recettedepense`,   icon: 'bi-file-earmark-bar-graph-fill',   color: 'text-primary' },
+      { label: 'Bilan financier',      path: `${BASE}/bilan`,            icon: 'bi-bar-chart-fill',                color: 'text-info' },
+    ],
+  },
+  {
+    titre: 'Honoraires',
+    items: [
+      { label: 'Honoraires médecins',   path: `${BASE}/honoraires`,            icon: 'bi-person-badge-fill', color: 'text-warning' },
+      { label: 'Honoraires apporteurs', path: `${BASE}/honoraires-apporteurs`, icon: 'bi-people-fill',       color: 'text-info' },
+    ],
+  },
+  {
+    titre: 'Recouvrement',
+    items: [
+      { label: 'Débiteurs',             path: `${BASE}/debiteurs`,      icon: 'bi-people-fill',        color: 'text-warning' },
+      { label: 'Facturation assurances', path: `${BASE_FACTURE_ASSUR}`, icon: 'bi-shield-fill-check',  color: 'text-danger' },
+    ],
+  },
+  {
+    titre: 'Outils',
+    items: [
+      { label: 'Guide d\'utilisation', path: `${BASE}/guide`, icon: 'bi-book-half', color: 'text-primary' },
+      { label: 'Mot de passe',         path: '#',             icon: 'bi-key-fill',  color: 'text-secondary', isMdp: true },
+    ],
+  },
 ];
 
 export default function SidebarComptabilite() {
   const pathname = usePathname();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [user, setUser] = useState('');
   const [showMdp, setShowMdp] = useState(false);
 
@@ -56,20 +83,9 @@ export default function SidebarComptabilite() {
 
   return (
     <>
-      {/* Burger mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
-
-      {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-      <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         {/* Logo */}
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -85,32 +101,37 @@ export default function SidebarComptabilite() {
 
         <SidebarBlockOverlay module="comptabilite">
         <Nav className="flex-column px-3">
-          {menu.map((item, index) => {
-            const isActive = pathname === item.path || pathname.startsWith(item.path + '/');
-            return (
-              <Nav.Item key={index} className="mb-2">
-                {item.isMdp ? (
-                  <div
-                    className="sidebar-link-medical d-flex align-items-center"
-                    onClick={() => { setOpen(false); setShowMdp(true); }}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <i className={`bi ${item.icon} me-2 ${item.color}`}></i>
-                    <span>{item.label}</span>
-                  </div>
-                ) : (
-                  <Link
-                    href={item.path}
-                    className={`sidebar-link-medical d-flex align-items-center ${isActive ? 'active' : ''}`}
-                    onClick={handleLinkClick}
-                  >
-                    <i className={`bi ${item.icon} me-2 ${item.color}`}></i>
-                    <span>{item.label}</span>
-                  </Link>
-                )}
-              </Nav.Item>
-            );
-          })}
+          {sections.map((section) => (
+            <div key={section.titre}>
+              <div className="sidebar-section-medical">{section.titre}</div>
+              {section.items.map((item) => {
+                const isActive = pathname === item.path || pathname.startsWith(item.path + '/');
+                return (
+                  <Nav.Item key={item.label} className="mb-1">
+                    {item.isMdp ? (
+                      <div
+                        className="sidebar-link-medical d-flex align-items-center"
+                        onClick={() => { setOpen(false); setShowMdp(true); }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <i className={`bi ${item.icon} me-2 ${item.color}`}></i>
+                        <span>{item.label}</span>
+                      </div>
+                    ) : (
+                      <Link
+                        href={item.path}
+                        className={`sidebar-link-medical d-flex align-items-center ${isActive ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        <i className={`bi ${item.icon} me-2 ${item.color}`}></i>
+                        <span>{item.label}</span>
+                      </Link>
+                    )}
+                  </Nav.Item>
+                );
+              })}
+            </div>
+          ))}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["comptabilite"]} />
@@ -132,7 +153,7 @@ export default function SidebarComptabilite() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       <ModifierMotDePasseModal show={showMdp} onHide={() => setShowMdp(false)} />
     </>

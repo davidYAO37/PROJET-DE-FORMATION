@@ -92,6 +92,7 @@ export interface IConsultation extends Document {
   DateFacturation?: Date;
   Modepaiement?: string;
   Caissiere?: string;
+  sessionCaisseId?: string;
   entrepriseId?: string;
   Statumed?: number;
 
@@ -201,6 +202,7 @@ const ConsultationSchema: Schema<IConsultation> = new Schema(
     DateFacturation: { type: Date },
     Modepaiement: { type: String },
     Caissiere: { type: String },
+    sessionCaisseId: { type: String },
     entrepriseId: { type: String },
     Statumed: { type: Number, default: 0 },
 

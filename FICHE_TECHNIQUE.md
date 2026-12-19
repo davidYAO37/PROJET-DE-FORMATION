@@ -88,7 +88,7 @@ Easy Medical
 ├── db/               → Connexion MongoDB
 ├── hooks/            → Hooks React personnalisés
 ├── lib/              → Logique métier spécifique (pdf, arrêt travail)
-├── models/           → Schémas Mongoose (~63 modèles)
+├── models/           → Schémas Mongoose (~100 modèles)
 ├── public/           → Assets statiques (images, JS bootstrap, uploads)
 ├── scripts/          → Scripts utilitaires (création super-admin, fix, etc.)
 ├── services/         → Services front (facturation, stats)
@@ -100,7 +100,7 @@ Easy Medical
 
 ## 4. Modèle de données
 
-L'application repose sur une base de données MongoDB avec environ **63 collections / schémas** organisés autour des domaines suivants :
+L'application repose sur une base de données MongoDB avec environ **100 collections / schémas** organisés autour des domaines suivants :
 
 ### 4.1 Cœur métier
 
@@ -118,6 +118,7 @@ L'application repose sur une base de données MongoDB avec environ **63 collecti
 - **ObservationHospit / AvisHospit** : suivi hospitalier
 - **CompteRenduOperatoire / RapportHospitalisation** : documents cliniques
 - **ArretTravail** : arrêts de travail
+- **Grossesse / Accouchement** : carnet de grossesse, visites prénatales, séances de préparation, suivi du travail, dossier d'accouchement et nouveau-nés
 
 ### 4.3 Facturation & caisse
 
@@ -151,6 +152,18 @@ L'application repose sur une base de données MongoDB avec environ **63 collecti
 - **Assurance / SocieteAssurance / SocietePartenaire**
 - **DocumentPatient / DocumentFichePatient** : pièces jointes et documents patient
 
+### 4.8 Gestion administrative
+
+- **GestionDossier / GestionDocumentPrive** : dossiers RH, parc informatique et consommables, documents privés (≤ 2 Mo)
+- **GestionBaremePaie / GestionPaie** : barèmes datés et immuables, paies par salarié/mois
+- **GestionNotification / GestionReglages** : rappels d'échéances et paramètres
+- **Intrant / LotIntrant / MouvementIntrant / RegleComparaisonIntrant** : stock de réactifs et consommables de laboratoire
+
+### 4.9 Licences
+
+- **Licence / LicencePlan / LicenceOrder** : plans, commandes et licences par établissement
+- **Entreprise.modules** : liste des modules activables par tenant
+
 ---
 
 ## 5. Modules fonctionnels
@@ -162,6 +175,9 @@ L'application est organisée par **services / rôles** accessibles via des inter
 | Accueil | `serviceaccueil/` | Enregistrement patient, dossiers, orientation |
 | Médecin | `servicemedecin/` | Consultations, prescriptions, examens, ordonnances |
 | Infirmier | `serviceinfirmier/` | Soins, constantes, observations |
+| Sage-Femme | `servicesagefemme/` | Carnet de grossesse, CPN, partogramme, accouchement, nouveau-nés, ordonnances ambulatoires |
+| Cabinet dentaire | `servicedentaire/` | Tableau de bord odontologique |
+| Salle d'attente | `salle-attente/` | Files par service, écran public d'appel patients |
 | Caisse | `servicecaisse/` | Encaissements, comptes patients, reçus, point de caisse |
 | Facturation | `servicefacturation/` | Factures, règlements, relances |
 | Comptabilité | `servicecomptabilite/` | Statistiques, journaux, états financiers |
@@ -170,6 +186,8 @@ L'application est organisée par **services / rôles** accessibles via des inter
 | Pharmacie | `servicepharmacie/`, `PharmacieAccueil/` | Dispensation, stocks, commandes |
 | Radio | `serviceradio/` | Comptes-rendus radio, demandes d'imagerie |
 | Paramétrage | `parametrageoperation/`, `dashboard/parametres/` | Configuration des actes, tarifs, utilisateurs, entreprise |
+| Gestion administrative | `gestion/` | Personnel/RH & paie, parc informatique, consommables |
+| Intrants | `servicelaboratoire/intrants`, `servicebiologiste/intrants` | Stock de réactifs, lots FEFO, mouvements, règles |
 
 ---
 
@@ -201,6 +219,9 @@ Les endpoints REST sont situés dans `app/api/` et couvrent l'ensemble des domai
 | Laboratoire | `laboratoire/`, `paramlabo/`, `parambiochimie/`, `parametreCRendu/`, `ligneprestation/`, `ReceptionExamenLabo/` |
 | Prescription | `prescription/`, `prescriptionMedecin/`, `fichePrescriptionMedecin/`, `patientprescription/`, `patientprescriptionFacture/`, `printficheprescription/` |
 | Rendez-vous | `rendez-vous/`, `planning-medecin/`, `rendezvous/` |
+| Maternité | `grossesses/`, `grossesses/[id]/visites`, `grossesses/[id]/preparations`, `grossesses/[id]/accouchement`, `accouchements/`, `accouchements/[id]/suivi-travail`, `prescription-ambulatoire/` |
+| Gestion | `gestion/[module]/`, `gestion/rappels/` |
+| Intrants | `intrants/` |
 | Partenaires | `assurances/`, `societeassurance/`, `societePartenaire/`, `ajoutsocietepatient/`, `ActeSocietePartenaire/` |
 | Actes / Tarifs | `actes/`, `actesclinique/`, `acteclinique/`, `typeacte/`, `familleacte/`, `tarifassurance/`, `tarifs/` |
 | Comptabilité | `comptabilite/` (23 endpoints) |
@@ -219,6 +240,11 @@ Les endpoints REST sont situés dans `app/api/` et couvrent l'ensemble des domai
 - **Pharmacie & stock** : inventaire, entrées/sorties, commandes fournisseurs, dispensation.
 - **Laboratoire** : réception des examens, saisie de résultats, validation biologiste, comptes-rendus.
 - **Radio** : demandes d'imagerie et comptes-rendus radiologiques.
+- **Maternité / Sage-Femme** : carnet de grossesse (DDR→DPA, niveau de risque), consultations prénatales avec constantes obstétricales, séances de préparation à la naissance, partogramme temps réel, dossier d'accouchement et dossier du nouveau-né créé automatiquement, ordonnances ambulatoires, clôture IVG structurée.
+- **Salle d'attente** : files par service, écran public d'appel, retour automatique du ticket au médecin après les constantes.
+- **Gestion administrative** : personnel et contrats avec rappels, paie avec barèmes immuables et bulletins figés, parc informatique, consommables — le tout contrôlé par licences et permissions fines.
+- **Intrants laboratoire** : stock de réactifs en lots (FEFO), alertes, comparaison activité/consommation.
+- **Licences par module** : activation des services établissement par établissement, commandes en ligne et paiement Wave.
 - **Statistiques & tableaux de bord** : indicateurs d'activité, classement des actes, évolution des consultations.
 - **Documents officiels** : arrêts de travail, feuilles de soins, ordonnances, factures, reçus.
 - **Impression PDF** : génération et impression de documents via pdfkit / pdfmake / puppeteer.

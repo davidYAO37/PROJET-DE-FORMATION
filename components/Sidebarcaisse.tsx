@@ -5,12 +5,13 @@ import { usePathname } from 'next/navigation';
 import { Nav } from 'react-bootstrap';
 import ParametrageEntryLink from '@/components/ParametrageEntryLink';
 import AutresServicesLinks from '@/components/AutresServicesLinks';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ExamenHospitalisationModalCaisse from '@/app/pages/servicecaisse/components/FactureExamHospit/ExamenHospitModalCaisse';
 import ExamenHospitalisationModalCaisseManuelle from '@/app/pages/servicecaisse/components/FactureExamHospitManuelle/ExamenHospitModalCaisseManuelle';
 import PharmacieCaisseModal from '@/app/pages/servicecaisse/components/PharmacieCaisse/PharmacieCaisseModal';
 import FacturesNonSoldesModal from '@/app/pages/servicecaisse/components/FacturesNonSoldesModal';
 import PointCaisseModal from '@/app/pages/servicecaisse/components/PointCaisseModal';
+import SessionCaisseModal from '@/components/sessionCaisse/SessionCaisseModal';
 import ListeEncaissementModal from '@/app/pages/servicecaisse/components/ListeEncaissementModal';
 import ListeFacturesAnnuleesModal from '@/app/pages/servicecaisse/components/ListeFacturesAnnuleesModal';
 import MenuImpressionFactureModal from '@/app/pages/servicecaisse/components/MenuImpressionFactureModal';
@@ -18,25 +19,67 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import { useRouter } from 'next/navigation';
 import { logFetchIssue } from '@/lib/clientFetchLog';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useAuthUser } from '@/hooks/useAuthUser';
 import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 
 
-const menu = [
-  { label: 'Tableau de bord', path: '/pages/servicecaisse/tcaisse', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
-  { label: 'Compte patient', path: '/pages/servicecaisse/comptePatient', icon: <i className="bi bi-wallet-fill me-2 text-success"></i> },
-  { label: 'Factures en attente', path: '/pages/servicecaisse/listefactures', icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
-  { label: 'Saisie Auto Facture Exam-Hospit...', path: '#', isModal: true, icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i>, style: { cursor: 'pointer' } },
-  { label: 'Saisie Manuelle Facture Exam-Hospit...', path: '#', isModal: true, icon: <i className="bi bi-pencil-square me-2 text-info"></i>, style: { cursor: 'pointer' } },
-  { label: 'Facturer une pharmacie', path: '#', isModal: true, icon: <i className="bi bi-arrow-right-circle-fill me-2 text-warning"></i>, style: { cursor: 'pointer' } },
-  { label: 'Facture à solder', path: '#', isModal: true, icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i>, style: { cursor: 'pointer' } },
-  { label: 'Point de caisse', path: '#', isModal: true, icon: <i className="bi bi-cash-stack me-2 text-success"></i>, style: { cursor: 'pointer' } },
-  { label: 'Liste encaissement', path: '#', isModal: true, icon: <i className="bi bi-card-list me-2 text-info"></i>, style: { cursor: 'pointer' } },
-  { label: 'Liste Facture Annulée', path: '#', isModal: true, icon: <i className="bi bi-receipt-cutoff me-2 text-danger"></i>, style: { cursor: 'pointer' } },
-  { label: 'Imprimer Facture', path: '#', isModal: true, icon: <i className="bi bi-printer-fill me-2 text-primary"></i>, style: { cursor: 'pointer' } },
-  { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels', icon: <i className="bi bi-clipboard2-data me-2 text-warning"></i> },
-  { label: 'Guide d\'utilisation', path: '/pages/servicecaisse/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-  { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-secondary"></i>, style: { cursor: 'pointer' } },
+type MenuAction = 'factureAuto' | 'factureManuelle' | 'pharmacie' | 'aSolder' | 'pointCaisse' | 'encaissements' | 'annulees' | 'impression' | 'motdepasse' | 'sessionCaisse';
+
+interface Item {
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+  isModal?: boolean;
+  action?: MenuAction;
+  badge?: 'facturesEnAttente' | 'aSolder';
+  cle?: 'appelPatients' | 'sessionCaisse';
+}
+
+// Regroupement par parcours métier : accueil → facturation → encaissements →
+// pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+  {
+    titre: 'Accueil',
+    items: [
+      { label: 'Tableau de bord', path: '/pages/servicecaisse/tcaisse',      icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
+      { label: 'Appel patients',  path: '/pages/servicecaisse/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+    ],
+  },
+  {
+    titre: 'Facturation',
+    items: [
+      { label: 'Compte patient',                        path: '/pages/servicecaisse/comptePatient',  icon: <i className="bi bi-wallet-fill me-2 text-success"></i> },
+      { label: 'Factures en attente',                   path: '/pages/servicecaisse/listefactures',  icon: <i className="bi bi-house-door-fill me-2 text-success"></i>, badge: 'facturesEnAttente' },
+      { label: 'Saisie Auto Facture Exam-Hospit...',    path: '#', isModal: true, action: 'factureAuto',     icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
+      { label: 'Saisie Manuelle Facture Exam-Hospit...', path: '#', isModal: true, action: 'factureManuelle', icon: <i className="bi bi-pencil-square me-2 text-info"></i> },
+      { label: 'Facturer une pharmacie',                path: '#', isModal: true, action: 'pharmacie',       icon: <i className="bi bi-arrow-right-circle-fill me-2 text-warning"></i> },
+      { label: 'Imprimer Facture',                      path: '#', isModal: true, action: 'impression',      icon: <i className="bi bi-printer-fill me-2 text-primary"></i> },
+    ],
+  },
+  {
+    titre: 'Encaissements',
+    items: [
+      { label: 'Ma session de caisse', path: '#', isModal: true, action: 'sessionCaisse', cle: 'sessionCaisse', icon: <i className="bi bi-cash-register me-2 text-success"></i> },
+      { label: 'Facture à solder',      path: '#', isModal: true, action: 'aSolder',       icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i>, badge: 'aSolder' },
+      { label: 'Point de caisse',       path: '#', isModal: true, action: 'pointCaisse',   icon: <i className="bi bi-cash-stack me-2 text-success"></i> },
+      { label: 'Liste encaissement',    path: '#', isModal: true, action: 'encaissements', icon: <i className="bi bi-card-list me-2 text-info"></i> },
+      { label: 'Liste Facture Annulée', path: '#', isModal: true, action: 'annulees',      icon: <i className="bi bi-receipt-cutoff me-2 text-danger"></i> },
+    ],
+  },
+  /* {
+    titre: 'Pilotage',
+    items: [
+      { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels', icon: <i className="bi bi-clipboard2-data me-2 text-warning"></i> },
+    ],
+  }, */
+  {
+    titre: 'Outils',
+    items: [
+      { label: 'Guide d\'utilisation', path: '/pages/servicecaisse/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+      { label: 'Mot de passe',         path: '#', isModal: true, action: 'motdepasse', icon: <i className="bi bi-key-fill me-2 text-secondary"></i> },
+    ],
+  },
 ];
 
 export default function Sidebarcaisse() {
@@ -44,7 +87,7 @@ export default function Sidebarcaisse() {
   const router = useRouter();
   const { user: authUser } = useAuthUser();
   const salleAttenteVisible = useSalleAttenteAcces();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [user, setUser] = useState('');
   const [showFactureModal, setShowFactureModal] = useState(false);
   const [showPaiementPharmacieModal, setShowPaiementPharmacieModal] = useState(false);
@@ -56,6 +99,9 @@ export default function Sidebarcaisse() {
   const [showListeFacturesAnnuleesModal, setShowListeFacturesAnnuleesModal] = useState(false);
   const [showMenuImpressionModal, setShowMenuImpressionModal] = useState(false);
   const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
+  const [showSessionCaisseModal, setShowSessionCaisseModal] = useState(false);
+  const [sessionCaisseActive, setSessionCaisseActive] = useState(false);
+  const [sessionOuverte, setSessionOuverte] = useState<boolean | null>(null);
   const [facturesEnAttenteCount, setFacturesEnAttenteCount] = useState(0);
   const [facturesASolderCount, setFacturesASolderCount] = useState(0);
 
@@ -120,6 +166,34 @@ export default function Sidebarcaisse() {
     const storedUser = localStorage.getItem('nom_utilisateur') || localStorage.getItem('userName') || '';
     setUser(storedUser);
   }, []);
+
+  // L'entrée « Ma session de caisse » n'est visible que si l'entreprise a
+  // activé les sessions de caisse (opt-in caisseSessions). Tant que le flag
+  // est actif sans session ouverte, le reste de la sidebar est verrouillé.
+  const chargerSessionCaisse = useCallback(async () => {
+    try {
+      const res = await fetch('/api/sessioncaisse', { cache: 'no-store' });
+      const json = res.ok ? await res.json() : null;
+      setSessionCaisseActive(json?.active === true);
+      setSessionOuverte(json?.active === true ? !!json?.data : null);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    chargerSessionCaisse();
+    const onSessionChange = () => chargerSessionCaisse();
+    window.addEventListener('session-caisse-changed', onSessionChange);
+    return () => window.removeEventListener('session-caisse-changed', onSessionChange);
+  }, [chargerSessionCaisse]);
+
+  // Caisse fermée : tout est bloqué tant que la caissière n'a pas ouvert sa session.
+  const caisseBloquee = sessionCaisseActive && sessionOuverte === false;
+
+  // Ouvre automatiquement la modale de session quand la caisse est fermée :
+  // la caissière est invitée à ouvrir sa caisse dès l'arrivée sur l'écran.
+  useEffect(() => {
+    if (caisseBloquee) setShowSessionCaisseModal(true);
+  }, [caisseBloquee]);
 
   // Charger le nombre de factures en attente
   useEffect(() => {
@@ -200,63 +274,19 @@ export default function Sidebarcaisse() {
     rechargerCompteursLocaux();
   };
 
-  // ouvre le modal de saisir une facture et ferme la sidebar en mobile
-  const handleFactureClick = () => {
-    setShowFactureModal(true);
+  const handleActionClick = (action?: MenuAction) => {
+    if (caisseBloquee && action !== 'sessionCaisse') return;
     setOpen(false);
-  };
-
-  // ouvre le modal de saisir une facture de pharmacie et ferme la sidebar en mobile
-  const handlePaiementPharmacieClick = () => {
-    setShowPaiementPharmacieModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal ExamenHospitalisationModal et ferme la sidebar en mobile
-  const handleExamenHospitalisationClick = () => {
-    setShowExamenHospitalisationModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal Facture Manuelle et ferme la sidebar en mobile
-  const handleFactureManuelleClick = () => {
-    setShowFactureManuelleModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal des factures non soldées et ferme la sidebar en mobile
-  const handleFacturesNonSoldesClick = () => {
-    setShowFacturesNonSoldesModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal Point de caisse et ferme la sidebar en mobile
-  const handlePointCaisseClick = () => {
-    setShowPointCaisseModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal Liste encaissement et ferme la sidebar en mobile
-  const handleListeEncaissementClick = () => {
-    setShowListeEncaissementModal(true);
-    setOpen(false);
-  };
-
-  const handleListeFacturesAnnuleesClick = () => {
-    setShowListeFacturesAnnuleesModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal Menu Impression Facture et ferme la sidebar en mobile
-  const handleMenuImpressionClick = () => {
-    setShowMenuImpressionModal(true);
-    setOpen(false);
-  };
-
-  // ouvre le modal de modification du mot de passe et ferme la sidebar en mobile
-  const handleMotDePasseClick = () => {
-    setShowModifierMotDePasseModal(true);
-    setOpen(false);
+    if (action === 'factureAuto') setShowFactureModal(true);
+    else if (action === 'factureManuelle') setShowFactureManuelleModal(true);
+    else if (action === 'pharmacie') setShowPaiementPharmacieModal(true);
+    else if (action === 'aSolder') setShowFacturesNonSoldesModal(true);
+    else if (action === 'pointCaisse') setShowPointCaisseModal(true);
+    else if (action === 'encaissements') setShowListeEncaissementModal(true);
+    else if (action === 'annulees') setShowListeFacturesAnnuleesModal(true);
+    else if (action === 'impression') setShowMenuImpressionModal(true);
+    else if (action === 'motdepasse') setShowModifierMotDePasseModal(true);
+    else if (action === 'sessionCaisse') setShowSessionCaisseModal(true);
   };
 
   const handleLogout = () => {
@@ -267,21 +297,9 @@ export default function Sidebarcaisse() {
 
   return (
     <>
-      {/* Bouton burger visible sur mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
-
-      {/* Overlay mobile */}
-      {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-      <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         {/* Logo médical moderne */}
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -313,69 +331,82 @@ export default function Sidebarcaisse() {
         )}
         <SidebarBlockOverlay module="caisse">
         <Nav className="flex-column px-3">
-          {menu.map((item, index) => (
-            <Nav.Item key={index} className="mb-2" style={{ cursor: 'pointer' }}>
-              {item.isModal ? (
-                <div
-                  className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''} cursor-pointer`}
-                  onClick={
-                    item.label === 'Saisie Auto Facture Exam-Hospit...'
-                      ? handleFactureClick
-                      : item.label === 'Saisie Manuelle Facture Exam-Hospit...'
-                        ? handleFactureManuelleClick
-                      : item.label === 'Facturer une pharmacie'
-                        ? handlePaiementPharmacieClick
-                        : item.label === 'Facture à solder'
-                          ? handleFacturesNonSoldesClick
-                          : item.label === 'Point de caisse'
-                            ? handlePointCaisseClick
-                            : item.label === 'Liste encaissement'
-                              ? handleListeEncaissementClick
-                              : item.label === 'Liste Facture Annulée'
-                                ? handleListeFacturesAnnuleesClick
-                                : item.label === 'Imprimer Facture'
-                                ? handleMenuImpressionClick
-                                : handleMotDePasseClick
-                  }
-                >
-                  <div className="d-flex align-items-center">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </div>
-                  {item.label === 'Facture à solder' && facturesASolderCount > 0 && (
-                    <span className="badge bg-danger text-white rounded-pill ms-2">
-                      {facturesASolderCount}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  href={item.path}
-                  className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''}`}
-                  onClick={handleLinkClick}
-                >
-                  <div className="d-flex align-items-center">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </div>
-                  {item.label === 'Factures en attente' && facturesEnAttenteCount > 0 && (
-                    <span className="badge bg-danger text-white rounded-pill ms-2">
-                      {facturesEnAttenteCount}
-                    </span>
-                  )}
-                </Link>
-              )}
-            </Nav.Item>
-          ))}
-          {salleAttenteVisible && (
-            <Nav.Item className="mb-2">
-              <Link href="/pages/servicecaisse/salle-attente" className="sidebar-link-medical d-flex align-items-center">
-                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
-                <span>Appel patients</span>
-              </Link>
-            </Nav.Item>
+          {caisseBloquee && (
+            <div
+              className="alert alert-warning d-flex align-items-center mb-2 py-2 px-2"
+              style={{ fontSize: '0.72rem', borderRadius: 6 }}
+            >
+              <i className="bi bi-lock-fill me-2"></i>
+              <span>
+                <strong>Caisse fermée</strong> — ouvrez votre session pour encaisser.
+              </span>
+            </div>
           )}
-          <Nav.Item className="mb-2" style={{ cursor: 'pointer' }}>
+          {sections.map((section) => (
+            <div key={section.titre}>
+              <div className="sidebar-section-medical">{section.titre}</div>
+              {section.items.map((item) => {
+                if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                if (item.cle === 'sessionCaisse' && !sessionCaisseActive) return null;
+                const compteur = item.badge === 'facturesEnAttente' ? facturesEnAttenteCount
+                  : item.badge === 'aSolder' ? facturesASolderCount : 0;
+                const bloque = caisseBloquee && item.action !== 'sessionCaisse';
+                return (
+                  <Nav.Item key={item.label} className="mb-1" style={{ cursor: bloque ? 'not-allowed' : 'pointer' }}>
+                    {item.isModal ? (
+                      <div
+                        className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''} cursor-pointer`}
+                        style={bloque ? { opacity: 0.4, cursor: 'not-allowed' } : item.action === 'sessionCaisse' && caisseBloquee ? { boxShadow: '0 0 0 2px #f59e0b', borderRadius: 6 } : undefined}
+                        title={bloque ? 'Ouvrez votre session de caisse' : undefined}
+                        onClick={() => handleActionClick(item.action)}
+                      >
+                        <div className="d-flex align-items-center">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </div>
+                        {bloque ? (
+                          <i className="bi bi-lock-fill ms-2" style={{ fontSize: '0.7rem' }}></i>
+                        ) : compteur > 0 && (
+                          <span className="badge bg-danger text-white rounded-pill ms-2">
+                            {compteur}
+                          </span>
+                        )}
+                      </div>
+                    ) : bloque ? (
+                      <div
+                        className="sidebar-link-medical d-flex align-items-center justify-content-between"
+                        style={{ opacity: 0.4, cursor: 'not-allowed' }}
+                        title="Ouvrez votre session de caisse"
+                      >
+                        <div className="d-flex align-items-center">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </div>
+                        <i className="bi bi-lock-fill ms-2" style={{ fontSize: '0.7rem' }}></i>
+                      </div>
+                    ) : (
+                      <Link
+                        href={item.path}
+                        className={`sidebar-link-medical d-flex align-items-center justify-content-between ${pathname === item.path ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        <div className="d-flex align-items-center">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </div>
+                        {compteur > 0 && (
+                          <span className="badge bg-danger text-white rounded-pill ms-2">
+                            {compteur}
+                          </span>
+                        )}
+                      </Link>
+                    )}
+                  </Nav.Item>
+                );
+              })}
+            </div>
+          ))}
+          <Nav.Item className="mb-2" style={{ cursor: caisseBloquee ? 'not-allowed' : 'pointer', ...(caisseBloquee ? { opacity: 0.4, pointerEvents: 'none' as const } : {}) }}>
             <ParametrageEntryLink />
             <AutresServicesLinks current={["caisse"]} />
           </Nav.Item>
@@ -391,7 +422,7 @@ export default function Sidebarcaisse() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       {/* Modal pour la facture */}
       <ExamenHospitalisationModalCaisse
@@ -448,6 +479,12 @@ export default function Sidebarcaisse() {
       <ModifierMotDePasseModal
         show={showModifierMotDePasseModal}
         onHide={() => setShowModifierMotDePasseModal(false)}
+      />
+
+      {/* Modal session de caisse (ouverture/fermeture de poste) */}
+      <SessionCaisseModal
+        show={showSessionCaisseModal}
+        onHide={() => { setShowSessionCaisseModal(false); chargerSessionCaisse(); }}
       />
 
     </>

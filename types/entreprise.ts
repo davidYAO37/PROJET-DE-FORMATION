@@ -24,6 +24,7 @@ export interface Entreprise {
   gestionIntrants?: boolean;
   intrantsServices?: string[];
   suiviTempsReel?: boolean;
+  caisseSessions?: boolean;
   suiviServices?: string[];
   suiviConsentement?: { par?: string; le?: string };
 

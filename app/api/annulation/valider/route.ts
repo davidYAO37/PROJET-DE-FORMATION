@@ -9,6 +9,7 @@ import { IEncaissementCaisseAnnule } from "@/models/EncaissementCaisseAnnule";
 import { IPatientPrescription } from "@/models/PatientPrescription";
 import { ILignePrestation } from "@/models/lignePrestation";
 import { verifierModificationsConsultationsApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { nomCaissierServeur, requireSessionCaisse } from "@/lib/sessionCaisseService";
 
 const ROLES = ["admin", "caisse", "comptable", "accueil"];
 
@@ -18,7 +19,8 @@ async function archiverAnnulationFacture(
     encaissements: any[],
     typeFacture: 'Consultation' | 'Facturation',
     motifAnnulation: string,
-    utilisateur: string
+    utilisateur: string,
+    sessionCaisseId?: string
 ) {
     const factureId = String(facture._id);
     const archiveFacture = {
@@ -40,6 +42,7 @@ async function archiverAnnulationFacture(
         annulationOrdonnepar: facture.AnnulOrdonnerPar,
         Annulerle: new Date(),
         AnnulerPar: utilisateur,
+        sessionCaisseId,
         motifAnnulation,
         entrepriseId: facture.entrepriseId
     };
@@ -67,6 +70,7 @@ async function archiverAnnulationFacture(
         annulationOrdonnepar: encaissement.annulationOrdonnepar,
         Annulerle: new Date(),
         AnnulerPar: utilisateur,
+        sessionCaisseId,
         motifAnnulation,
         entrepriseId: encaissement.entrepriseId
     }));
@@ -86,11 +90,18 @@ export async function POST(req: NextRequest) {
     const LignePrestation = getTenantModel<ILignePrestation>(context.connection, "LignePrestation");
 
     try {
-        const { factureId, typeFacture, motifAnnulation, utilisateur } = await req.json();
+        const { factureId, typeFacture, motifAnnulation } = await req.json();
 
-        if (!factureId || !typeFacture || !motifAnnulation || !utilisateur) {
+        if (!factureId || !typeFacture || !motifAnnulation) {
             return NextResponse.json({ error: "Paramètres manquants" }, { status: 400 });
         }
+
+        // Le remboursement sort du tiroir de la caissière qui valide :
+        // session requise (si le flag est actif) et identité prise côté serveur.
+        const { session, error: sessionError } = await requireSessionCaisse(context);
+        if (sessionError) return sessionError;
+        const utilisateur = await nomCaissierServeur(context);
+        const sessionCaisseId = session?._id ? String(session._id) : undefined;
 
         if (typeFacture === 'Consultation') {
             // Logique pour les consultations
@@ -122,7 +133,7 @@ export async function POST(req: NextRequest) {
             }
 
             const encaissements = await EncaissementCaisse.find({ IDCONSULTATION: String(consultation._id) });
-            await archiverAnnulationFacture(EncaissementCaisseAnnule, consultation, encaissements, 'Consultation', motifAnnulation, utilisateur);
+            await archiverAnnulationFacture(EncaissementCaisseAnnule, consultation, encaissements, 'Consultation', motifAnnulation, utilisateur, sessionCaisseId);
 
             // Mettre à jour la consultation
             consultation.StatutC = true;
@@ -154,7 +165,7 @@ export async function POST(req: NextRequest) {
             }
 
             const encaissements = await EncaissementCaisse.find({ IDFACTURATION: String(facturation._id) });
-            await archiverAnnulationFacture(EncaissementCaisseAnnule, facturation, encaissements, 'Facturation', motifAnnulation, utilisateur);
+            await archiverAnnulationFacture(EncaissementCaisseAnnule, facturation, encaissements, 'Facturation', motifAnnulation, utilisateur, sessionCaisseId);
 
             // Restaurer la caution du patient si Modepaiement est "Caution"
             if (facturation.Modepaiement === "Caution" && facturation.IdPatient) {

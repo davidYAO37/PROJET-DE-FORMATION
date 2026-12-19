@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, Row, Col, Button, Container, Form, Table, Modal } from 'react-bootstrap';
 import Barcode from 'react-barcode';
 import SaisieResultat from '@/app/pages/SaisieResultat/page';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 export default function ListeResultatRetour() {
   const [startDate, setStartDate] = useState('');
@@ -22,6 +23,11 @@ export default function ListeResultatRetour() {
     CONCLUSIONGENE: '',
     idMedecin: '',
   });
+
+  // La re-saisie et le renvoi au biologiste exigent l'action laboratoire_saisie.
+  const { user } = useAuthUser();
+  const userActions = user?.permissions?.actions || [];
+  const canSaisie = userActions.includes("*") || userActions.includes("laboratoire_saisie");
 
   useEffect(() => {
     const today = new Date();
@@ -219,32 +225,38 @@ export default function ListeResultatRetour() {
                         <td>{item.ObservationC ?? ''}</td>
                         <td>{item.PatientP ?? ''}</td>
                         <td>
-                          <Button
-                            variant="outline-primary"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedIdHospitalisation(itemId);
-                              setSaisieInitialProps({
-                                ProvenanceExamen: item.ProvenanceExamen ?? item.Provenance ?? '',
-                                NIdentificationExamen: item.NIdentificationExamen ?? item.NIdentification ?? '',
-                                Externe_Interne: item.Externe_Interne ?? item.externeInterne ?? '',
-                                CONCLUSIONGENE: item.CONCLUSIONGENE ?? item.Conclusion ?? '',
-                                idMedecin: item.idMedecin ?? item.MedecinId ?? '',
-                              });
-                              setShowSaisieResultatModal(true);
-                            }}
-                          >
-                            Saisir les résultats
-                          </Button>
-                          <Button
-                            variant="outline-danger"
-                            size="sm"
-                            className="ms-2"
-                            disabled={renvoiId === itemId}
-                            onClick={() => handleRenvoyerResultat(itemId)}
-                          >
-                            {renvoiId === itemId ? 'Traitement...' : 'Renvoyer le résultat'}
-                          </Button>
+                          {canSaisie ? (
+                            <>
+                              <Button
+                                variant="outline-primary"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedIdHospitalisation(itemId);
+                                  setSaisieInitialProps({
+                                    ProvenanceExamen: item.ProvenanceExamen ?? item.Provenance ?? '',
+                                    NIdentificationExamen: item.NIdentificationExamen ?? item.NIdentification ?? '',
+                                    Externe_Interne: item.Externe_Interne ?? item.externeInterne ?? '',
+                                    CONCLUSIONGENE: item.CONCLUSIONGENE ?? item.Conclusion ?? '',
+                                    idMedecin: item.idMedecin ?? item.MedecinId ?? '',
+                                  });
+                                  setShowSaisieResultatModal(true);
+                                }}
+                              >
+                                Saisir les résultats
+                              </Button>
+                              <Button
+                                variant="outline-danger"
+                                size="sm"
+                                className="ms-2"
+                                disabled={renvoiId === itemId}
+                                onClick={() => handleRenvoyerResultat(itemId)}
+                              >
+                                {renvoiId === itemId ? 'Traitement...' : 'Renvoyer le résultat'}
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="text-muted small">Saisie non autorisée</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -290,13 +302,12 @@ export default function ListeResultatRetour() {
 
       {/* Modal pour Saisie des Résultats */}
       <Modal
- show={showSaisieResultatModal}
- onHide={() => setShowSaisieResultatModal(false)}
- size="xl"
- centered
- 
- 
- dialogClassName="modal-90w" backdrop="static" keyboard={false}>
+        show={showSaisieResultatModal}
+        onHide={() => setShowSaisieResultatModal(false)}
+        fullscreen
+        backdrop="static"
+        keyboard={false}
+      >
         <Modal.Header
           closeButton
           style={{
@@ -312,7 +323,7 @@ export default function ListeResultatRetour() {
         </Modal.Header>
         <Modal.Body
           style={{
-            maxHeight: 'calc(100vh - 200px)',
+            maxHeight: 'calc(100vh - 160px)',
             overflowY: 'auto',
             padding: '2rem',
             background: '#f8f9fa'
@@ -364,15 +375,6 @@ export default function ListeResultatRetour() {
             width: 100%;
             border-collapse: collapse;
           }
-        }
-
-        .modal-90w {
-          width: 90vw !important;
-          max-width: 1200px !important;
-        }
-
-        .modal-90w .modal-dialog {
-          max-width: 100%;
         }
       `}</style>
     </Container>

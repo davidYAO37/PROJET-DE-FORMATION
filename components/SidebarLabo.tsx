@@ -12,20 +12,66 @@ import ListeResultatValides from '@/app/pages/ResultatValides/page';
 import AutomatExamen from './AutomatExamen';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useIntrantsAcces } from '@/hooks/useIntrantsAcces';
 import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
-const menu = [
-    { label: 'Tableau de bord', path: '/pages/servicelaboratoire/tlaboratoire', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
-    { label: 'Statistiques', path: '/pages/servicelaboratoire/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-primary"></i> },
-    { label: 'Intrants', path: '/pages/servicelaboratoire/intrants', icon: <i className="bi bi-eyedropper me-2 text-primary"></i> },
-    { label: 'Accueil Patient', path: '/pages/servicelaboratoire/patientLabo', icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
-    { label: 'Liste Resultat Retour', path: '/pages/servicelaboratoire/components/ListeResultatRetour', icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
-    { label: 'Resultats Validés', path: '#', isModal: true, icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
-    { label: 'Gestion des automates', path: '#',isModal: true, icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
-    { label: 'Paramètres Examens', path: '#', isModal: true, icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
-    { label: 'Paramètres Biochimie', path: '#', isModal: true, icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
-    { label: 'Guide d\'utilisation', path: '/pages/servicelaboratoire/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-    { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+type MenuAction = 'resultats' | 'automates' | 'paramExamens' | 'paramBiochimie' | 'motdepasse';
+
+interface Item {
+    label: string;
+    path: string;
+    icon: React.ReactNode;
+    isModal?: boolean;
+    action?: MenuAction;
+    badge?: 'dashboard' | 'retour';
+    cle?: 'appelPatients' | 'intrants';
+}
+
+// Regroupement par parcours métier : accueil → production → paramétrage →
+// stock → pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+    {
+        titre: 'Accueil',
+        items: [
+            { label: 'Tableau de bord', path: '/pages/servicelaboratoire/tlaboratoire',   icon: <i className="bi bi-speedometer2 me-2 text-primary"></i>, badge: 'dashboard' },
+            { label: 'Accueil Patient', path: '/pages/servicelaboratoire/patientLabo',    icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
+            { label: 'Appel patients',  path: '/pages/servicelaboratoire/salle-attente',  cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+        ],
+    },
+    {
+        titre: 'Production',
+        items: [
+            { label: 'Liste Resultat Retour', path: '/pages/servicelaboratoire/components/ListeResultatRetour', icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i>, badge: 'retour' },
+            { label: 'Resultats Validés',     path: '#', isModal: true, action: 'resultats',                    icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
+        ],
+    },
+    {
+        titre: 'Paramétrage',
+        items: [
+            { label: 'Gestion des automates', path: '#', isModal: true, action: 'automates',    icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
+            { label: 'Paramètres Examens',    path: '#', isModal: true, action: 'paramExamens', icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
+            { label: 'Paramètres Biochimie',  path: '#', isModal: true, action: 'paramBiochimie', icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
+        ],
+    },
+    {
+        titre: 'Stock',
+        items: [
+            { label: 'Intrants', path: '/pages/servicelaboratoire/intrants', cle: 'intrants', icon: <i className="bi bi-eyedropper me-2 text-primary"></i> },
+        ],
+    },
+    {
+        titre: 'Pilotage',
+        items: [
+            { label: 'Statistiques', path: '/pages/servicelaboratoire/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-primary"></i> },
+        ],
+    },
+    {
+        titre: 'Outils',
+        items: [
+            { label: 'Guide d\'utilisation', path: '/pages/servicelaboratoire/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+            { label: 'Mot de passe',         path: '#', isModal: true, action: 'motdepasse', icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+        ],
+    },
 ];
 
 export default function SidebarLabo() {
@@ -33,8 +79,7 @@ export default function SidebarLabo() {
     const router = useRouter();
     const { autorise: intrantsAutorise } = useIntrantsAcces();
     const salleAttenteVisible = useSalleAttenteAcces();
-    const menuVisible = intrantsAutorise ? menu : menu.filter((item) => item.label !== 'Intrants');
-    const [open, setOpen] = useState(false);
+    const { open, setOpen, toggle, close } = useSidebarDrawer();
     const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
     const [user, setUser] = useState('');
     const [showParametreExamenModal, setShowParametreExamenModal] = useState(false);
@@ -93,36 +138,14 @@ export default function SidebarLabo() {
 
 
 
-    // Ouvre le modal de parametre labo
-    const handleParametreLaboClick = (e: React.MouseEvent) => {
+    const handleActionClick = (e: React.MouseEvent, action?: MenuAction) => {
         e.preventDefault();
-        setShowParametreExamenModal(true);
         setOpen(false);
-    };
-    // Ouvre le modal automate
-    const handleAutomateClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowAutomateModal(true);
-        setOpen(false);
-    };
-    // Ouvre le modal de parametre biochimie
-    const handleParametreBiochimieClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowParametreBiochimieModal(true);
-        setOpen(false);
-    };
-
-    // Ouvre le modal de modification du mot de passe
-    const handleMotDePasseClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowModifierMotDePasseModal(true);
-        setOpen(false);
-    };
-
-    const handleResultatsValidésClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        setShowResultatsValidésModal(true);
-        setOpen(false);
+        if (action === 'resultats') setShowResultatsValidésModal(true);
+        else if (action === 'automates') setShowAutomateModal(true);
+        else if (action === 'paramExamens') setShowParametreExamenModal(true);
+        else if (action === 'paramBiochimie') setShowParametreBiochimieModal(true);
+        else if (action === 'motdepasse') setShowModifierMotDePasseModal(true);
     };
 
     const handleLogout = () => {
@@ -132,21 +155,9 @@ export default function SidebarLabo() {
 
     return (
         <>
-            {/* Bouton burger visible sur mobile */}
-            <button
-                className="sidebar-burger-medical d-lg-none"
-                aria-label="Ouvrir le menu"
-                onClick={() => setOpen(true)}
-            >
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-                <span className="sidebar-burger-bar"></span>
-            </button>
-
-            {/* Overlay mobile */}
-            {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-            <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+            <SidebarBurger open={open} onToggle={toggle} />
+            <SidebarOverlay open={open} onClose={close} />
+            <SidebarAside open={open} onRequestClose={close}>
                 {/* Logo médical moderne */}
                 <div className="sidebar-logo-medical mb-4">
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -160,69 +171,54 @@ export default function SidebarLabo() {
                 <hr className="sidebar-separator-medical" />
                 <SidebarBlockOverlay module="laboratoire">
                 <Nav className="flex-column px-3">
-                    {menuVisible.map((item, index) => (
-                        <Nav.Item key={index} className="mb-2">
-                            {item.label === 'Paramètres Examens' ? (
-                                <a
-                                    href="#"
-                                    className="sidebar-link-medical d-flex align-items-center"
-                                    onClick={handleParametreLaboClick}
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>
-                                </a>
-                            ) : item.isModal ? (
-                                <a
-                                    href="#"
-                                    className="sidebar-link-medical d-flex align-items-center"
-                                    onClick={
-                                        item.label === 'Gestion des automates'
-                                            ? handleAutomateClick
-                                            : item.label === 'Paramètres Biochimie'
-                                            ? handleParametreBiochimieClick
-                                            : item.label === 'Mot de passe'
-                                                ? handleMotDePasseClick
-                                                : item.label === 'Resultats Validés'
-                                                    ? handleResultatsValidésClick
-                                                    : undefined
-                                    }
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>
-                                </a>
-                            ) : (
-                                <Link
-                                    href={item.path}
-                                    className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
-                                    onClick={handleLinkClick}
-                                >
-                                    {item.icon}
-                                    <span>{item.label}</span>                                    
-                                    {item.label === 'Tableau de bord' && (
-                                        <>
-                                            {nbAReceptionner > 0 && (
-                                                <span className="badge bg-success ms-auto">{nbAReceptionner}</span>
+                    {sections.map((section) => {
+                        const items = section.items.filter((item) => item.cle !== 'intrants' || intrantsAutorise);
+                        if (items.length === 0) return null;
+                        return (
+                            <div key={section.titre}>
+                                <div className="sidebar-section-medical">{section.titre}</div>
+                                {items.map((item) => {
+                                    if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                                    return (
+                                        <Nav.Item key={item.label} className="mb-1">
+                                            {item.isModal ? (
+                                                <a
+                                                    href="#"
+                                                    className="sidebar-link-medical d-flex align-items-center"
+                                                    onClick={(e) => handleActionClick(e, item.action)}
+                                                >
+                                                    {item.icon}
+                                                    <span>{item.label}</span>
+                                                </a>
+                                            ) : (
+                                                <Link
+                                                    href={item.path}
+                                                    className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
+                                                    onClick={handleLinkClick}
+                                                >
+                                                    {item.icon}
+                                                    <span>{item.label}</span>
+                                                    {item.badge === 'dashboard' && (
+                                                        <>
+                                                            {nbAReceptionner > 0 && (
+                                                                <span className="badge bg-success ms-auto">{nbAReceptionner}</span>
+                                                            )}
+                                                            {nbASaisir > 0 && (
+                                                                <span className="badge bg-danger ms-1">{nbASaisir}</span>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                    {item.badge === 'retour' && nbRetour > 0 && (
+                                                        <span className="badge bg-warning text-dark ms-auto">{nbRetour}</span>
+                                                    )}
+                                                </Link>
                                             )}
-                                            {nbASaisir > 0 && (
-                                                <span className="badge bg-danger ms-1">{nbASaisir}</span>
-                                            )}
-                                        </>
-                                    )}
-                                    {item.label === 'Liste Resultat Retour' && nbRetour > 0 && (
-                                        <span className="badge bg-warning text-dark ms-auto">{nbRetour}</span>
-                                    )}
-                                </Link>
-                            )}
-                        </Nav.Item>
-                    ))}
-                        {salleAttenteVisible && (
-                          <Nav.Item className="mb-2">
-                            <Link href="/pages/servicelaboratoire/salle-attente" className="sidebar-link-medical d-flex align-items-center">
-                              <i className="bi bi-megaphone-fill me-2 text-warning"></i>
-                              <span>Appel patients</span>
-                            </Link>
-                          </Nav.Item>
-                        )}
+                                        </Nav.Item>
+                                    );
+                                })}
+                            </div>
+                        );
+                    })}
                         <Nav.Item className="mb-2">
                           <ParametrageEntryLink />
                           <AutresServicesLinks current={["laboratoire"]} />
@@ -239,7 +235,7 @@ export default function SidebarLabo() {
                         <span>Se déconnecter</span>
                     </button>
                 </div>
-            </aside>
+            </SidebarAside>
             {/* Modal pour les paramètres examens et biochimie */}
             <Modal
  show={showParametreExamenModal}

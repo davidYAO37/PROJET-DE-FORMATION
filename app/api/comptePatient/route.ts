@@ -3,6 +3,7 @@ import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IComptePatient } from "@/models/ComptePatient";
 import { IPatient } from "@/models/patient";
+import { requireSessionCaisse } from "@/lib/sessionCaisseService";
 import mongoose from "mongoose";
 
 const ROLES = ["admin", "accueil", "caisse", "comptable"];
@@ -54,6 +55,10 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Le montant doit être un nombre positif" }, { status: 400 });
         }
 
+        // Sessions de caisse : dépôt ou remboursement de caution = mouvement d'espèces
+        const { session, error: sessionError } = await requireSessionCaisse(context);
+        if (sessionError) return sessionError;
+
         // SEL_Sélecteur : 1 = PAIEMENT, 2 = REMBOURSEMENT
         const typeCompte = body.TypeCompte === "Remboursement" ? "Remboursement" : "Paiement";
         const montantCo = typeCompte === "Remboursement" ? -saisieMontant : saisieMontant;
@@ -65,8 +70,9 @@ export async function POST(req: NextRequest) {
             ModePaiement: body.ModePaiement || "",
             RecuDe: body.RecuDe || "",
             IDPARTIENT: new mongoose.Types.ObjectId(body.IDPARTIENT),
-            RecuPar: body.RecuPar || "",
+            RecuPar: session?.caissiere || body.RecuPar || "",
             MotifCompte: body.MotifCompte || "",
+            sessionCaisseId: session?._id ? String(session._id) : undefined,
         };
         compteData.entrepriseId = context.entrepriseId;
 

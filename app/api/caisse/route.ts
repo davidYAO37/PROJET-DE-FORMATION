@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { ICaisse } from '@/models/caisse';
+import { requireSessionCaisse } from '@/lib/sessionCaisseService';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'caisse', 'comptable'];
 
@@ -52,6 +53,10 @@ export async function POST(request: NextRequest) {
     const { action } = body;
 
     if (action === 'creer') {
+      // Sessions de caisse : un bon d'entrée/sortie est un mouvement d'espèces
+      const { session, error: sessionError } = await requireSessionCaisse(context);
+      if (sessionError) return sessionError;
+
       const {
         typeC, Operation, MOtif, MOntantC,
         dAteC, HeureC, NomPrenoms, Contact, serviceC,
@@ -68,8 +73,9 @@ export async function POST(request: NextRequest) {
         NomPrenoms,
         Contact,
         serviceC,
-        AjouterParC,
+        AjouterParC: session?.caissiere || AjouterParC,
         FonctionC,
+        sessionCaisseId: session?._id ? String(session._id) : undefined,
         entrepriseId: context.entrepriseId,
       });
 

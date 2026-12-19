@@ -6,6 +6,7 @@ import { IEncaissementCaisseAnnule } from '@/models/EncaissementCaisseAnnule';
 import { IFacturation } from '@/models/Facturation';
 import { IConsultation } from '@/models/consultation';
 import { IPatient } from '@/models/patient';
+import { nomCaissierServeur, requireSessionCaisse } from '@/lib/sessionCaisseService';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,12 @@ export async function POST(req: NextRequest) {
   const tenantFilter = getTenantFilter(context);
   const body = await req.json();
   try {
+    // Sessions de caisse : exige une session ouverte si le flag entreprise est actif
+    const { session, error: sessionError } = await requireSessionCaisse(context);
+    if (sessionError) return sessionError;
+    const caissiereServeur = session?.caissiere;
+    const sessionCaisseId = session?._id ? String(session._id) : undefined;
+
     // Logique WinDev : vérifier le type et actualiser en conséquence
     let nMoncompteur = 1;
     let gnDejapaye = 0;
@@ -55,7 +62,8 @@ export async function POST(req: NextRequest) {
           Designation: consultation.designationC,
           Restapayer: -montantClient,
           Medecin: consultation.Medecin,
-          Utilisateur: body.Utilisateur || 'Utilisateur',
+          Utilisateur: caissiereServeur || body.Utilisateur || 'Utilisateur',
+          sessionCaisseId,
           IDCONSULTATION: String(consultation._id),
           DateEncaissement: new Date(),
           Montantencaisse: montantClient,
@@ -115,7 +123,8 @@ export async function POST(req: NextRequest) {
           Designation: facturation.Designationtypeacte,
           Restapayer: -montantEncaisse,
           Medecin: facturation.NomMed,
-          Utilisateur: body.Utilisateur || 'Utilisateur',
+          Utilisateur: caissiereServeur || body.Utilisateur || 'Utilisateur',
+          sessionCaisseId,
           IDFACTURATION: String(facturation._id),
           DateEncaissement: new Date(),
           Montantencaisse: montantEncaisse,
@@ -283,7 +292,7 @@ export async function PATCH(request: NextRequest) {
       encaissement.StatutOrdonner = 1;
       encaissement.StatutAnnulation = 'refusee';
     } else {
-      encaissement.annulationOrdonnepar = body?.utilisateur || 'Utilisateur inconnu';
+      encaissement.annulationOrdonnepar = await nomCaissierServeur(context);
       encaissement.AnnulationOrdonneLe = new Date();
       encaissement.Ordonnerlannulation = true;
       encaissement.StatutOrdonner = 1;
@@ -341,6 +350,13 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Encaissement introuvable' }, { status: 404 });
     }
 
+    // Le remboursement sort physiquement du tiroir : il est imputé à la
+    // session ouverte de la caissière qui l'exécute (même si l'encaissement
+    // d'origine datait d'une session précédente).
+    const { session, error: sessionError } = await requireSessionCaisse(context);
+    if (sessionError) return sessionError;
+    const rembourseur = await nomCaissierServeur(context);
+
     const annuler = new EncaissementCaisseAnnule({
       DatePrest: encaissement.DatePrest,
       Patient: encaissement.Patient,
@@ -361,10 +377,11 @@ export async function DELETE(request: NextRequest) {
       restapayerBilan: encaissement.restapayerBilan,
       TotalapayerPatient: encaissement.TotalapayerPatient,
       Annulerle: new Date(),
-      AnnulerPar: body?.utilisateur || 'Utilisateur inconnu',
+      AnnulerPar: rembourseur,
+      sessionCaisseId: session?._id ? String(session._id) : undefined,
       motifAnnulation: body?.motifAnnulation || 'Annulé depuis Liste encaissement',
       AnnulationOrdonneLe: new Date(),
-      annulationOrdonnepar: body?.utilisateur || 'Utilisateur inconnu',
+      annulationOrdonnepar: rembourseur,
       entrepriseId: encaissement.entrepriseId
     });
 

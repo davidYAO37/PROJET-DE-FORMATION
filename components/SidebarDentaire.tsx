@@ -6,6 +6,7 @@ import AutresServicesLinks from '@/components/AutresServicesLinks';
 import { useState, useEffect } from 'react';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 
 const menu = [
   { label: 'Tableau de bord', path: '/pages/servicedentaire/tdentaire', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
@@ -14,7 +15,7 @@ const menu = [
 
 export default function SidebarDentaire() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [showModifierMotDePasseModal, setShowModifierMotDePasseModal] = useState(false);
   const [user, setUser] = useState('');
 
@@ -25,23 +26,14 @@ export default function SidebarDentaire() {
 
   return (
     <>
-      {/* Bouton burger visible sur mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
 
-      {/* Overlay mobile */}
-      {open && <div className="sidebar-overlay-medical d-lg-none" onClick={() => setOpen(false)}></div>}
-
-      <div
-        className={`sidebar-medical bg-white shadow-sm${open ? ' open' : ''}`}
-        style={{ width: open ? '200px' : '80px', minHeight: '100vh', transition: 'width 0.3s' }}
+      <SidebarAside
+        open={open}
+        onRequestClose={close}
+        className="bg-white shadow-sm sidebar-collapsible"
+        style={{ width: open ? '200px' : '80px', minHeight: '100vh' }}
       >
       <div className="d-flex align-items-center justify-content-between p-3 border-bottom">
         {open && <span className="fw-bold text-primary">Dentaire</span>}
@@ -71,7 +63,7 @@ export default function SidebarDentaire() {
         <div className="p-3 border-top mt-auto small text-muted">{user}</div>
       )}
       <ModifierMotDePasseModal show={showModifierMotDePasseModal} onHide={() => setShowModifierMotDePasseModal(false)} />
-      </div>
+      </SidebarAside>
     </>
   );
 }

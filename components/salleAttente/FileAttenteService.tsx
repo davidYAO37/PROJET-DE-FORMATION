@@ -62,9 +62,11 @@ function nomMedecin(m: Medecin): string {
 export default function FileAttenteService({
   services,
   peutCreer = false,
+  titre = "Appel patients — salle d'attente",
 }: {
   services: ServiceFile[];
   peutCreer?: boolean;
+  titre?: string;
 }) {
   const cleServices = services.join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -301,7 +303,8 @@ export default function FileAttenteService({
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h4 className="mb-0">
-          <i className="bi bi-megaphone-fill me-2 text-primary"></i>Appel patients — salle d&apos;attente
+          <i className="bi bi-megaphone-fill me-2 text-primary"></i>
+          {titre}
         </h4>
         {peutCreer && (
           <Button variant="success" size="sm" onClick={() => setFormOuvert(true)}>

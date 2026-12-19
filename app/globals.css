@@ -156,16 +156,16 @@
    Sidebar Responsive
    ============================= */
 
-/* Bouton burger (mobile) */
+/* Bouton burger (mobile) — reste au-dessus du tiroir et se transforme en croix */
 .sidebar-burger-medical {
   position: fixed;
-  top: 18px;
-  left: 18px;
-  z-index: 1201;
+  top: 16px;
+  left: 16px;
+  z-index: 1300;
   background: #fff;
   border: none;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px #0d6efd22;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px #0d6efd2e;
   width: 44px;
   height: 44px;
   display: flex;
@@ -174,30 +174,59 @@
   align-items: center;
   gap: 5px;
   cursor: pointer;
+  transition: box-shadow 0.25s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sidebar-burger-medical:hover {
+  box-shadow: 0 4px 16px #0d6efd40;
+}
+.sidebar-burger-medical:active {
+  transform: scale(0.94);
+}
+.sidebar-burger-medical:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
 }
 .sidebar-burger-bar {
-  width: 26px;
-  height: 4px;
+  width: 22px;
+  height: 3px;
   background: #0d6efd;
   border-radius: 2px;
   display: block;
+  transition: transform 0.32s cubic-bezier(.32,.72,0,1), opacity 0.2s ease;
+}
+.sidebar-burger-medical.is-open .sidebar-burger-bar:nth-child(1) {
+  transform: translateY(8px) rotate(45deg);
+}
+.sidebar-burger-medical.is-open .sidebar-burger-bar:nth-child(2) {
+  transform: scaleX(0.2);
+  opacity: 0;
+}
+.sidebar-burger-medical.is-open .sidebar-burger-bar:nth-child(3) {
+  transform: translateY(-8px) rotate(-45deg);
 }
 
-/* Overlay foncé sur mobile */
+/* Voile foncé mobile — toujours monté, animé en fondu */
 .sidebar-overlay-medical {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: #0f172a99;
+  inset: 0;
+  background: #0f172a73;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 1200;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
+.sidebar-overlay-medical.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.3s ease;
 }
 
 /* Sidebar responsive */
-.sidebar-medical {
-  transition: transform 0.3s cubic-bezier(.4,0,.2,1), box-shadow 0.3s;
-}
 @media (max-width: 991.98px) {
   .sidebar-medical {
     position: fixed;
@@ -205,17 +234,19 @@
     left: 0;
     height: 100vh;
     z-index: 1202;
-    transform: translateX(-110%);
+    transform: translateX(-105%);
+    visibility: hidden;
     box-shadow: none;
     pointer-events: none;
+    will-change: transform;
+    transition: transform 0.32s cubic-bezier(.32,.72,0,1), box-shadow 0.32s ease, visibility 0s linear 0.32s;
   }
   .sidebar-medical.open {
     transform: translateX(0);
-    box-shadow: 2px 0 24px #0d6efd33;
+    visibility: visible;
+    box-shadow: 4px 0 32px #0d6efd40;
     pointer-events: auto;
-  }
-  .sidebar-overlay-medical {
-    pointer-events: none;
+    transition: transform 0.32s cubic-bezier(.32,.72,0,1), box-shadow 0.32s ease;
   }
 }
 @media (min-width: 992px) {
@@ -226,6 +257,19 @@
     position: static;
     transform: none !important;
     box-shadow: 2px 0 16px #0d6efd11;
+  }
+}
+
+/* Variante repliable : la largeur est animée en plus du glissement mobile */
+.sidebar-collapsible {
+  transition: width 0.3s ease;
+}
+@media (max-width: 991.98px) {
+  .sidebar-collapsible {
+    transition: width 0.3s ease, transform 0.32s cubic-bezier(.32,.72,0,1), box-shadow 0.32s ease, visibility 0s linear 0.32s;
+  }
+  .sidebar-collapsible.open {
+    transition: width 0.3s ease, transform 0.32s cubic-bezier(.32,.72,0,1), box-shadow 0.32s ease;
   }
 }
 /* =============================
@@ -269,6 +313,16 @@
   border-top: 2px solid #e0e7ff;
   width: 80%;
   margin: 0 auto 18px auto;
+}
+
+/* En-tête de section dans les menus */
+.sidebar-section-medical {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #64748b;
+  margin: 14px 10px 4px;
 }
 
 /* Lien du menu */
@@ -401,12 +455,14 @@ body {
   margin: 0;
   font-family: Arial, sans-serif;
 }
-/* Ajoute un effet fluide pour le sidebar */
-.sidebar-menu {
-  transition: all 0.3s ease-in-out;
-  z-index: 1000;
-  overflow-y: auto;
-  max-height: 100vh;
+/* Respecte la préférence de mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-medical,
+  .sidebar-overlay-medical,
+  .sidebar-burger-medical,
+  .sidebar-burger-bar {
+    transition-duration: 0.01ms !important;
+  }
 }
 .login-background {
   background-image: url('/images/auth.jpg');

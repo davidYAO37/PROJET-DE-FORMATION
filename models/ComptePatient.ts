@@ -11,6 +11,7 @@ export interface IComptePatient extends Document {
     IDPARTIENT?: mongoose.Types.ObjectId;
     RecuPar?: string;
     MotifCompte?: string;
+    sessionCaisseId?: string;
     entrepriseId?: string;
 }
 
@@ -23,6 +24,7 @@ const ComptePatientSchema: Schema = new Schema({
     IDPARTIENT: { type: Schema.Types.ObjectId, ref: "Patient", required: true },
     RecuPar: { type: String, maxlength: 100 },
     MotifCompte: { type: String, maxlength: 255 },
+    sessionCaisseId: { type: String },
     entrepriseId: { type: String },
 });
 

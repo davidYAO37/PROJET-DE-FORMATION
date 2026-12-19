@@ -47,6 +47,11 @@ const SignupForm = () => {
   const [blockingUser, setBlockingUser] = useState<any | null>(null);
   const [blockMessage, setBlockMessage] = useState("");
   const [showBlockModal, setShowBlockModal] = useState(false);
+  const [resettingUser, setResettingUser] = useState<any | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
+  const [showResetModal, setShowResetModal] = useState(false);
   const { hasModule, modules } = useLicenceModules();
   // Ne garder que les codes connus du catalogue ; si la licence ne contient
   // aucun code valide, on retombe sur "tous les modules" (comme le serveur).
@@ -368,6 +373,59 @@ const SignupForm = () => {
       } else {
         setUnlockMessage("❌ Une erreur s'est produite lors du déblocage.");
       }
+    }
+  };
+
+  // Réinitialiser le mot de passe d'un utilisateur (admin)
+  const handleResetPasswordUser = (user: any) => {
+    setResettingUser(user);
+    setResetPasswordValue("");
+    setResetPasswordConfirm("");
+    setResetMessage("");
+    setShowResetModal(true);
+  };
+
+  const handleCancelReset = () => {
+    setResettingUser(null);
+    setResetPasswordValue("");
+    setResetPasswordConfirm("");
+    setResetMessage("");
+    setShowResetModal(false);
+  };
+
+  const handleConfirmReset = async () => {
+    if (!resettingUser) return;
+
+    // Mêmes règles que le serveur (/api/update-password)
+    if (resetPasswordValue.length < 6) {
+      setResetMessage("❌ Le mot de passe doit contenir au moins 6 caractères.");
+      return;
+    }
+    if (!/[A-Z]/.test(resetPasswordValue) || !/[a-z]/.test(resetPasswordValue) || !/\d/.test(resetPasswordValue)) {
+      setResetMessage("❌ Le mot de passe doit contenir au moins une majuscule, une minuscule et un chiffre.");
+      return;
+    }
+    if (resetPasswordValue !== resetPasswordConfirm) {
+      setResetMessage("❌ Les mots de passe ne correspondent pas.");
+      return;
+    }
+
+    setResetMessage("Réinitialisation en cours...");
+
+    try {
+      const response = await axios.post("/api/update-password", {
+        email: resettingUser.email,
+        newPassword: resetPasswordValue,
+      });
+
+      if (response.status === 200) {
+        setResetMessage("✅ Mot de passe réinitialisé avec succès !");
+        setTimeout(() => {
+          handleCancelReset();
+        }, 2000);
+      }
+    } catch (error: any) {
+      setResetMessage("❌ " + (error.response?.data?.message || "Une erreur s'est produite lors de la réinitialisation."));
     }
   };
 
@@ -745,6 +803,18 @@ const SignupForm = () => {
                                 <i className="bi bi-unlock"></i>
                               </button>
                             )}
+                            <button
+                              className="btn btn-sm btn-outline-info me-1"
+                              onClick={() => handleResetPasswordUser(user)}
+                              title="Réinitialiser le mot de passe"
+                              disabled={!user._id || user._id === "undefined"}
+                              style={{
+                                opacity: (!user._id || user._id === "undefined") ? 0.5 : 1,
+                                cursor: (!user._id || user._id === "undefined") ? 'not-allowed' : 'pointer'
+                              }}
+                            >
+                              <i className="bi bi-key"></i>
+                            </button>
                             <button
                               className="btn btn-sm btn-outline-danger"
                               onClick={() => handleDeleteUser(user)}
@@ -1151,6 +1221,98 @@ const SignupForm = () => {
                 <Button
                   variant="success"
                   onClick={handleCancelUnlock}
+                >
+                  <i className="bi bi-check me-1"></i>
+                  OK
+                </Button>
+              )}
+            </Modal.Footer>
+          </Modal>
+
+          {/* Modal de réinitialisation du mot de passe */}
+          <Modal
+ show={showResetModal}
+ onHide={handleCancelReset}
+ centered backdrop="static" keyboard={false}>
+            <Modal.Header closeButton>
+              <Modal.Title>
+                <i className="bi bi-key text-info me-2"></i>
+                Réinitialiser le mot de passe
+              </Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              {resetMessage && (
+                <div className={`alert ${resetMessage.includes('✅') ? 'alert-success' : 'alert-info'} mb-3`}>
+                  {resetMessage}
+                </div>
+              )}
+
+              {!resetMessage.includes('✅') && (
+                <>
+                  <div className="alert alert-info d-flex align-items-center">
+                    <i className="bi bi-info-circle-fill me-2"></i>
+                    <div>
+                      <strong>Réinitialisation</strong> : définissez un nouveau mot de passe pour cet utilisateur.
+                    </div>
+                  </div>
+
+                  <div className="bg-light p-3 rounded mb-3">
+                    <strong>{resettingUser?.nom} {resettingUser?.prenom}</strong><br />
+                    <small className="text-muted">{resettingUser?.email}</small><br />
+                    <span className="badge bg-primary">{resettingUser?.type}</span>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label">Nouveau mot de passe</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      placeholder="Nouveau mot de passe"
+                      value={resetPasswordValue}
+                      onChange={(e) => setResetPasswordValue(e.target.value)}
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label">Confirmer le mot de passe</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      placeholder="Confirmer le mot de passe"
+                      value={resetPasswordConfirm}
+                      onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                      autoComplete="new-password"
+                    />
+                  </div>
+
+                  <p className="text-muted small mb-0">
+                    Minimum 6 caractères, avec au moins une majuscule, une minuscule et un chiffre.
+                    Communiquez ce mot de passe à l'utilisateur : il pourra le changer ensuite.
+                  </p>
+                </>
+              )}
+            </Modal.Body>
+            <Modal.Footer>
+              {!resetMessage.includes('✅') ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={handleCancelReset}
+                  >
+                    Annuler
+                  </Button>
+                  <Button
+                    variant="info"
+                    onClick={handleConfirmReset}
+                  >
+                    <i className="bi bi-key me-1"></i>
+                    Réinitialiser
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="success"
+                  onClick={handleCancelReset}
                 >
                   <i className="bi bi-check me-1"></i>
                   OK

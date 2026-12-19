@@ -15,23 +15,67 @@ import DisponibiliteMedecinModal from './DisponibiliteMedecinModal';
 import ModalPointSaisieAccueil from './ModalPointSaisieAccueil';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useAuthUser } from '@/hooks/useAuthUser';
 import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
-const menu = [
-  { label: 'Tableau de bord', path: '/pages/serviceaccueil/tpatient', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
-  { label: 'Accueil Patient', path: '/pages/serviceaccueil/patient', icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
-  { label: 'Transférer un patient', path: '#', isModal: true, icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
-  { label: 'Salle d\'attente', path: '#', isModal: true, icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
-  { label: 'Constantes', path: '/constantes', icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
-  { label: 'Statistiques', path: '/pages/serviceaccueil/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
-  { label: 'Planning Médecin', path: '#', isModal: true, icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
-  { label: 'Disponibilité Médecin', path: '#', isModal: true, icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
-  { label: 'Statistiques RDV', path: '/pages/statistiques-rendezvous', icon: <i className="bi bi-calendar-event-fill me-2 text-info"></i> },
-  { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels', icon: <i className="bi bi-clipboard2-data me-2 text-warning"></i> },
- // { label: 'Gestion Rendez-Vous', path: '/rendez-vous', icon: <i className="bi bi-clock-fill me-2 text-info"></i> },
-  { label: 'Point de saisie', path: '#', isModal: true, icon: <i className="bi bi-pencil-square me-2 text-secondary"></i> },
-  { label: 'Guide d\'utilisation', path: '/pages/serviceaccueil/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-  { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+type MenuAction = 'transfert' | 'salleAttente' | 'constantes' | 'planning' | 'disponibilite' | 'pointSaisie' | 'motdepasse';
+
+interface Item {
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+  isModal?: boolean;
+  action?: MenuAction;
+  cle?: 'appelPatients';
+}
+
+// Regroupement par parcours métier : accueil → orientation → planning →
+// saisie → pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+  {
+    titre: 'Accueil',
+    items: [
+      { label: 'Tableau de bord',  path: '/pages/serviceaccueil/tpatient',        icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
+      { label: 'Accueil Patient',  path: '/pages/serviceaccueil/patient',         icon: <i className="bi bi-house-door-fill me-2 text-success"></i> },
+      { label: 'Salle d\'attente', path: '#', isModal: true, action: 'salleAttente', icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
+      { label: 'Appel patients',   path: '/pages/serviceaccueil/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+    ],
+  },
+  {
+    titre: 'Patients',
+    items: [
+      { label: 'Transférer un patient', path: '#', isModal: true, action: 'transfert', icon: <i className="bi bi-arrow-right-circle-fill me-2 text-info"></i> },
+      { label: 'Constantes',            path: '#', isModal: true, action: 'constantes', icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
+    ],
+  },
+  {
+    titre: 'Planning',
+    items: [
+      { label: 'Planning Médecin',       path: '#', isModal: true, action: 'planning',      icon: <i className="bi bi-calendar-fill me-2 text-primary"></i> },
+      { label: 'Disponibilité Médecin',  path: '#', isModal: true, action: 'disponibilite', icon: <i className="bi bi-calendar2-check-fill me-2 text-success"></i> },
+      { label: 'Statistiques RDV',       path: '/pages/statistiques-rendezvous',            icon: <i className="bi bi-calendar-event-fill me-2 text-info"></i> },
+    ],
+  },
+  {
+    titre: 'Saisie',
+    items: [
+      { label: 'Point de saisie', path: '#', isModal: true, action: 'pointSaisie', icon: <i className="bi bi-pencil-square me-2 text-secondary"></i> },
+    ],
+  },
+  {
+    titre: 'Pilotage',
+    items: [
+      { label: 'Statistiques',             path: '/pages/serviceaccueil/statistiques',          icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
+      { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels',      icon: <i className="bi bi-clipboard2-data me-2 text-warning"></i> },
+    ],
+  },
+  {
+    titre: 'Outils',
+    items: [
+      { label: 'Guide d\'utilisation', path: '/pages/serviceaccueil/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+      { label: 'Mot de passe',         path: '#', isModal: true, action: 'motdepasse', icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+    ],
+  },
 ];
 
 export default function Sidebaracceuil() {
@@ -39,7 +83,7 @@ export default function Sidebaracceuil() {
   const router = useRouter();
   const { user: authUser } = useAuthUser();
   const salleAttenteVisible = useSalleAttenteAcces();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [showTransfertModal, setShowTransfertModal] = useState(false);
   const [showSalleAttenteModal, setShowSalleAttenteModal] = useState(false);
   const [showSalleConstanteModal, setShowSalleConstanteModal] = useState(false);
@@ -59,61 +103,16 @@ export default function Sidebaracceuil() {
   // Ferme la sidebar quand on clique sur un lien (mobile)
   const handleLinkClick = () => setOpen(false);
 
-  // Ouvre le modal de transfert
-  const handleTransfertClick = (e: React.MouseEvent) => {
+  const handleActionClick = (e: React.MouseEvent, action?: MenuAction) => {
     e.preventDefault();
-    setShowTransfertModal(true);
     setOpen(false);
-  };
-
-  // Ouvre le modal de salle d'attente
-  const handleSalleAttenteClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    console.log('Salle d\'attente clicked'); // Debug log
-    setShowSalleAttenteModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de saisie des constantes
-  const handleSalleConstanteClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowSalleConstanteModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de modification du mot de passe
-  const handleMotDePasseClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowModifierMotDePasseModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de liste des plannings
-  const handleListePlanningClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowListePlanningModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de disponibilité médecin
-  const handleDisponibiliteClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowDisponibiliteModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de planning médecin
-  const handlePlanningClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowPlanningModal(true);
-    setOpen(false);
-  };
-
-  // Ouvre le modal de point de saisie
-  const handlePointSaisieClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowPointSaisieModal(true);
-    setOpen(false);
+    if (action === 'transfert') setShowTransfertModal(true);
+    else if (action === 'salleAttente') setShowSalleAttenteModal(true);
+    else if (action === 'constantes') setShowSalleConstanteModal(true);
+    else if (action === 'planning') setShowListePlanningModal(true);
+    else if (action === 'disponibilite') setShowDisponibiliteModal(true);
+    else if (action === 'pointSaisie') setShowPointSaisieModal(true);
+    else if (action === 'motdepasse') setShowModifierMotDePasseModal(true);
   };
 
   const handleLogout = () => {
@@ -123,21 +122,9 @@ export default function Sidebaracceuil() {
 
   return (
     <>
-      {/* Bouton burger visible sur mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
-
-      {/* Overlay mobile */}
-      {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-      <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         {/* Logo médical moderne */}
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -169,46 +156,37 @@ export default function Sidebaracceuil() {
         )}
         <SidebarBlockOverlay module="accueil">
         <Nav className="flex-column px-3">
-          {menu.map((item, index) => (
-            <Nav.Item key={index} className="mb-2">
-              {item.label === 'Constantes' ? (
-                <a
-                  href="#"
-                  className="sidebar-link-medical d-flex align-items-center"
-                  onClick={handleSalleConstanteClick}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </a>
-              ) : item.isModal ? (
-                <a
-                  href="#"
-                  className="sidebar-link-medical d-flex align-items-center"
-                  onClick={item.label === 'Transférer un patient' ? handleTransfertClick : item.label === 'Salle d\'attente' ? handleSalleAttenteClick : item.label === 'Mot de passe' ? handleMotDePasseClick : item.label === 'Planning Médecin' ? handleListePlanningClick : item.label === 'Disponibilité Médecin' ? handleDisponibiliteClick : item.label === 'Point de saisie' ? handlePointSaisieClick : undefined}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </a>
-              ) : (
-                <Link
-                  href={item.path}
-                  className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
-                  onClick={handleLinkClick}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </Link>
-              )}
-            </Nav.Item>
+          {sections.map((section) => (
+            <div key={section.titre}>
+              <div className="sidebar-section-medical">{section.titre}</div>
+              {section.items.map((item) => {
+                if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                return (
+                  <Nav.Item key={item.label} className="mb-1">
+                    {item.isModal ? (
+                      <a
+                        href="#"
+                        className="sidebar-link-medical d-flex align-items-center"
+                        onClick={(e) => handleActionClick(e, item.action)}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.path}
+                        className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </Link>
+                    )}
+                  </Nav.Item>
+                );
+              })}
+            </div>
           ))}
-          {salleAttenteVisible && (
-            <Nav.Item className="mb-2">
-              <Link href="/pages/serviceaccueil/salle-attente" className="sidebar-link-medical d-flex align-items-center">
-                <i className="bi bi-megaphone-fill me-2 text-warning"></i>
-                <span>Appel patients</span>
-              </Link>
-            </Nav.Item>
-          )}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
             <AutresServicesLinks current={["accueil"]} />
@@ -225,7 +203,7 @@ export default function Sidebaracceuil() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       {/* Modal de transfert de patient */}
       <TransfertPatientModal

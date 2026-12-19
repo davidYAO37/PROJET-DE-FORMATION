@@ -33,6 +33,7 @@ export default function ModifierEntreprise({
   const [cleConnect, setCleConnect] = useState("");
   const [gestionIntrants, setGestionIntrants] = useState(false);
   const [suiviTempsReel, setSuiviTempsReel] = useState(false);
+  const [caisseSessions, setCaisseSessions] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -64,6 +65,7 @@ export default function ModifierEntreprise({
       setCleConnect(entreprise?.cleConnect ?? "");
       setGestionIntrants(entreprise?.gestionIntrants === true);
       setSuiviTempsReel(entreprise?.suiviTempsReel === true);
+      setCaisseSessions(entreprise?.caisseSessions === true);
 
       // Configurer le preview du logo existant
       if (entreprise.LogoE) {
@@ -104,6 +106,7 @@ export default function ModifierEntreprise({
       formData.append("cleConnect", cleConnect);
       formData.append("gestionIntrants", String(gestionIntrants));
       formData.append("suiviTempsReel", String(suiviTempsReel));
+      formData.append("caisseSessions", String(caisseSessions));
 
       // Ajouter le fichier seulement si un nouveau fichier est sélectionné
       if (LogoEFile) {
@@ -299,6 +302,22 @@ export default function ModifierEntreprise({
                           Activé = l&apos;entreprise peut utiliser le tableau de bord temps réel.
                           L&apos;admin du tenant consent ensuite en choisissant les services
                           suivis (chaque changement est tracé).
+                        </Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={12}>
+                      <Form.Group className="mb-3">
+                        <Form.Check
+                          type="switch"
+                          id="caisse-sessions-switch-edit"
+                          label="Exiger des sessions de caisse pour les encaissements"
+                          checked={caisseSessions}
+                          onChange={(e) => setCaisseSessions(e.target.checked)}
+                        />
+                        <Form.Text className="text-muted">
+                          Activé = chaque caissier (équipe jour/nuit) doit ouvrir sa session de
+                          caisse avant d&apos;encaisser, et la fermer en fin de poste avec
+                          comptage des espèces et écart contrôlé.
                         </Form.Text>
                       </Form.Group>
                     </Col>

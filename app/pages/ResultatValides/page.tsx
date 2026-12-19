@@ -7,8 +7,13 @@ import { ArrowCounterclockwise, CheckCircle, FileEarmark, Funnel, Person, Printe
 import BoutonAppel, { SelecteurPoste, posteCourant } from "@/components/salleAttente/BoutonAppel";
 import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtatsAppel";
 import type { ServiceFile } from "@/lib/salleAttente";
+import { useAuthUser } from "@/hooks/useAuthUser";
 
 export default function ListeResultatValides({ serviceAppel = "biologiste" }: { serviceAppel?: ServiceFile }) {
+  // Le renvoi du résultat au laboratoire exige l'action laboratoire_saisie.
+  const { user } = useAuthUser();
+  const userActions = user?.permissions?.actions || [];
+  const canSaisie = userActions.includes("*") || userActions.includes("laboratoire_saisie");
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [resultats, setResultats] = useState<any[]>([]);
@@ -358,7 +363,7 @@ export default function ListeResultatValides({ serviceAppel = "biologiste" }: { 
                                 </Dropdown.Item>
                               </Dropdown.Menu>
                             </Dropdown>
-                            {!remis && (
+                            {!remis && canSaisie && (
                               <Button variant="outline-danger" size="sm" disabled={renvoiId === itemId} onClick={() => handleRenvoyerResultat(itemId)}>
                                 {renvoiId === itemId ? <Spinner animation="border" size="sm" /> : <><Send className="me-1" /> Renvoyer</>}
                               </Button>

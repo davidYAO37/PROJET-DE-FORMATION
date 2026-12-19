@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { Modal, Button, Form, Row, Col, Table, Spinner, Badge, Alert } from 'react-bootstrap';
-import { FaHeartbeat, FaSave, FaHistory, FaEdit, FaPlus, FaTrash } from 'react-icons/fa';
+import { FaHeartbeat, FaSave, FaHistory, FaEdit, FaPlus, FaTrash, FaPrint } from 'react-icons/fa';
+import { useEntreprise } from '@/hooks/useEntreprise';
+import { createPrintWindowA4, generatePrintHeader, generatePrintFooter } from '@/utils/printRecu';
 
 interface SelectedHospit {
   _id?: string;
@@ -86,6 +88,7 @@ export default function ConstantesVitalesModal({
   codePrestation,
   selectedHospit,
 }: ConstantesVitalesModalProps) {
+  const { entreprise } = useEntreprise();
   const [userName, setUserName] = useState('');
 
   useEffect(() => {
@@ -273,6 +276,44 @@ export default function ConstantesVitalesModal({
   };
 
   const title = observationId ? 'Modifier la fiche' : 'Nouvelle fiche';
+
+  const esc = (v?: string) =>
+    (v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  const imprimerReleve = () => {
+    const lignes = historique.map(obs => `
+      <tr>
+        <td>${formatDateDisplay(obs.Date || obs.createdAt)}</td>
+        <td>${esc(obs.Heure)}</td>
+        <td>${obs.Temperature ? `${esc(obs.Temperature)}°C` : '—'}</td>
+        <td>${esc(obs.Tension)}</td>
+        <td>${obs.Poids ? `${esc(obs.Poids)} kg` : '—'}</td>
+        <td>${obs.Pouls ? `${esc(obs.Pouls)} bpm` : '—'}</td>
+        <td>${obs.TailleCons ? `${esc(obs.TailleCons)} cm` : '—'}</td>
+        <td style="text-align:left">${esc(obs.ObservationC)}</td>
+        <td>${esc(obs.Intervenant)}</td>
+      </tr>`).join('');
+    const content = `
+      <h2 style="text-align:center;margin-bottom:15px">RELEVÉ DE CONSTANTES / OBSERVATIONS</h2>
+      <div class="info" style="border:1px solid #333;padding:10px;margin-bottom:15px">
+        <strong>Patient(e) :</strong> ${esc(getPatientName(patientNom, patientPrenoms))}
+        &nbsp;&nbsp;<strong>Dossier :</strong> ${esc(codeDossier || codeDossierLocal || '—')}
+        &nbsp;&nbsp;<strong>Édité le :</strong> ${new Date().toLocaleDateString('fr-FR')}
+      </div>
+      <table>
+        <thead><tr>
+          <th>Date</th><th>Heure</th><th>Temp.</th><th>Tension</th><th>Poids</th><th>Pouls</th><th>Taille</th><th>Observation</th><th>Intervenant</th>
+        </tr></thead>
+        <tbody>${lignes}</tbody>
+      </table>
+      <div style="margin-top:40px;text-align:right;font-size:12px;color:#555">
+        ${historique.length} relevé(s) — édition nominative et horodatée.
+      </div>`;
+    createPrintWindowA4(
+      `Relevé de constantes — ${getPatientName(patientNom, patientPrenoms)}`,
+      generatePrintHeader(entreprise), content, generatePrintFooter(entreprise)
+    );
+  };
 
   return (
     <Modal show={show} onHide={onHide} centered size="xl" backdrop="static" keyboard={false}>
@@ -536,6 +577,11 @@ export default function ConstantesVitalesModal({
               </div>
             )}
             <div className="text-end mt-2">
+              {historique.length > 0 && (
+                <Button variant="outline-dark" size="sm" onClick={imprimerReleve} className="me-2">
+                  <FaPrint className="me-1" />Imprimer le relevé
+                </Button>
+              )}
               <Button variant="secondary" onClick={onHide}>Fermer</Button>
             </div>
           </>

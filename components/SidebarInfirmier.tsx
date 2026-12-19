@@ -8,30 +8,72 @@ import { useState, useEffect } from 'react';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SalleAttenteModal from '@/app/pages/serviceaccueil/components/SalleAttenteModal';
 import SalleConstante from '@/app/pages/serviceaccueil/components/SalleConstante';
+import { useSalleAttenteAcces } from '@/hooks/useSalleAttenteAcces';
 import { useRouter } from 'next/navigation';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
+import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 
-const menu = [
-  { label: 'Tableau de bord',      path: '/pages/serviceinfirmier/tinfirmier',                    icon: <i className="bi bi-speedometer2 me-2 text-info"></i> },
-  { label: 'Liste des patients',   path: '/pages/serviceinfirmier/tinfirmier/patients',           icon: <i className="bi bi-people-fill me-2 text-primary"></i> },
-  { label: 'Patients hospitalisés', path: '/pages/serviceinfirmier/tinfirmier/patientsHospitalises', icon: <i className="bi bi-hospital me-2 text-warning"></i> },
-  { label: 'Salle d\'attente',    path: '#', isModal: true,                                      icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
-  { label: 'Constantes',           path: '#', isModal: true,                                      icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
-  { label: 'Statistiques',         path: '/pages/serviceinfirmier/statistiques',                  icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
-  { label: 'Statistiques RDV',     path: '/pages/statistiques-rendezvous',                       icon: <i className="bi bi-calendar-event-fill me-2 text-info"></i> },
-  { label: 'Guide d\'utilisation', path: '/pages/serviceinfirmier/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
-  { label: 'Mot de passe',         path: '#', isModal: true,                                      icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+type MenuAction = 'salleAttente' | 'constantes' | 'motdepasse';
+
+interface Item {
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+  isModal?: boolean;
+  action?: MenuAction;
+  badge?: 'hospitalises';
+  cle?: 'appelPatients';
+}
+
+// Regroupement par parcours métier : accueil → patients → soins → pilotage → outils.
+const sections: { titre: string; items: Item[] }[] = [
+  {
+    titre: 'Accueil',
+    items: [
+      { label: 'Tableau de bord',  path: '/pages/serviceinfirmier/tinfirmier',               icon: <i className="bi bi-speedometer2 me-2 text-info"></i> },
+      { label: 'Salle d\'attente', path: '#', isModal: true, action: 'salleAttente',         icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
+      { label: 'Appel patients',   path: '/pages/serviceinfirmier/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+    ],
+  },
+  {
+    titre: 'Patients',
+    items: [
+      { label: 'Liste des patients',    path: '/pages/serviceinfirmier/tinfirmier/patients',            icon: <i className="bi bi-people-fill me-2 text-primary"></i> },
+      { label: 'Patients hospitalisés', path: '/pages/serviceinfirmier/tinfirmier/patientsHospitalises', icon: <i className="bi bi-hospital me-2 text-warning"></i>, badge: 'hospitalises' },
+    ],
+  },
+  {
+    titre: 'Soins',
+    items: [
+      { label: 'Constantes', path: '#', isModal: true, action: 'constantes', icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i> },
+    ],
+  },
+  {
+    titre: 'Pilotage',
+    items: [
+      { label: 'Statistiques',     path: '/pages/serviceinfirmier/statistiques',  icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
+      { label: 'Statistiques RDV', path: '/pages/statistiques-rendezvous',        icon: <i className="bi bi-calendar-event-fill me-2 text-info"></i> },
+    ],
+  },
+  {
+    titre: 'Outils',
+    items: [
+      { label: 'Guide d\'utilisation', path: '/pages/serviceinfirmier/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },
+      { label: 'Mot de passe',         path: '#', isModal: true, action: 'motdepasse', icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
+    ],
+  },
 ];
 
 export default function SidebarInfirmier() {
   const pathname = usePathname();
   const router = useRouter();
-  const [open, setOpen]   = useState(false);
+  const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [user, setUser]   = useState('');
   const [showMotDePasseModal, setShowMotDePasseModal] = useState(false);
   const [showSalleAttenteModal, setShowSalleAttenteModal] = useState(false);
   const [showSalleConstanteModal, setShowSalleConstanteModal] = useState(false);
   const [patientsActifs, setPatientsActifs] = useState(0);
+  const salleAttenteVisible = useSalleAttenteAcces();
 
   useEffect(() => {
     const storedUser = localStorage.getItem('nom_utilisateur') || '';
@@ -46,22 +88,12 @@ export default function SidebarInfirmier() {
 
   const handleLinkClick = () => setOpen(false);
 
-  const handleMotDePasseClick = (e: React.MouseEvent) => {
+  const handleActionClick = (e: React.MouseEvent, action?: MenuAction) => {
     e.preventDefault();
-    setShowMotDePasseModal(true);
     setOpen(false);
-  };
-
-  const handleSalleAttenteClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowSalleAttenteModal(true);
-    setOpen(false);
-  };
-
-  const handleSalleConstanteClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setShowSalleConstanteModal(true);
-    setOpen(false);
+    if (action === 'salleAttente') setShowSalleAttenteModal(true);
+    else if (action === 'constantes') setShowSalleConstanteModal(true);
+    else if (action === 'motdepasse') setShowMotDePasseModal(true);
   };
 
   const handleLogout = () => {
@@ -71,20 +103,9 @@ export default function SidebarInfirmier() {
 
   return (
     <>
-      {/* Burger mobile */}
-      <button
-        className="sidebar-burger-medical d-lg-none"
-        aria-label="Ouvrir le menu"
-        onClick={() => setOpen(true)}
-      >
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-        <span className="sidebar-burger-bar"></span>
-      </button>
-
-      {open && <div className="sidebar-overlay-medical" onClick={() => setOpen(false)}></div>}
-
-      <aside className={`sidebar-medical${open ? ' open' : ''}`}>
+      <SidebarBurger open={open} onToggle={toggle} />
+      <SidebarOverlay open={open} onClose={close} />
+      <SidebarAside open={open} onRequestClose={close}>
         <div className="sidebar-logo-medical mb-4">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
             <rect x="20" y="8"  width="8"  height="32" rx="4" fill="#fff" />
@@ -112,31 +133,39 @@ export default function SidebarInfirmier() {
 
         <SidebarBlockOverlay module="infirmier">
         <Nav className="flex-column px-3">
-          {menu.map((item, index) => (
-            <Nav.Item key={index} className="mb-2">
-              {item.isModal ? (
-                <a
-                  href="#"
-                  className="sidebar-link-medical d-flex align-items-center"
-                  onClick={item.label === 'Salle d\'attente' ? handleSalleAttenteClick : item.label === 'Constantes' ? handleSalleConstanteClick : handleMotDePasseClick}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </a>
-              ) : (
-                <Link
-                  href={item.path}
-                  className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
-                  onClick={handleLinkClick}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.label === 'Patients hospitalisés' && patientsActifs > 0 && (
-                    <Badge bg="danger" pill className="ms-auto">{patientsActifs}</Badge>
-                  )}
-                </Link>
-              )}
-            </Nav.Item>
+          {sections.map((section) => (
+            <div key={section.titre}>
+              <div className="sidebar-section-medical">{section.titre}</div>
+              {section.items.map((item) => {
+                if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
+                return (
+                  <Nav.Item key={item.label} className="mb-1">
+                    {item.isModal ? (
+                      <a
+                        href="#"
+                        className="sidebar-link-medical d-flex align-items-center"
+                        onClick={(e) => handleActionClick(e, item.action)}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.path}
+                        className={`sidebar-link-medical d-flex align-items-center ${pathname === item.path ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                        {item.badge === 'hospitalises' && patientsActifs > 0 && (
+                          <Badge bg="danger" pill className="ms-auto">{patientsActifs}</Badge>
+                        )}
+                      </Link>
+                    )}
+                  </Nav.Item>
+                );
+              })}
+            </div>
           ))}
           <Nav.Item className="mb-2">
             <ParametrageEntryLink />
@@ -154,7 +183,7 @@ export default function SidebarInfirmier() {
             <span>Se déconnecter</span>
           </button>
         </div>
-      </aside>
+      </SidebarAside>
 
       <ModifierMotDePasseModal
         show={showMotDePasseModal}

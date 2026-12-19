@@ -4,7 +4,7 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { IResultatLignePrestation } from "@/models/resultatLignePrestation";
 import { ILignePrestation } from "@/models/lignePrestation";
 
-const ROLES = ["admin", "medecin", "accueil", "infirmier"];
+const ROLES = ["admin", "medecin", "accueil", "infirmier", "biologiste", "technicienlabo"];
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { context, response } = await withTenant(req, ROLES);
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const { context, response } = await withTenant(req, ROLES);
+    const { context, response } = await withTenant(req, ROLES, { actions: ["laboratoire_saisie"] });
     if (!context) return response;
     const ResultatLignePrestation = getTenantModel<IResultatLignePrestation>(context.connection, "ResultatLignePrestation");
     const LignePrestation = getTenantModel<ILignePrestation>(context.connection, "LignePrestation");

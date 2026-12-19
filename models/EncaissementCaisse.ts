@@ -29,6 +29,7 @@ export interface IEncaissementCaisse extends Document {
     Ordonnerlannulation?: boolean;
     StatutOrdonner?: number;
     StatutAnnulation?: 'en_cours' | 'refusee';
+    sessionCaisseId?: string;
     entrepriseId?: string;
 }
 
@@ -61,6 +62,7 @@ const EncaissementCaisseSchema: Schema = new Schema({
     Ordonnerlannulation: { type: Boolean, default: false },
     StatutOrdonner: { type: Number, default: 0 },
     StatutAnnulation: { type: String, enum: ['en_cours', 'refusee'] },
+    sessionCaisseId: { type: String },
     entrepriseId: { type: String },
 });
 export const EncaissementCaisse: Model<IEncaissementCaisse> = mongoose.models.EncaissementCaisse || mongoose.model<IEncaissementCaisse>('EncaissementCaisse', EncaissementCaisseSchema);

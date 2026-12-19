@@ -18,6 +18,7 @@ export interface ICaisse extends Document {
     IDOpération?: number;
     IDHonoraireMed?: Types.ObjectId;
     IDMEDECIN?: Types.ObjectId;
+    sessionCaisseId?: string;
     entrepriseId?: string;
 }
 
@@ -39,6 +40,7 @@ const CaisseSchema = new Schema<ICaisse>({
     IDOpération: { type: Number },
     IDHonoraireMed: { type: Schema.Types.ObjectId, ref: 'HonoraireMed' },
     IDMEDECIN: { type: Schema.Types.ObjectId, ref: 'Medecin' },
+    sessionCaisseId: { type: String },
     entrepriseId: { type: String },
 }, { timestamps: true });
 

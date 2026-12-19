@@ -49,6 +49,12 @@ export interface IEntreprise extends Document {
   suiviServices?: string[];
   suiviConsentement?: { par?: string; le?: Date };
 
+  // Sessions de caisse obligatoires : activable uniquement par le
+  // super-admin (opt-in entreprise). Quand actif, les routes qui
+  // enregistrent de l'argent exigent une session de caisse ouverte
+  // pour l'utilisateur courant (équipes jour/nuit).
+  caisseSessions?: boolean;
+
   // Licence
   licenceType?: LicenceType;
   licencePlan?: string;
@@ -109,6 +115,8 @@ const EntrepriseSchema = new Schema<IEntreprise>(
       par: { type: String, maxlength: 150 },
       le: { type: Date },
     },
+    // Opt-in : exige une session de caisse ouverte pour tout encaissement
+    caisseSessions: { type: Boolean, default: false },
 
     // Licence
     licenceType: {

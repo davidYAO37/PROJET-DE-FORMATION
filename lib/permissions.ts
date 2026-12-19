@@ -105,6 +105,21 @@ export const PERMISSION_ACTIONS = [
     modules: ["laboratoire", "biologiste"],
   },
   {
+    code: "laboratoire_reception",
+    label: "Réceptionner les échantillons au laboratoire",
+    modules: ["laboratoire", "biologiste"],
+  },
+  {
+    code: "laboratoire_saisie",
+    label: "Saisir et transmettre les résultats d'examens",
+    modules: ["laboratoire", "biologiste"],
+  },
+  {
+    code: "consultation_ajout",
+    label: "Créer une consultation ou une visite",
+    modules: ["accueil", "laboratoire", "biologiste", "medecin"],
+  },
+  {
     code: "gestion_utilisateurs",
     label: "Gérer les utilisateurs de l'entreprise",
     modules: [],
@@ -141,12 +156,37 @@ export const ROLE_SERVICES: Record<string, LicenceModuleCode[]> = {
 export const ROLE_ACTIONS: Record<string, string[]> = {
   admin: ["*"],
   adminsuper: ["*"],
+  // Réception et saisie des résultats au laboratoire : accordées par défaut à
+  // tous les rôles historiquement admis sur ces routes afin de ne pas créer de
+  // régression. Un admin peut ensuite retirer l'une des deux actions par
+  // utilisateur via les permissions personnalisées (ex. un technicien qui ne
+  // fait que réceptionner).
+  medecin: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
+  accueil: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
+  "accueil-caisse": ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
+  infirmier: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
+  sagefemme: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
+  caisse: ["consultation_ajout"],
+  comptable: ["consultation_ajout"],
+  facturation: ["consultation_ajout"],
   // Accès intrants par défaut (lecture + gestion) : ajustable utilisateur par
   // utilisateur via les permissions personnalisées. Reste soumis au flag
   // tenant gestionIntrants et aux services activés par l'admin
   // (intrantsServices).
-  biologiste: ["intrants_lecture", "intrants_gestion"],
-  technicienlabo: ["intrants_lecture", "intrants_gestion"],
+  biologiste: [
+    "intrants_lecture",
+    "intrants_gestion",
+    "laboratoire_reception",
+    "laboratoire_saisie",
+    "consultation_ajout",
+  ],
+  technicienlabo: [
+    "intrants_lecture",
+    "intrants_gestion",
+    "laboratoire_reception",
+    "laboratoire_saisie",
+    "consultation_ajout",
+  ],
 };
 
 /** Page d'accueil par service, pour la redirection après connexion. */
