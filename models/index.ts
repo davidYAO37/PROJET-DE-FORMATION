@@ -60,6 +60,7 @@ export * from './documentpatient';
 export * from './entreprise';
 export * from './examenHospit';
 export * from './factureAssur';
+export * from './factureAssurAnnule';
 export * from './factureRecap';
 export * from './familleActe';
 export * from './infirmier';
@@ -154,6 +155,7 @@ import './documentpatient';
 import './entreprise';
 import './examenHospit';
 import './factureAssur';
+import './factureAssurAnnule';
 import './factureRecap';
 import './familleActe';
 import './infirmier';
@@ -212,3 +214,10 @@ export * from './dentaire/PlanTraitementDentaire';
 
 import './dentaire/Odontogramme';
 import './dentaire/PlanTraitementDentaire';
+
+// --- Modèles du module Facture normalisée électronique (FNE) ---
+export * from './fne/FneParametres';
+export * from './fne/FneDocument';
+
+import './fne/FneParametres';
+import './fne/FneDocument';

@@ -4,6 +4,7 @@ import { Card, Row, Col, Button, Form, Spinner, Alert, Badge, Table, Modal } fro
 import { useParams, useRouter } from 'next/navigation';
 import { useEntreprise } from '@/hooks/useEntreprise';
 import { generatePrintHeader, generatePrintFooter, createPrintWindow } from '@/utils/printRecu';
+import QRCode from 'qrcode';
 
 interface Facture {
     _id: string;
@@ -76,12 +77,18 @@ export default function DetailFacturePage() {
     const [motifRemise, setMotifRemise] = useState('');
     const [montantRecu, setMontantRecu] = useState(0);
     const [observation, setObservation] = useState('');
+    const [fneInfo, setFneInfo] = useState<any>(null);
 
     useEffect(() => {
         if (!id) return;
         loadFacture();
         const user = localStorage.getItem('nom_utilisateur') || localStorage.getItem('userName') || '';
         setAnnulPar(user);
+        // État FNE silencieux (module absent ou facture non certifiée -> null).
+        fetch(`/api/fne/facture/${id}`, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => setFneInfo(d?.data || null))
+            .catch(() => setFneInfo(null));
     }, [id]);
 
     const loadFacture = async () => {
@@ -162,10 +169,36 @@ export default function DetailFacturePage() {
         }
     };
 
-    const handlePrint = () => {
+    const handlePrint = async () => {
         if (!facture) return;
         const header = generatePrintHeader(entreprise);
         const footer = generatePrintFooter(entreprise);
+
+        // Sticker FNE : si la facture est certifiée, on imprime le bloc
+        // (QR de vérification + référence officielle). Silencieux sinon.
+        let blocFne = '';
+        try {
+            const resFne = await fetch(`/api/fne/facture/${facture._id}`, { cache: 'no-store' });
+            const dataFne = resFne.ok ? await resFne.json() : null;
+            const fne = dataFne?.data;
+            if ((fne?.statut === 'certifiee' || fne?.statut === 'avoir_emis') && fne?.referenceFne) {
+                const qrDataUrl = fne.tokenQr
+                    ? await QRCode.toDataURL(fne.tokenQr, { margin: 1, width: 140 }).catch(() => '')
+                    : '';
+                blocFne = `
+                    <div style="margin-top:14px; border:1px dashed #888; border-radius:6px; padding:8px 10px; display:flex; align-items:center; gap:12px;">
+                        ${qrDataUrl ? `<img src="${qrDataUrl}" style="width:64px;height:64px;" />` : ''}
+                        <div style="font-size:10px;color:#444;line-height:1.5;">
+                            <strong style="text-transform:uppercase;">Facture normalisée électronique</strong><br/>
+                            Référence FNE : <strong>${fne.referenceFne}</strong><br/>
+                            Certifiée par la plateforme FNE — DGI${fne.certifieLe ? ` le ${new Date(fne.certifieLe).toLocaleDateString('fr-FR')}` : ''}.${fne.tokenQr ? ' Vérifiez via le QR code.' : ''}
+                            ${fne.statut === 'avoir_emis' ? '<br/><span style="color:#b91c1c;font-weight:bold;">AVOIR ÉMIS</span>' : ''}
+                        </div>
+                    </div>`;
+            }
+        } catch {
+            blocFne = '';
+        }
 
         const dateFacture = facture.DateFacturation
             ? new Date(facture.DateFacturation).toLocaleDateString('fr-FR')
@@ -239,6 +272,7 @@ export default function DetailFacturePage() {
                 </div>
                 <div style="font-size:11px;color:#555;">Saisi par : ${facture.FacturePar || facture.SaisiPar || '—'} &nbsp;|&nbsp; Heure : ${facture.Heure_Facturation || '—'}</div>
             </div>
+            ${blocFne}
             ${footer}
             </body></html>`;
 
@@ -278,6 +312,15 @@ export default function DetailFacturePage() {
                     <div style={{ color: '#fff', fontSize: '1.1rem', fontWeight: 800 }}>Détail Facture</div>
                     <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.75rem' }}>
                         {facture.Numfacture || facture.CodePrestation} — {facture.PatientP}
+                        {(fneInfo?.statut === 'certifiee' || fneInfo?.statut === 'avoir_emis') && fneInfo?.referenceFne && (
+                            <span style={{
+                                marginLeft: 8, background: 'rgba(255,255,255,0.18)', borderRadius: 12,
+                                padding: '2px 10px', fontSize: '0.7rem', fontWeight: 600,
+                            }}>
+                                <i className="bi bi-qr-code me-1"></i>FNE {fneInfo.referenceFne}
+                                {fneInfo.statut === 'avoir_emis' ? ' · avoir émis' : ''}
+                            </span>
+                        )}
                     </div>
                 </div>
                 <div className="d-flex gap-2">

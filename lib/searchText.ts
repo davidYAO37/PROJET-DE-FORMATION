@@ -18,6 +18,11 @@ const ACCENTS: Record<string, string> = {
   a: "aàáâãäå", c: "cç", e: "eèéêë", i: "iìíîï", n: "nñ", o: "oòóôõö", u: "uùúûü", y: "yýÿ",
 };
 
+/** Échappe les métacaractères regex d'une saisie utilisateur. */
+export function escapeRegExp(value: string): string {
+  return String(value ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** Expression régulière MongoDB insensible aux accents et à la casse pour un terme saisi. */
 export function accentInsensitiveRegex(term: string): RegExp {
   const pattern = normalizeText(term)

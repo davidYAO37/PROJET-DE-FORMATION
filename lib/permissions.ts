@@ -124,6 +124,16 @@ export const PERMISSION_ACTIONS = [
     label: "Gérer les utilisateurs de l'entreprise",
     modules: [],
   },
+  {
+    code: "fne_lecture",
+    label: "Consulter les factures normalisées (FNE)",
+    modules: ["comptabilite", "facturation", "caisse"],
+  },
+  {
+    code: "fne_gestion",
+    label: "Certifier les factures et émettre les avoirs FNE",
+    modules: ["comptabilite", "facturation"],
+  },
 ] as const;
 
 export type PermissionActionCode = (typeof PERMISSION_ACTIONS)[number]["code"];
@@ -166,9 +176,9 @@ export const ROLE_ACTIONS: Record<string, string[]> = {
   "accueil-caisse": ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
   infirmier: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
   sagefemme: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
-  caisse: ["consultation_ajout"],
-  comptable: ["consultation_ajout"],
-  facturation: ["consultation_ajout"],
+  caisse: ["consultation_ajout", "fne_lecture"],
+  comptable: ["consultation_ajout", "fne_lecture", "fne_gestion"],
+  facturation: ["consultation_ajout", "fne_lecture", "fne_gestion"],
   // Accès intrants par défaut (lecture + gestion) : ajustable utilisateur par
   // utilisateur via les permissions personnalisées. Reste soumis au flag
   // tenant gestionIntrants et aux services activés par l'admin

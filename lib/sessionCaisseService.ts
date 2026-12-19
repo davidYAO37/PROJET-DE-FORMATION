@@ -88,6 +88,12 @@ function filtreNom(nom: string) {
   return new RegExp(`^\\s*${tokens.join('\\s+')}\\s*$`, 'i');
 }
 
+/** Compare deux noms affichés en tolérant casse et espaces multiples/bords. */
+export function nomsEgaux(a?: string, b?: string): boolean {
+  if (!a?.trim() || !b?.trim()) return false;
+  return filtreNom(a).test(b);
+}
+
 /** Un mode de paiement est « espèces » s'il commence par esp (Espèce, Espèces, ESPECE…). */
 export function estModeEspeces(mode?: string): boolean {
   return /^esp/i.test((mode || '').trim());
@@ -176,6 +182,7 @@ export async function calculerTotauxSession(
     Caisse.find({
       AjouterParC: filtreNom(nom),
       dAteC: { $gte: jourDebut, $lte: jourFin },
+      annule: { $ne: true },
       ...tenantFilter,
     }).lean(),
     ComptePatient.find({

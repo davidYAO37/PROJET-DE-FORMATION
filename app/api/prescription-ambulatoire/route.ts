@@ -6,6 +6,7 @@ import { IPatientPrescription } from "@/models/PatientPrescription";
 import { IPatient } from "@/models/patient";
 import { IPharmacie } from "@/models/Pharmacie";
 import { ICompteur } from "@/models/compteur";
+import { nomCaissierServeur } from "@/lib/sessionCaisseService";
 
 // Ordonnance ambulatoire : prescription sans consultation ni hospitalisation,
 // facturée ensuite à la caisse comme toute prescription (StatuPrescriptionMedecin=2,
@@ -117,6 +118,7 @@ export async function POST(req: NextRequest) {
     const codePrestation = await prochainCode(Compteur, context.entrepriseId || "");
     const patientP = `${patient.Nom || ""} ${patient.Prenoms || ""}`.trim();
     const maintenant = new Date();
+    const nomServeur = await nomCaissierServeur(context);
 
     const prescription = await Prescription.create({
       Designation: "PHARMACIE",
@@ -124,7 +126,7 @@ export async function POST(req: NextRequest) {
       PatientP: patientP,
       IdPatient: patient._id,
       DatePres: maintenant,
-      SaisiPar: body.saisiPar || "",
+      SaisiPar: nomServeur,
       Rclinique: body.Rclinique || "",
       NomMed: body.saisiPar || "",
       Montanttotal: montantTotal,
@@ -139,7 +141,7 @@ export async function POST(req: NextRequest) {
       Payele: maintenant,
       Heure: maintenant.toTimeString().split(" ")[0],
       TotalapayerPatient: montantTotal,
-      Caissiere: body.saisiPar || "",
+      Caissiere: nomServeur,
       entrepriseId: context.entrepriseId,
     });
 

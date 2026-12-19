@@ -7,6 +7,7 @@ import { IFacturation } from '@/models/Facturation';
 import { IConsultation } from '@/models/consultation';
 import { IPatient } from '@/models/patient';
 import { nomCaissierServeur, requireSessionCaisse } from '@/lib/sessionCaisseService';
+import { accentInsensitiveRegex } from '@/lib/searchText';
 
 export const dynamic = 'force-dynamic';
 
@@ -199,7 +200,7 @@ export async function GET(request: NextRequest) {
     } else if (patient && patient.trim() !== '') {
       // Équivalent de : POUR TOUT ENCAISSEMENT_CAISSE AVEC Nompatient=SAI_SAISIE_PATIENT
       encaissements = await EncaissementCaisse.find({ 
-        Patient: { $regex: patient.trim(), $options: 'i' },
+        Patient: accentInsensitiveRegex(patient),
         ...tenantFilter
       }).sort({ DateEncaissement: -1 });
     } else if ((idConsultations && idConsultations.trim() !== '') || (idFacturations && idFacturations.trim() !== '')) {

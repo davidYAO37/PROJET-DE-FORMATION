@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IActeClinique } from "@/models/acteclinique";
 import { Entreprise, IEntreprise } from "@/models/entreprise";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        const acte = await ActeClinique.create(body);
+        const acte = await ActeClinique.create(corpsCreation(body, context));
         console.log("POST /api/actes - Acte créé avec succès:", acte._id);
         return NextResponse.json(acte);
     } catch (e: any) {

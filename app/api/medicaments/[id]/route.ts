@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { accesCatalogueMedicaments } from "@/lib/medicamentsAccess";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IPharmacie } from "@/models/Pharmacie";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien", "caisse"];
 
@@ -16,7 +17,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 
         // Mettre à jour l'Medicament
-        const updated = await Pharmacie.findByIdAndUpdate(id, body, { new: true });
+        const updated = await Pharmacie.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
         if (!updated) {
             return NextResponse.json({ error: "Medicament introuvable" }, { status: 404 });
         }

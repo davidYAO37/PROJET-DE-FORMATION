@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IFacturation } from "@/models/Facturation";
 import mongoose from "mongoose";
+import { accentInsensitiveRegex } from "@/lib/searchText";
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'facturation'];
 
@@ -28,11 +29,11 @@ export async function GET(req: NextRequest) {
         const query: any = {};
 
         if (codePrestation.trim()) {
-            query.CodePrestation = { $regex: codePrestation.trim(), $options: "i" };
+            query.CodePrestation = accentInsensitiveRegex(codePrestation);
         }
 
         if (patient.trim()) {
-            query.PatientP = { $regex: patient.trim(), $options: "i" };
+            query.PatientP = accentInsensitiveRegex(patient);
         }
 
         if (typefacture.trim()) {

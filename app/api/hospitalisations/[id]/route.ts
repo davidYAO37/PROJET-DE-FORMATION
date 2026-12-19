@@ -4,6 +4,7 @@ import { getTenantModel } from '@/lib/tenantModels';
 import { IExamenHospitalisation } from '@/models/examenHospit';
 import { ILit } from '@/models/lit';
 import { IChambre } from '@/models/chambre';
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 function ensurePopulateModels(connection: Parameters<typeof getTenantModel>[0]) {
   getTenantModel(connection, 'Patient');
@@ -111,7 +112,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     // Map body fields for ExamenHospitalisation
-    const updateData: Record<string, any> = { ...body };
+    const updateData: Record<string, any> = { ...corpsSecurise(body) };
     if (body.statut) {
       updateData.statutHospitalisation = body.statut;
       delete updateData.statut;

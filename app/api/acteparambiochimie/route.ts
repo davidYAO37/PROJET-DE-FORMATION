@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IActeParamBiochimie } from "@/models/acteParamBiochimie";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     try {
         const body = await req.json();
-        const nouvelActeParam = new ActeParamBiochimie(body);
+        const nouvelActeParam = new ActeParamBiochimie(corpsCreation(body, context));
         await nouvelActeParam.save();
         return NextResponse.json(nouvelActeParam, { status: 201 });
     } catch (e: any) {

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/mongoConnect";
 import { UserCollection } from "@/models/users.model";
-import { hashPassword, generateLocalUID } from "@/utils/auth";
 import { requireAuth } from "@/lib/auth";
 
 export const GET = async (req: NextRequest) => {
@@ -48,58 +47,16 @@ export const GET = async (req: NextRequest) => {
   }
 };
 
+// Le bootstrap du super admin ne passe PAS par une route API : il se fait
+// hors-ligne via `node check-users.js` (SUPER_ADMIN_PASSWORD obligatoire,
+// aucune valeur par défaut). Une création de compte privilégié exposée en HTTP,
+// même limitée à une base vide, serait exploitable pendant le déploiement.
 export const POST = async () => {
-  try {
-    await db();
-    
-    const userCount = await UserCollection.countDocuments();
-    
-    if (userCount === 0) {
-      console.log("🚀 Création automatique du super admin en local...");
-      
-      // Hasher le mot de passe et générer un UID local
-      const defaultPassword = process.env.SUPER_ADMIN_PASSWORD || "Yao2026!";
-      const hashedPassword = await hashPassword(defaultPassword);
-      const localUID = generateLocalUID();
-      
-      // Créer le super admin avec authentification locale
-      const superAdmin = new UserCollection({
-        nom: "Yao",
-        prenom: "Kouassi David",
-        email: "ykdavid11@gmail.com",
-        type: "adminsuper",
-        uid: localUID,
-        password: hashedPassword
-      });
-      
-      await superAdmin.save();
-      console.log("✅ Super admin créé en local avec succès!");
-      
-      return NextResponse.json({
-        message: "Super admin créé automatiquement avec succès (authentification locale)",
-        userCount: 1,
-        createdUser: {
-          nom: "Yao",
-          prenom: "Kouassi David",
-          email: "ykdavid11@gmail.com",
-          type: "adminsuper",
-          uid: localUID
-        },
-        authInfo: {
-          message: "Compte créé avec authentification locale sécurisée",
-          email: "ykdavid11@gmail.com",
-          password: "Yao2026! (à changer immédiatement)"
-        }
-      });
-      
-    } else {
-      return NextResponse.json({
-        message: "La collection contient déjà des utilisateurs",
-        userCount
-      });
-    }
-  } catch (error) {
-    console.error("❌ Erreur lors de la création du super admin:", error);
-    return NextResponse.json({ message: "Erreur lors de la création du super admin" }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      message:
+        "La création du super administrateur se fait via le script check-users.js (SUPER_ADMIN_PASSWORD requis), pas par cette route.",
+    },
+    { status: 405 }
+  );
 };

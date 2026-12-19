@@ -4,6 +4,7 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { IActeClinique } from "@/models/acteclinique";
 import { ITarifAssurance } from "@/models/tarifassurance";
 import { Entreprise, IEntreprise } from "@/models/entreprise";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin"];
 // Accès alternatif : utilisateurs ayant l'action "parametrage_actes_clinique"
@@ -37,7 +38,7 @@ export async function PUT(req: NextRequest) {
             body.ActePourApporteur = false;
         }
 
-        const acteModifie = await ActeClinique.findByIdAndUpdate(id, body, { new: true });
+        const acteModifie = await ActeClinique.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
 
         await TarifAssurance.updateMany(
             { acteId: id },

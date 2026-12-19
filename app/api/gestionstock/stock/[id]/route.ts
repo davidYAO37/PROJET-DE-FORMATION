@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { IStock } from "@/models/Stock";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin", "pharmacien"];
 
@@ -14,8 +15,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         const { id } = await params;
         const body = await req.json();
 
-        // Mettre à jour le stock
-        const updated = await Stock.findByIdAndUpdate(id, body, { new: true });
+        // Mettre à jour le stock — QteEnStock exclu : uniquement via stockService
+        const { QteEnStock: _stockInterdit, ...champs } = corpsSecurise(body);
+        const updated = await Stock.findByIdAndUpdate(id, champs, { new: true });
         if (!updated) {
             return NextResponse.json({ error: "Stock introuvable" }, { status: 404 });
         }

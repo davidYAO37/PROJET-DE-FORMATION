@@ -5,6 +5,7 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { IPharmacie } from "@/models/Pharmacie";
 import mongoose from "mongoose";
 import { accentInsensitiveRegex } from "@/lib/searchText";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien", "caisse"];
 
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     const Pharmacie = getTenantModel<IPharmacie>(context.connection, "Pharmacie");
     const body = await req.json();
     try {
-        const acte = await Pharmacie.create(body);
+        const acte = await Pharmacie.create(corpsCreation(body, context));
         return NextResponse.json(acte);
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IApprovisionnement } from "@/models/Approvisionnement";
 import { ROLES_MOUVEMENT_PHARMACIE } from "@/lib/stockService";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     const Approvisionnement = getTenantModel<IApprovisionnement>(context.connection, "Approvisionnement");
     const body = await req.json();
     try {
-        const Approvisionnements = await Approvisionnement.create(body);
+        const Approvisionnements = await Approvisionnement.create(corpsCreation(body, context));
         return NextResponse.json(Approvisionnements);
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

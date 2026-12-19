@@ -4,6 +4,7 @@ import { IInfirmier } from "@/models/infirmier";
 import { UserCollection } from "@/models/users.model";
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/utils/auth";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier'];
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
 
     body.entrepriseId = entrepriseId;
 
-    const newInfirmier = await Infirmier.create(body);
+    const newInfirmier = await Infirmier.create(corpsCreation(body, context));
 
     if (!body.userId && body.EmailInf) {
       try {

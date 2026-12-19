@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { ICommandeFournisseur } from "@/models/CommandeFournisseur";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
             body.NumeroCommande = `CMD-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
         }
         body.SaisiLe = new Date();
-        const commande = await CommandeFournisseur.create(body);
+        const commande = await CommandeFournisseur.create(corpsCreation(body, context));
         return NextResponse.json(commande, { status: 201 });
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { ICommandeFournisseur } from "@/models/CommandeFournisseur";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const ROLES = ["admin","medecin","accueil","infirmier","pharmacien"];
 
@@ -22,7 +23,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const body = await req.json();
     try {
-        const updated = await CommandeFournisseur.findByIdAndUpdate(id, body, { new: true });
+        const updated = await CommandeFournisseur.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
         if (!updated) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
         return NextResponse.json(updated);
     } catch (e: any) {

@@ -19,6 +19,7 @@ export const LICENCE_MODULES = [
   { code: "impressions", label: "Impressions", servicePath: "/pages/MesImpressions" },
   { code: "portail_patient", label: "Portail Patient", servicePath: "/portail" },
   { code: "salle_attente", label: "Salle d'attente / Appel patients", servicePath: "/pages/salle-attente" },
+  { code: "fne", label: "Factures normalisées (FNE)", servicePath: "/pages/servicecomptabilite/fne" },
 ] as const;
 
 export type LicenceModuleCode = (typeof LICENCE_MODULES)[number]["code"];

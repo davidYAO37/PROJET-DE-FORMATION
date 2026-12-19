@@ -9,6 +9,14 @@ import { getTenantConnection } from "@/lib/tenantDb";
 import { getTenantModel } from "@/lib/tenantModels";
 import { sanitizePermissions } from "@/lib/permissions";
 
+// Rôles métier créables par un admin de tenant. "adminsuper" est exclu : il
+// ne peut être créé que par un adminsuper existant (ou via check-users.js).
+const TYPES_TENANT = new Set([
+  "admin", "accueil", "accueil-caisse", "biologiste", "caisse", "comptable",
+  "facturation", "infirmier", "sagefemme", "medecin",
+  "pharmacien", "radiologue", "technicienlabo",
+]);
+
 export const POST = async (req: NextRequest) => {
   try {
     const { user: currentUser, error } = await requireAuth(req, ["admin"], { actions: ["gestion_utilisateurs"] });
@@ -16,6 +24,23 @@ export const POST = async (req: NextRequest) => {
 
     await db();
     const user = await req.json();
+
+    const typeDemande = String(user?.type || "").trim();
+    const estSuper = currentUser!.type === "adminsuper";
+    const typeValide =
+      typeDemande === "adminsuper" ? estSuper : TYPES_TENANT.has(typeDemande);
+    if (!typeValide) {
+      return NextResponse.json(
+        { message: "Type d'utilisateur invalide ou non autorisé." },
+        { status: 400 }
+      );
+    }
+    if (!user.nom || !user.prenom || !user.email) {
+      return NextResponse.json(
+        { message: "Nom, prénom et email sont requis." },
+        { status: 400 }
+      );
+    }
 
     const impersonatedEntrepriseId = await getImpersonateEntrepriseId(req);
     const requestedEntrepriseId = user.entrepriseId;
@@ -56,7 +81,7 @@ export const POST = async (req: NextRequest) => {
     // Permissions personnalisées : limitées aux modules de licence du tenant.
     // admin/adminsuper gardent l'accès complet, pas besoin de stocker.
     const tenantModules = (entreprise as any).modules as string[] | undefined;
-    const isPrivileged = user.type === "admin" || user.type === "adminsuper";
+    const isPrivileged = typeDemande === "admin" || typeDemande === "adminsuper";
     const sanitizedPermissions = !isPrivileged
       ? sanitizePermissions(user.permissions, tenantModules)
       : null;
@@ -68,16 +93,26 @@ export const POST = async (req: NextRequest) => {
     const hashedPassword = await hashPassword(user.password || user.email); // Utiliser l'email comme mot de passe par défaut
     const localUID = generateLocalUID();
 
+    // Pick-list explicite : seuls ces champs sont écrits (jamais _id,
+    // isLocked, uid, entrepriseId ou un type non validé venant du client).
     const newUser = new UserCollection({
-      ...user,
+      nom: user.nom,
+      prenom: user.prenom,
+      name: user.name,
+      email: String(user.email).toLowerCase().trim(),
+      type: typeDemande,
+      entrepriseId: user.entrepriseId,
       permissions: sanitizedPermissions || { services: [], actions: [], customized: false },
       password: hashedPassword,
-      uid: localUID
+      uid: localUID,
+      failedAttempts: 0,
+      remainingAttempts: 4,
+      isLocked: false,
     });
     await newUser.save();
 
     // Si l'utilisateur est un médecin ou radiologue, créer automatiquement son profil médecin
-    if (user.type === "medecin" || user.type === "radiologue") {
+    if (typeDemande === "medecin" || typeDemande === "radiologue") {
       try {
         const tenantConnection = await getTenantConnection(user.entrepriseId);
         const Medecin = getTenantModel<IMedecin>(tenantConnection, "Medecin");
@@ -87,7 +122,7 @@ export const POST = async (req: NextRequest) => {
           EmailMed: user.email,
           entrepriseId: user.entrepriseId,
           userId: newUser._id,
-          specialite: user.type === "radiologue" ? "Radiologie" : undefined
+          specialite: typeDemande === "radiologue" ? "Radiologie" : undefined
         });
         await newMedecin.save();
         console.log(`✅ Profil médecin créé automatiquement pour ${user.email}`);

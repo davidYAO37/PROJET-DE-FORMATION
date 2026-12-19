@@ -66,7 +66,9 @@ export function signToken(payload: JWTPayload): string {
 
 export function verifyToken(token: string): JWTPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as JWTPayload;
+    // Épingler l'algorithme : évite toute confusion d'algo si le secret
+    // ou la librairie évolue, et garantit le rejet des tokens non-HS256.
+    return jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as JWTPayload;
   } catch {
     return null;
   }

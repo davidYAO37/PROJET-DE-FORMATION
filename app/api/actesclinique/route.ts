@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IActeClinique } from "@/models/acteclinique";
+import { accentInsensitiveRegex } from "@/lib/searchText";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
 
     const query: any = {};
     if (search) {
-        query.designationacte = { $regex: search, $options: "i" }; // recherche insensible à la casse
+        query.designationacte = accentInsensitiveRegex(search); // recherche insensible à la casse, saisie échappée
     }
 
     const total = await ActeClinique.countDocuments(query);

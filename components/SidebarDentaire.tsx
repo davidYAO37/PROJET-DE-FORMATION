@@ -10,6 +10,7 @@ import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@
 
 const menu = [
   { label: 'Tableau de bord', path: '/pages/servicedentaire/tdentaire', icon: <i className="bi bi-speedometer2 me-2 text-primary"></i> },
+  { label: 'Statistiques', path: '/pages/servicedentaire/statistiques', icon: <i className="bi bi-bar-chart-fill me-2 text-info"></i> },
   { label: 'Mot de passe', path: '#', isModal: true, icon: <i className="bi bi-key-fill me-2 text-dark"></i> },
 ];
 

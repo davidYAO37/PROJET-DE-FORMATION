@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { IPatientPrescription } from "@/models/PatientPrescription";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin", "medecin", "caisse", "infirmier"];
 
@@ -25,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             }
         }
 
-        const updated = await PatientPrescription.findByIdAndUpdate(id, body, { new: true });
+        const updated = await PatientPrescription.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
 
         if (!updated) {
             console.log("❌ Prescription patient introuvable pour ID:", id);

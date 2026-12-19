@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IParamLabo } from "@/models/paramLabo";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     try {
         const body = await req.json();
-        const newParamLabo = new ParamLabo(body);
+        const newParamLabo = new ParamLabo(corpsCreation(body, context));
         await newParamLabo.save();
         return NextResponse.json(newParamLabo, { status: 201 });
     } catch (e: any) {

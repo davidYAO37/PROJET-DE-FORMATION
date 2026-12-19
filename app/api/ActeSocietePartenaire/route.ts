@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IActeSocietePartenaire } from "@/models/acteSocietePartenaire";
 import mongoose from "mongoose";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "accueil", "biologiste", "caisse", "comptable", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "L'acte est obligatoire" }, { status: 400 });
         }
 
-        const newActe = new ActeSocietePartenaire(body);
+        const newActe = new ActeSocietePartenaire(corpsCreation(body, context));
         await newActe.save();
 
         return NextResponse.json(newActe, { status: 201 });

@@ -6,7 +6,7 @@ import { Button, Container, Row, Col, Navbar, Nav, Form, Alert, Spinner, Carouse
 import {
   Building, Database, ShieldCheck, FileText, Envelope, ArrowRight,
   CheckCircle, People, GraphUp, ClipboardPulse, Cart, CreditCard2Front,
-  JournalMedical, HeartPulse
+  JournalMedical, HeartPulse, Hospital, GenderFemale, Megaphone
 } from 'react-bootstrap-icons';
 
 export default function Home() {
@@ -14,7 +14,6 @@ export default function Home() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [creatingSuperAdmin, setCreatingSuperAdmin] = useState(false);
   const [entreprises, setEntreprises] = useState<any[]>([]);
   const [loadingEntreprises, setLoadingEntreprises] = useState(false);
   const chargerEntreprises = async () => {
@@ -38,30 +37,9 @@ export default function Home() {
     chargerEntreprises();
   }, []);
 
-  const createSuperAdminIfNeeded = async () => {
-    setCreatingSuperAdmin(true);
-    try {
-      // POST est idempotent : ne crée le super admin que si la base est vide (userCount === 0)
-      const createResponse = await fetch('/api/check-users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      if (createResponse.ok) {
-        const createData = await createResponse.json();
-        console.log('ℹ️', createData.message);
-      } else {
-        console.error('❌ Erreur lors de la vérification/création du super admin');
-      }
-    } catch (error) {
-      console.error('❌ Erreur lors de la vérification/création du super admin:', error);
-    } finally {
-      setCreatingSuperAdmin(false);
-    }
-  };
-
-  const handleAccessSpace = async () => {
-    await createSuperAdminIfNeeded();
+  const handleAccessSpace = () => {
+    // La création du super admin se fait hors-ligne (node check-users.js),
+    // plus via une route API exposée publiquement.
     window.location.href = '/connexion';
   };
 
@@ -114,16 +92,19 @@ export default function Home() {
   const features = [
     { icon: <ClipboardPulse size={28} />, title: 'Dossier patient numérique', text: 'Identité, antécédents, allergies, assurances et documents centralisés.' },
     { icon: <People size={28} />, title: 'Parcours de soins', text: 'Consultations, prescriptions, examens, hospitalisations et rendez-vous.' },
-    { icon: <CreditCard2Front size={28} />, title: 'Facturation & caisse', text: 'Factures, encaissements, provisions, honoraires et assurances.' },
+    { icon: <CreditCard2Front size={28} />, title: 'Facturation & caisse', text: 'Encaissements, honoraires, assurances et factures normalisées (FNE) conformes DGI.' },
     { icon: <Cart size={28} />, title: 'Pharmacie & stock', text: 'Dispensation, inventaire, entrées/sorties et commandes fournisseurs.' },
-    { icon: <JournalMedical size={28} />, title: 'Laboratoire & radio', text: 'Saisie, validation et impression des résultats biologiques et imagerie.' },
-    { icon: <GraphUp size={28} />, title: 'Comptabilité & stats', text: 'Journaux de caisse, états financiers et tableaux de bord.' },
+    { icon: <JournalMedical size={28} />, title: 'Laboratoire & radio', text: 'Résultats importés des automates, validés et imprimés ; imagerie et comptes rendus.' },
+    { icon: <Hospital size={28} />, title: 'Cabinet dentaire', text: 'Odontogramme FDI, devis et plans de traitement, prestations envoyées en caisse.' },
+    { icon: <GenderFemale size={28} />, title: 'Maternité & sage-femme', text: 'Carnet de grossesse, suivi du travail, accouchement et nouveau-né.' },
+    { icon: <Megaphone size={28} />, title: 'Accueil digital', text: 'Portail patient, salle d’attente connectée et écran d’appel par service.' },
+    { icon: <GraphUp size={28} />, title: 'Pilotage & administration', text: 'Comptabilité, tableaux de bord, RH & paie, parc informatique et consommables.' },
   ];
 
   const dataDomains = [
     { icon: <Building size={32} />, title: 'Cœur métier', items: ['Patients', 'Utilisateurs', 'Médecins', 'Infirmiers', 'Établissements'] },
-    { icon: <HeartPulse size={32} />, title: 'Soins', items: ['Consultations', 'Examens', 'Prescriptions', 'Hospitalisations', 'Rendez-vous'] },
-    { icon: <FileText size={32} />, title: 'Facturation', items: ['Factures', 'Encaissements', 'Annulations', 'Honoraires', 'Assurances'] },
+    { icon: <HeartPulse size={32} />, title: 'Soins', items: ['Consultations', 'Odontogrammes', 'Prescriptions', 'Hospitalisations', 'Accouchements'] },
+    { icon: <FileText size={32} />, title: 'Facturation', items: ['Factures & FNE', 'Encaissements', 'Annulations', 'Honoraires', 'Assurances'] },
     { icon: <Database size={32} />, title: 'Pharmacie & Stock', items: ['Produits', 'Entrées/sorties', 'Inventaires', 'Fournisseurs', 'Mouvements'] },
     { icon: <JournalMedical size={32} />, title: 'Laboratoire', items: ['Prestations', 'Paramètres bio.', 'Résultats', 'Automates', 'Comptes-rendus'] },
     { icon: <ShieldCheck size={32} />, title: 'Assurances', items: ['Assurances', 'Sociétés', 'Tarifs conventionnés', 'Partenaires', 'Documents'] },
@@ -144,8 +125,8 @@ export default function Home() {
   ];
 
   const stats = [
-    { value: '10+', label: 'Services intégrés' },
-    { value: '30+', label: 'Modules de données' },
+    { value: '20+', label: 'Modules activables' },
+    { value: '30+', label: 'Services & écrans' },
     { value: '99,99%', label: 'Sécurisé' },
     { value: '24/24', label: 'Disponibilité' },
   ];
@@ -211,12 +192,12 @@ export default function Home() {
                   variant="primary"
                   size="lg"
                   className="shadow px-4 fw-bold"
-                  disabled={sending || creatingSuperAdmin}
+                  disabled={sending}
                   onClick={handleAccessSpace}
                 >
-                  {(sending || creatingSuperAdmin) && <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" className="me-2" />}
-                  {creatingSuperAdmin ? 'Configuration...' : 'Accéder à mon espace'}
-                  {!creatingSuperAdmin && <ArrowRight className="ms-2" size={18} />}
+                  {sending && <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" className="me-2" />}
+                  Accéder à mon espace
+                  <ArrowRight className="ms-2" size={18} />
                 </Button>
                 <Button
                   variant="outline-primary"
@@ -229,9 +210,11 @@ export default function Home() {
               </div>
               <div className="d-flex flex-wrap gap-2">
                 <span className="badge bg-white text-primary border">Dossiers numériques</span>
-                <span className="badge bg-white text-success border">Facturation</span>
+                <span className="badge bg-white text-success border">Facturation & FNE</span>
                 <span className="badge bg-white text-info border">Pharmacie</span>
                 <span className="badge bg-white text-warning border">Laboratoire</span>
+                <span className="badge bg-white text-danger border">Dentaire</span>
+                <span className="badge bg-white text-secondary border">Maternité</span>
               </div>
             </Col>
             <Col lg={6} className="text-center animate__animated animate__fadeInRight">

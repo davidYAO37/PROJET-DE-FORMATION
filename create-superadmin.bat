@@ -31,11 +31,21 @@ if not exist "check-users.js" (
     exit /b 1
 )
 
-:: Configuration
+:: Configuration — le mot de passe n'est JAMAIS stocké dans ce fichier :
+:: il vient de la variable d'environnement SUPER_ADMIN_PASSWORD si elle
+:: existe, sinon il est demandé interactivement à l'opérateur.
 set "MONGO_URI=mongodb://localhost:27017/bd_esaymed"
-set "SUPER_ADMIN_EMAIL=ykdavid11@gmail.com"
-set "SUPER_ADMIN_PASSWORD=Yao2026!"
+if not defined SUPER_ADMIN_EMAIL set "SUPER_ADMIN_EMAIL=admin@easymedical.local"
 set "ENTREPRISE_NAME=Entreprise par défaut"
+
+if not defined SUPER_ADMIN_PASSWORD (
+    set /p "SUPER_ADMIN_PASSWORD=Mot de passe du super administrateur : "
+)
+if not defined SUPER_ADMIN_PASSWORD (
+    echo [ERREUR] Mot de passe vide. Definissez SUPER_ADMIN_PASSWORD ou saisissez-le.
+    pause
+    exit /b 1
+)
 
 :: Affichage
 echo ============================================================

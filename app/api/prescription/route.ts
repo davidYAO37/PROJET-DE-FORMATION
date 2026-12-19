@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { IPrescription } from "@/models/Prescription";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { nomCaissierServeur, requireSessionCaisse } from "@/lib/sessionCaisseService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "caisse", "infirmier"];
@@ -43,13 +44,22 @@ export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
 
+        // Marquer une prescription « payée » = encaissement : session exigée
+        // quand le flag entreprise est actif, identité fixée côté serveur.
+        const nomServeur = await nomCaissierServeur(context);
+        if (body.Payéoupas === true) {
+            const { error: sessionError } = await requireSessionCaisse(context);
+            if (sessionError) return sessionError;
+        }
+        const payee = body.Payéoupas === true;
+
         // Mapper les champs du composant vers le modèle
         const prescriptionData: any = {
             Designation: body.Designation || "PHARMACIE",
             CodePrestation: body.CodePrestation,
             PatientP: body.PatientP,
             DatePres: body.DatePres ? new Date(body.DatePres) : new Date(),
-            SaisiPar: body.Caissiere,
+            SaisiPar: nomServeur,
             Rclinique: body.Rclinique || "",
             Montanttotal: toInt(body.Montanttotal),
             Taux: body.Taux,
@@ -75,11 +85,11 @@ export async function POST(request: NextRequest) {
             // Champs supplémentaires pour la pharmacie
             StatuPrescriptionMedecin: body.StatuPrescriptionMedecin,
             Payéoupas: body.Payéoupas,
-            Payele: body.Payele,
-            Heure: body.Heure,
+            Payele: payee ? new Date() : body.Payele,
+            Heure: payee ? new Date().toLocaleTimeString('fr-FR') : body.Heure,
             TotalapayerPatient: toInt(body.TotalapayerPatient),
             IDpriseCharge: body.IDpriseCharge,
-            Caissiere: body.Caissiere
+            Caissiere: nomServeur
         };
 
         // Gérer les champs ObjectId - ne les inclure que s'ils sont valides

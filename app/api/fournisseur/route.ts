@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IFournisseur } from "@/models/Fournisseur";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     const Fournisseur = getTenantModel<IFournisseur>(context.connection, "Fournisseur");
     try {
         const body = await req.json();
-        const fournisseur = await Fournisseur.create(body);
+        const fournisseur = await Fournisseur.create(corpsCreation(body, context));
         return NextResponse.json(fournisseur, { status: 201 });
     } catch (err: any) {
         return NextResponse.json({ error: err.message }, { status: 400 });

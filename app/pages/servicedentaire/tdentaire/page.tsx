@@ -978,141 +978,230 @@ function DentaireContent() {
       </Row>
       )}
 
-      <Modal show={showFacture} onHide={() => setShowFacture(false)} centered backdrop="static">
-        <Modal.Header closeButton>
-          <Modal.Title>Facturer le devis</Modal.Title>
+      <Modal show={showFacture} onHide={() => setShowFacture(false)} centered backdrop="static" size="lg">
+        <Modal.Header closeButton className="bg-primary text-white">
+          <div>
+            <Modal.Title className="d-flex align-items-center gap-2">
+              <i className="bi bi-receipt"></i> Facturer le devis
+            </Modal.Title>
+            <div className="small opacity-75">
+              Envoi des prestations dentaires à la caisse
+              {patient ? ` — ${patient.Nom} ${patient.Prenoms} (${patient.Code_dossier})` : ''}
+            </div>
+          </div>
         </Modal.Header>
         <Modal.Body>
           {planActif && (
             <>
-              <Alert variant="light" className="border">
-                <strong>{planActif.titre}</strong> — {lignesFacturables(planActif).length} ligne(s)
-                « accepte » pour{' '}
-                <strong>
-                  {lignesFacturables(planActif)
-                    .reduce((s, l) => s + l.qte * l.prix, 0)
-                    .toLocaleString()} F
-                </strong>
-                <br />
-                <span className="text-muted small">
-                  Patient : {patient ? `${patient.Nom} ${patient.Prenoms}` : ''}
-                </span>
-              </Alert>
+              <div className="d-flex align-items-center justify-content-between rounded-3 border bg-light p-3 mb-3">
+                <div>
+                  <div className="fw-semibold">{planActif.titre}</div>
+                  <div className="text-muted small">
+                    {lignesFacturables(planActif).length} ligne(s) « accepte » à facturer
+                  </div>
+                </div>
+                <div className="text-end">
+                  <div className="text-muted small">Total à facturer</div>
+                  <div className="fs-4 fw-bold text-primary">
+                    {lignesFacturables(planActif)
+                      .reduce((s, l) => s + l.qte * l.prix, 0)
+                      .toLocaleString()} F
+                  </div>
+                </div>
+              </div>
 
-              <Form.Group className="mb-3">
-                <Form.Label>Code prestation</Form.Label>
-                <Form.Check
-                  type="radio"
-                  id="mode-nouveau"
-                  label="Nouvelle consultation"
-                  checked={modeFacture === 'nouveau'}
-                  onChange={() => setModeFacture('nouveau')}
-                />
-                <Form.Check
-                  type="radio"
-                  id="mode-existant"
-                  label="Consultation existante (créée à l'accueil)"
-                  checked={modeFacture === 'existant'}
-                  onChange={() => setModeFacture('existant')}
-                />
-              </Form.Group>
+              <Form.Label className="fw-semibold">Rattacher les prestations à</Form.Label>
+              <Row className="g-2 mb-3">
+                <Col xs={12} md={6}>
+                  <button
+                    type="button"
+                    onClick={() => setModeFacture('nouveau')}
+                    className={`w-100 text-start rounded-3 border p-3 ${
+                      modeFacture === 'nouveau'
+                        ? 'border-primary bg-primary bg-opacity-10'
+                        : 'bg-white'
+                    }`}
+                  >
+                    <div className="d-flex align-items-center gap-2 fw-semibold">
+                      <i className={`bi ${modeFacture === 'nouveau' ? 'bi-check-circle-fill text-primary' : 'bi-circle'}`}></i>
+                      Nouvelle consultation
+                    </div>
+                    <div className="text-muted small mt-1">
+                      Un code prestation est généré automatiquement
+                    </div>
+                  </button>
+                </Col>
+                <Col xs={12} md={6}>
+                  <button
+                    type="button"
+                    onClick={() => setModeFacture('existant')}
+                    className={`w-100 text-start rounded-3 border p-3 ${
+                      modeFacture === 'existant'
+                        ? 'border-primary bg-primary bg-opacity-10'
+                        : 'bg-white'
+                    }`}
+                  >
+                    <div className="d-flex align-items-center gap-2 fw-semibold">
+                      <i className={`bi ${modeFacture === 'existant' ? 'bi-check-circle-fill text-primary' : 'bi-circle'}`}></i>
+                      Consultation existante
+                    </div>
+                    <div className="text-muted small mt-1">
+                      Rattacher à une consultation créée à l'accueil
+                    </div>
+                  </button>
+                </Col>
+              </Row>
 
               {modeFacture === 'existant' && (
                 <Form.Group className="mb-3">
-                  <Form.Label>Consultation du patient *</Form.Label>
-                  <Form.Select
-                    value={codePrestationChoisi}
-                    onChange={(e) => setCodePrestationChoisi(e.target.value)}
-                  >
-                    <option value="">-- Sélectionner un CodePrestation --</option>
-                    {consultationsPatient.map((c) => (
-                      <option key={c._id} value={c.CodePrestation}>
-                        {c.CodePrestation} — {c.designationC} ({c.StatutPaiement})
-                      </option>
-                    ))}
-                  </Form.Select>
-                  {consultationsPatient.length === 0 && (
-                    <Form.Text className="text-muted">Aucune consultation trouvée pour ce patient.</Form.Text>
-                  )}
+                  <Form.Label className="fw-semibold">Code prestation *</Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text><i className="bi bi-upc-scan"></i></InputGroup.Text>
+                    <Form.Control
+                      list="codes-prestation-patient"
+                      placeholder="Saisir ou choisir un code prestation"
+                      value={codePrestationChoisi}
+                      onChange={(e) => setCodePrestationChoisi(e.target.value)}
+                      autoComplete="off"
+                    />
+                    <datalist id="codes-prestation-patient">
+                      {consultationsPatient.map((c) => (
+                        <option
+                          key={c._id}
+                          value={c.CodePrestation}
+                          label={`${c.designationC} — ${c.StatutPaiement}`}
+                        />
+                      ))}
+                    </datalist>
+                  </InputGroup>
+                  {(() => {
+                    const code = codePrestationChoisi.trim();
+                    const trouvee = consultationsPatient.find((c) => c.CodePrestation === code);
+                    if (!code) {
+                      return (
+                        <Form.Text className="text-muted">
+                          Saisissez le code de consultations du patient.
+                        </Form.Text>
+                      );
+                    }
+                    if (trouvee) {
+                      return (
+                        <div className="alert alert-success small py-2 px-3 mt-2 mb-0 d-flex align-items-center gap-2">
+                          <i className="bi bi-check-circle-fill"></i>
+                          <span>
+                            Consultation trouvée : <strong>{trouvee.designationC}</strong>
+                            {' '}— {trouvee.PatientP || ''} ({trouvee.StatutPaiement || 'statut inconnu'})
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="alert alert-warning small py-2 px-3 mt-2 mb-0 d-flex align-items-center gap-2">
+                        <i className="bi bi-exclamation-triangle-fill"></i>
+                        <span>
+                          Code non présent dans la liste chargée — il sera vérifié côté serveur
+                          (existence et appartenance au patient).
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </Form.Group>
               )}
 
               {modeFacture === 'nouveau' && (
                 <>
-                  <Form.Group className="mb-3">
-                    <Form.Label>Acte de consultation *</Form.Label>
-                    <Form.Select
-                      value={selectedActeConsult}
-                      onChange={(e) => {
-                        setSelectedActeConsult(e.target.value);
-                        const a = actesConsult.find((x) => x._id === e.target.value);
-                        if (a) setMontantConsult(a.prixClinique);
-                      }}
-                    >
-                      <option value="">-- Sélectionner --</option>
-                      {actesConsult.map((a) => (
-                        <option key={a._id} value={a._id}>
-                          {a.designationacte} — {a.prixClinique.toLocaleString()} F
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </Form.Group>
+                  <Row className="g-3 mb-3">
+                    <Col xs={12} md={8}>
+                      <Form.Group>
+                        <Form.Label className="fw-semibold">Acte de consultation *</Form.Label>
+                        <Form.Select
+                          value={selectedActeConsult}
+                          onChange={(e) => {
+                            setSelectedActeConsult(e.target.value);
+                            const a = actesConsult.find((x) => x._id === e.target.value);
+                            if (a) setMontantConsult(a.prixClinique);
+                          }}
+                        >
+                          <option value="">-- Sélectionner --</option>
+                          {actesConsult.map((a) => (
+                            <option key={a._id} value={a._id}>
+                              {a.designationacte} — {a.prixClinique.toLocaleString()} F
+                            </option>
+                          ))}
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                    <Col xs={12} md={4}>
+                      <Form.Group>
+                        <Form.Label className="fw-semibold">Montant</Form.Label>
+                        <InputGroup>
+                          <Form.Control
+                            type="number" min={0}
+                            value={montantConsult}
+                            onChange={(e) => setMontantConsult(Number(e.target.value) || 0)}
+                          />
+                          <InputGroup.Text>F</InputGroup.Text>
+                        </InputGroup>
+                      </Form.Group>
+                    </Col>
+                  </Row>
 
-                  <Form.Group className="mb-3">
-                    <Form.Label>Montant consultation</Form.Label>
-                    <Form.Control
-                      type="number" min={0}
-                      value={montantConsult}
-                      onChange={(e) => setMontantConsult(Number(e.target.value) || 0)}
-                    />
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>Médecin prescripteur</Form.Label>
-                    <Form.Select
-                      value={selectedMedecin}
-                      onChange={(e) => setSelectedMedecin(e.target.value)}
-                    >
-                      <option value="">-- Médecin interne --</option>
-                      {medecins.map((m) => (
-                        <option key={m._id} value={m._id}>{m.nom} {m.prenoms}</option>
-                      ))}
-                    </Form.Select>
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>Ou médecin externe</Form.Label>
-                    <Form.Control
-                      placeholder="Nom du médecin externe"
-                      value={medecinExterne}
-                      onChange={(e) => setMedecinExterne(e.target.value)}
-                      disabled={!!selectedMedecin}
-                    />
-                  </Form.Group>
+                  <Row className="g-3 mb-3">
+                    <Col xs={12} md={6}>
+                      <Form.Group>
+                        <Form.Label className="fw-semibold">Médecin prescripteur *</Form.Label>
+                        <Form.Select
+                          value={selectedMedecin}
+                          onChange={(e) => setSelectedMedecin(e.target.value)}
+                        >
+                          <option value="">-- Médecin interne --</option>
+                          {medecins.map((m) => (
+                            <option key={m._id} value={m._id}>{m.nom} {m.prenoms}</option>
+                          ))}
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                    <Col xs={12} md={6}>
+                      <Form.Group>
+                        <Form.Label className="fw-semibold">Ou médecin externe</Form.Label>
+                        <Form.Control
+                          placeholder="Nom du médecin externe"
+                          value={medecinExterne}
+                          onChange={(e) => setMedecinExterne(e.target.value)}
+                          disabled={!!selectedMedecin}
+                        />
+                      </Form.Group>
+                    </Col>
+                  </Row>
                 </>
               )}
 
-              <Alert variant="info" className="small mb-0">
-                Les lignes « accepte » deviennent des prestations DENTISTERIE rattachées au
-                CodePrestation — visibles à la caisse dans les prestations en attente de paiement
-                {modeFacture === 'nouveau' ? ", et la consultation apparaît aussi dans la liste des consultations." : "."}
-              </Alert>
+              
             </>
           )}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowFacture(false)}>Annuler</Button>
+          <Button variant="outline-secondary" onClick={() => setShowFacture(false)}>Annuler</Button>
           <Button
-            variant="warning"
+            variant="primary"
             onClick={facturerPlan}
             disabled={
               facturation ||
               (modeFacture === 'existant'
-                ? !codePrestationChoisi
+                ? !codePrestationChoisi.trim()
                 : !selectedActeConsult || (!selectedMedecin && !medecinExterne.trim()))
             }
           >
-            {facturation ? 'Facturation…' : 'Créer la facture'}
+            {facturation ? (
+              <>
+                <Spinner size="sm" animation="border" className="me-2" />
+                Facturation…
+              </>
+            ) : (
+              <>
+                <i className="bi bi-send-check me-1"></i> Créer la facture
+              </>
+            )}
           </Button>
         </Modal.Footer>
       </Modal>

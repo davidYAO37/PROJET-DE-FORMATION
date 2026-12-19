@@ -2,6 +2,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IInfirmier } from "@/models/infirmier";
 import { NextRequest, NextResponse } from "next/server";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier'];
 
@@ -26,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   try {
     const body = await req.json();
-    const updated = await Infirmier.findByIdAndUpdate(id, body, { new: true });
+    const updated = await Infirmier.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
     if (!updated) return NextResponse.json({ error: "Infirmier non trouvé" }, { status: 404 });
     return NextResponse.json(updated);
   } catch (error) {

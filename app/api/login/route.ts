@@ -7,28 +7,43 @@ import { Entreprise } from "@/models/entreprise";
 import { getLicenceStatus } from "@/lib/licence";
 import { JournalConnexion } from "@/models/journalConnexion";
 import { getUserPermissions } from "@/lib/permissions";
+import { autoriseDebit, delaiRestant } from "@/lib/rateLimit";
 
 const MAX_ATTEMPTS = 4;
 const LOCK_DURATION_MINUTES = 30;
+// Complément au verrouillage par compte : borne le nombre de tentatives par
+// IP (tolérant pour un réseau local partagé, bloquant pour le credential
+// stuffing distribué).
+const LOGIN_IP_LIMITE = 60;
+const LOGIN_IP_FENETRE_MS = 10 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   try {
     await db();
     const { email, password } = await req.json();
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
       return NextResponse.json(
         { message: "Email et mot de passe requis" },
         { status: 400 }
       );
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).lean();
-
     const clientIp =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       req.headers.get("x-real-ip") ||
       "unknown";
+
+    const cleIp = `login:${clientIp}`;
+    if (!autoriseDebit(cleIp, LOGIN_IP_LIMITE, LOGIN_IP_FENETRE_MS)) {
+      return NextResponse.json(
+        { message: `Trop de tentatives depuis cette adresse. Réessayez dans ${delaiRestant(cleIp)} s.` },
+        { status: 429 }
+      );
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).lean();
+
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     const logConnexion = async (

@@ -39,7 +39,7 @@ export function signPatientToken(payload: Omit<PatientJWTPayload, "kind">): stri
 
 export function verifyPatientToken(token: string): PatientJWTPayload | null {
   try {
-    const payload = jwt.verify(token, getJwtSecret()) as PatientJWTPayload;
+    const payload = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as PatientJWTPayload;
     if (payload.kind !== "patient" || !payload.patientId || !payload.entrepriseId) return null;
     return payload;
   } catch {

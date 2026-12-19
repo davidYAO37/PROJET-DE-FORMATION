@@ -7,6 +7,7 @@ import { IRendezVous } from '@/models/RendezVous';
 import { IMedecin } from '@/models/medecin';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
+import { accentInsensitiveRegex } from "@/lib/searchText";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable"];
 
@@ -56,8 +57,8 @@ export async function GET(request: NextRequest) {
     const medecinConsultationFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
     const medecinLigneFilter = medecinObjectId ? { idMedecin: medecinObjectId } : {};
     const medecinFacturationFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
-    const prestationFilter = typeExamen ? { prestation: { $regex: typeExamen, $options: 'i' } } : {};
-    const designationFilter = service ? { Designationtypeacte: { $regex: service, $options: 'i' } } : {};
+    const prestationFilter = typeExamen ? { prestation: accentInsensitiveRegex(typeExamen) } : {};
+    const designationFilter = service ? { Designationtypeacte: accentInsensitiveRegex(service) } : {};
 
     const [
       consultations,
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
         { $group: { _id: null, total: { $sum: { $ifNull: ['$Montanttotal', 0] } } } },
       ]),
       Consultation.aggregate([
-        { $match: { ...medecinConsultationFilter, Date_consulation: { $gte: periodStart, $lte: periodEnd }, statutPrescriptionMedecin: 3, ...(service ? { designationC: { $regex: service, $options: 'i' } } : {}) } },
+        { $match: { ...medecinConsultationFilter, Date_consulation: { $gte: periodStart, $lte: periodEnd }, statutPrescriptionMedecin: 3, ...(service ? { designationC: accentInsensitiveRegex(service) } : {}) } },
         { $group: { _id: null, total: { $sum: { $ifNull: ['$montantapayer', 0] } } } },
       ]),
       Facturation.countDocuments({ ...medecinFacturationFilter, DateFacturation: { $gte: periodStart, $lte: periodEnd }, idHospitalisation: { $nin: [null, ''] } }),
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest) {
         { $project: { _id: 0, acte: { $ifNull: ['$_id', 'Non renseigné'] }, montant: { $ifNull: ['$montant', 0] }, nombre: 1, details: 1 } },
       ]),
       Consultation.aggregate([
-        { $match: { ...medecinConsultationFilter, Date_consulation: { $gte: periodStart, $lte: periodEnd }, statutPrescriptionMedecin: 3, ...(service ? { designationC: { $regex: service, $options: 'i' } } : {}) } },
+        { $match: { ...medecinConsultationFilter, Date_consulation: { $gte: periodStart, $lte: periodEnd }, statutPrescriptionMedecin: 3, ...(service ? { designationC: accentInsensitiveRegex(service) } : {}) } },
         { $group: { _id: '$designationC', montant: { $sum: { $ifNull: ['$montantapayer', 0] } }, nombre: { $sum: 1 }, details: { $push: { date: '$Date_consulation', patient: '$PatientP', designation: '$designationC', montant: '$montantapayer', codeDossier: '$Code_dossier', type: 'Consultation' } } } },
         { $project: { _id: 0, acte: { $ifNull: ['$_id', 'Non renseigné'] }, montant: { $ifNull: ['$montant', 0] }, nombre: 1, details: 1 } },
       ]),

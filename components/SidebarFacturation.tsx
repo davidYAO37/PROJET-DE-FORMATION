@@ -9,6 +9,7 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useEntreprise } from '@/hooks/useEntreprise';
+import { useFneAcces } from '@/hooks/useFneAcces';
 
 const BASE = '/pages/servicefacturation';
 
@@ -18,6 +19,7 @@ interface MenuItem {
   icon: string;
   color: string;
   isMdp?: boolean;
+  cle?: 'fne';
 }
 
 // Regroupement par parcours métier : accueil → honoraires → facturation →
@@ -40,12 +42,7 @@ const getSections = (apporteurActif: boolean): { titre: string; items: MenuItem[
     titre: 'Facturation',
     items: [
       { label: 'Facturation assurances', path: `${BASE}/factureassurance`, icon: 'bi-shield-fill-check', color: 'text-danger' },
-    ],
-  },
-  {
-    titre: 'Pilotage',
-    items: [
-      { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels', icon: 'bi-clipboard2-data', color: 'text-warning' },
+      { label: 'Factures normalisées (FNE)', path: `${BASE}/fne`, icon: 'bi-qr-code', color: 'text-success', cle: 'fne' },
     ],
   },
   {
@@ -61,6 +58,7 @@ export default function SidebarFacturation() {
   const pathname = usePathname();
   const router = useRouter();
   const { entreprise } = useEntreprise();
+  const { autorise: fneAutorise } = useFneAcces();
   const { open, setOpen, toggle, close } = useSidebarDrawer();
   const [user, setUser] = useState('');
   const [showMdp, setShowMdp] = useState(false);
@@ -103,7 +101,10 @@ export default function SidebarFacturation() {
 
         <SidebarBlockOverlay module="facturation">
         <Nav className="flex-column px-3">
-          {getSections(!!entreprise?.travailleAvecApporteur).map((section) => (
+          {getSections(!!entreprise?.travailleAvecApporteur)
+            .map((section) => ({ ...section, items: section.items.filter((item) => item.cle !== 'fne' || fneAutorise) }))
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
             <div key={section.titre}>
               <div className="sidebar-section-medical">{section.titre}</div>
               {section.items.map((item) => {

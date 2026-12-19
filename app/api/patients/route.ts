@@ -5,6 +5,7 @@ import { genererCodeDossierPatient } from "@/lib/codeDossier";
 import { trouverDoublonsPatient } from "@/lib/doublonPatient";
 import { IPatient } from "@/models/patient";
 import { ICompteur } from "@/models/compteur";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","caisse","technicienlabo","facturation","radiologue","pharmacien"];
 
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
     const maxTentatives = codeManuel ? 1 : 10;
     for (let tentative = 0; tentative < maxTentatives; tentative++) {
       try {
-        newPatient = await Patient.create(body);
+        newPatient = await Patient.create(corpsCreation(body, context));
         break;
       } catch (err) {
         const isDoublon = (err as { code?: number })?.code === 11000;

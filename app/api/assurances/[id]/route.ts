@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IAssurance } from "@/models/assurance";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin"];
 const WRITE_OPTIONS = { actions: ["parametrage_assurances"] };
@@ -13,7 +14,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const body = await req.json();
     const { id } = await params;
     try {
-        const assurance = await Assurance.findByIdAndUpdate(id, body, { new: true });
+        const assurance = await Assurance.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
         return NextResponse.json(assurance);
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

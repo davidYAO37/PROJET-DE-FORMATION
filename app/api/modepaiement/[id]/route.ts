@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IModeDePaiement } from "@/models/ModeDePaiement";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin"];
 const WRITE_OPTIONS = { actions: ["parametrage_general"] };
@@ -27,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
             }
         }
 
-        const modepaiements = await ModeDePaiement.findByIdAndUpdate(id, body, { new: true });
+        const modepaiements = await ModeDePaiement.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
         return NextResponse.json(modepaiements);
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

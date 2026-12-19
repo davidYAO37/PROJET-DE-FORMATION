@@ -127,7 +127,7 @@ export default function TableauDeBordFacturation() {
       const res = await fetch('/api/comptabilite/factureAssurance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'annuler', factureAssurId: modalAnnuler._id, annulePar: utilisateur }),
+        body: JSON.stringify({ action: 'annuler', factureAssurId: modalAnnuler._id }),
       });
       const j = await res.json();
       if (j.success) {
@@ -441,7 +441,7 @@ export default function TableauDeBordFacturation() {
           </p>
           <p style={{ fontSize: '0.72rem', color: '#b71c1c' }}>
             <i className="bi bi-info-circle me-1"></i>
-            Cette action supprimera définitivement ce bordereau et toutes ses lignes associées.
+            Le bordereau sera archivé (consultable dans l'onglet « Annulés » de la page Bordereaux) et les actes associés seront libérés.
           </p>
         </Modal.Body>
         <Modal.Footer>
@@ -465,7 +465,7 @@ export default function TableauDeBordFacturation() {
           </p>
           <Form.Group>
             <Form.Label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#546e7a' }}>Déposé par</Form.Label>
-            <Form.Control size="sm" value={depotPar} onChange={e => setDepotPar(e.target.value)} placeholder="Nom du déposant" />
+            <Form.Control size="sm" value={depotPar} readOnly disabled title="Attribué automatiquement à l'utilisateur connecté" />
           </Form.Group>
         </Modal.Body>
         <Modal.Footer>
@@ -501,7 +501,7 @@ export default function TableauDeBordFacturation() {
           </Form.Group>
           <Form.Group className="mb-2">
             <Form.Label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#546e7a' }}>Reçu par</Form.Label>
-            <Form.Control size="sm" value={recouvrePar} onChange={e => setRecouvrePar(e.target.value)} />
+            <Form.Control size="sm" value={recouvrePar} readOnly disabled title="Attribué automatiquement à l'utilisateur connecté" />
           </Form.Group>
           <Form.Group className="mb-2">
             <Form.Label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#546e7a' }}>N° Chèque (optionnel)</Form.Label>

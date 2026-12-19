@@ -19,6 +19,9 @@ export interface ICaisse extends Document {
     IDHonoraireMed?: Types.ObjectId;
     IDMEDECIN?: Types.ObjectId;
     sessionCaisseId?: string;
+    annule?: boolean;
+    annulePar?: string;
+    annuleLe?: Date;
     entrepriseId?: string;
 }
 
@@ -41,6 +44,9 @@ const CaisseSchema = new Schema<ICaisse>({
     IDHonoraireMed: { type: Schema.Types.ObjectId, ref: 'HonoraireMed' },
     IDMEDECIN: { type: Schema.Types.ObjectId, ref: 'Medecin' },
     sessionCaisseId: { type: String },
+    annule: { type: Boolean },
+    annulePar: { type: String, maxlength: 60 },
+    annuleLe: { type: Date },
     entrepriseId: { type: String },
 }, { timestamps: true });
 

@@ -61,7 +61,6 @@ const sections: { titre: string; items: Item[] }[] = [
     titre: 'Pilotage',
     items: [
       { label: 'Statistiques',     path: '/pages/servicesagefemme/statistiques',  icon: <i className="bi bi-bar-chart-fill me-2 text-danger"></i> },
-      { label: 'Statistiques RDV', path: '/pages/statistiques-rendezvous',        icon: <i className="bi bi-calendar-event-fill me-2 text-danger"></i> },
     ],
   },
   {

@@ -3,6 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { ILignePrestation } from "@/models/lignePrestation";
 import { verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier"];
 
@@ -108,7 +109,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Créer la ligne de prestation
-        const newLigne = await LignePrestation.create(body);
+        const newLigne = await LignePrestation.create(corpsCreation(body, context));
 
         return NextResponse.json({
             success: true,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IAssurance } from "@/models/assurance";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "adminsuper", "accueil", "biologiste", "caisse", "comptable", "facturation", "infirmier", "medecin", "pharmacien", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    const assurance = await Assurance.create(body);
+    const assurance = await Assurance.create(corpsCreation(body, context));
 
     return NextResponse.json(assurance);
   } catch (e: any) {

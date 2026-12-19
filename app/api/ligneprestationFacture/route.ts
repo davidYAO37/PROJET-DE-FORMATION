@@ -3,6 +3,7 @@ import { ILignePrestation } from "@/models/lignePrestation";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier"];
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Créer la ligne de prestation
-        const newLigne = await LignePrestation.create(body);
+        const newLigne = await LignePrestation.create(corpsCreation(body, context));
         return NextResponse.json({
             success: true,
             message: "Ligne de prestation créée avec succès",

@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
+import { useFneAcces } from '@/hooks/useFneAcces';
 
 const BASE = '/pages/servicecomptabilite';
 const BASE_FACTURE_ASSUR = '/pages/factureassurance';
@@ -18,6 +19,7 @@ interface MenuItem {
   icon: string;
   color: string;
   isMdp?: boolean;
+  cle?: 'fne';
 }
 
 // Regroupement par parcours métier : accueil → trésorerie → honoraires →
@@ -55,6 +57,12 @@ const sections: { titre: string; items: MenuItem[] }[] = [
     ],
   },
   {
+    titre: 'Conformité',
+    items: [
+      { label: 'Factures normalisées (FNE)', path: `${BASE}/fne`, icon: 'bi-qr-code', color: 'text-success', cle: 'fne' },
+    ],
+  },
+  {
     titre: 'Outils',
     items: [
       { label: 'Guide d\'utilisation', path: `${BASE}/guide`, icon: 'bi-book-half', color: 'text-primary' },
@@ -67,6 +75,7 @@ export default function SidebarComptabilite() {
   const pathname = usePathname();
   const router = useRouter();
   const { open, setOpen, toggle, close } = useSidebarDrawer();
+  const { autorise: fneAutorise } = useFneAcces();
   const [user, setUser] = useState('');
   const [showMdp, setShowMdp] = useState(false);
 
@@ -101,7 +110,10 @@ export default function SidebarComptabilite() {
 
         <SidebarBlockOverlay module="comptabilite">
         <Nav className="flex-column px-3">
-          {sections.map((section) => (
+          {sections
+            .map((section) => ({ ...section, items: section.items.filter((item) => item.cle !== 'fne' || fneAutorise) }))
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
             <div key={section.titre}>
               <div className="sidebar-section-medical">{section.titre}</div>
               {section.items.map((item) => {

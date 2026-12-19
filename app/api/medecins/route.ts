@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/utils/auth";
 import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier", "facturation", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     body.entrepriseId = entrepriseId;
 
-    const newMedecin = await Medecin.create(body);
+    const newMedecin = await Medecin.create(corpsCreation(body, context));
 
     if (!body.userId && body.EmailMed) {
       try {

@@ -6,6 +6,14 @@ import { Entreprise } from "@/models/entreprise";
 import { JournalAction } from "@/models/journalAction";
 import { sanitizePermissions } from "@/lib/permissions";
 
+// Rôles métier attribuables par un admin de tenant. "adminsuper" est exclu :
+// seul un adminsuper peut promouvoir un compte à ce rôle.
+const TYPES_TENANT = new Set([
+  "admin", "accueil", "accueil-caisse", "biologiste", "caisse", "comptable",
+  "facturation", "infirmier", "sagefemme", "medecin",
+  "pharmacien", "radiologue", "technicienlabo",
+]);
+
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user: currentUser, error } = await requireAuth(req, ["admin"], { actions: ["gestion_utilisateurs"] });
@@ -30,6 +38,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }, { status: 400 });
     }
 
+    const typeDemande = String(body.type).trim();
+    const estSuper = currentUser!.type === "adminsuper";
+    const typeValide =
+      typeDemande === "adminsuper" ? estSuper : TYPES_TENANT.has(typeDemande);
+    if (!typeValide) {
+      return NextResponse.json(
+        { message: "Type d'utilisateur invalide ou non autorisé." },
+        { status: 400 }
+      );
+    }
+
     // Vérifier si l'email existe déjà (pour un autre utilisateur)
     const existingUser = await UserCollection.findOne({
       email: body.email,
@@ -47,7 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       nom: body.nom,
       prenom: body.prenom,
       email: body.email,
-      type: body.type
+      type: typeDemande
     };
 
     // État précédent (pour l'audit des changements de rôle/permissions)
@@ -59,7 +78,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // Permissions personnalisées : validées contre les modules du tenant
     // de l'utilisateur cible. admin/adminsuper gardent l'accès complet.
     if (body.hasOwnProperty('permissions')) {
-      const isPrivileged = body.type === "admin" || body.type === "adminsuper";
+      const isPrivileged = typeDemande === "admin" || typeDemande === "adminsuper";
       if (isPrivileged) {
         updateData.permissions = { services: [], actions: [], customized: false };
       } else {
@@ -105,7 +124,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const permissionsChanged =
       body.hasOwnProperty('permissions') &&
       JSON.stringify(previousPermissions || null) !== JSON.stringify(updateData.permissions || null);
-    const typeChanged = targetUserDoc && targetUserDoc.type !== body.type;
+    const typeChanged = targetUserDoc && targetUserDoc.type !== typeDemande;
     if (permissionsChanged || typeChanged) {
       try {
         await JournalAction.create({
@@ -118,7 +137,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           targetEmail: updatedUser.email,
           details: {
             previousType: targetUserDoc?.type,
-            newType: body.type,
+            newType: typeDemande,
             previousPermissions: previousPermissions || null,
             newPermissions: updateData.permissions || null,
           },

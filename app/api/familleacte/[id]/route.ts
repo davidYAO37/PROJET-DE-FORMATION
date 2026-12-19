@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IFamilleActe } from "@/models/familleActe";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin"];
 const WRITE_OPTIONS = { actions: ["parametrage_actes_biologie"] };
@@ -14,7 +15,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     try {
         const { id } = await params;
         const body = await req.json();
-        const acte = await FamilleActe.findByIdAndUpdate(id, body, { new: true });
+        const acte = await FamilleActe.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
 
         if (!acte) {
             return NextResponse.json({ error: "Famille acte biologique introuvable" }, { status: 404 });

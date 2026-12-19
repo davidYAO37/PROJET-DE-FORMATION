@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, Row, Col, Button, Form, Table, Spinner, Alert, Badge } from 'react-bootstrap';
+import { Card, Row, Col, Button, Form, Table, Spinner, Alert, Badge, Modal } from 'react-bootstrap';
 
 interface Assurance {
   _id: string;
@@ -70,9 +70,13 @@ export default function FactureAssurancePage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'danger'; text: string } | null>(null);
-  const [ongletActif, setOngletActif] = useState<'bordereau' | 'historique'>('bordereau');
+  const [ongletActif, setOngletActif] = useState<'bordereau' | 'historique' | 'annules'>('bordereau');
   const [historique, setHistorique] = useState<FactureAssurHistorique[]>([]);
   const [loadingHistorique, setLoadingHistorique] = useState(false);
+  const [annules, setAnnules] = useState<any[]>([]);
+  const [loadingAnnules, setLoadingAnnules] = useState(false);
+  const [detailAnnule, setDetailAnnule] = useState<any | null>(null);
+  const [loadingDetailAnnule, setLoadingDetailAnnule] = useState(false);
   const [utilisateur, setUtilisateur] = useState('');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<EditForm>({ assuranceId: '', nomAssurance: '', societePatient: '', idSocieteAssurance: '', matricule: '', numBon: '' });
@@ -206,13 +210,42 @@ export default function FactureAssurancePage() {
     }
   }, []);
 
+  const chargerAnnules = useCallback(async () => {
+    setLoadingAnnules(true);
+    try {
+      const res = await fetch('/api/comptabilite/factureAssurance?action=archives');
+      if (!res.ok) throw new Error('Erreur chargement archives');
+      const json = await res.json();
+      setAnnules(Array.isArray(json.data) ? json.data : []);
+    } catch (error) {
+      console.error('Erreur chargement archives:', error);
+      setAnnules([]);
+    } finally {
+      setLoadingAnnules(false);
+    }
+  }, []);
+
+  const ouvrirDetailAnnule = async (id: string) => {
+    setLoadingDetailAnnule(true);
+    setDetailAnnule({ _id: id });
+    try {
+      const res = await fetch(`/api/comptabilite/factureAssurance?action=archive&id=${id}`);
+      const json = await res.json();
+      if (json.success) setDetailAnnule(json.data);
+      else setDetailAnnule(null);
+    } catch { setDetailAnnule(null); }
+    finally { setLoadingDetailAnnule(false); }
+  };
+
   useEffect(() => {
     if (ongletActif === 'bordereau') {
       chargerLignes();
+    } else if (ongletActif === 'annules') {
+      chargerAnnules();
     } else {
       chargerHistorique();
     }
-  }, [ongletActif, chargerLignes, chargerHistorique]);
+  }, [ongletActif, chargerLignes, chargerHistorique, chargerAnnules]);
 
   const selectedLignes = useMemo(() => {
     return lignes.filter(l => selected.has(l.id));
@@ -341,7 +374,7 @@ export default function FactureAssurancePage() {
       return;
     }
     const ok = window.confirm(
-      `Voulez-vous vraiment annuler le bordereau ${f.Reference} ?\n\nCette action supprimera le bordereau et libérera les actes associés.`
+      `Voulez-vous vraiment annuler le bordereau ${f.Reference} ?\n\nLe bordereau sera archivé (onglet « Annulés ») et les actes associés seront libérés.`
     );
     if (!ok) return;
     setLoadingHistorique(true);
@@ -350,7 +383,7 @@ export default function FactureAssurancePage() {
       const res = await fetch('/api/comptabilite/factureAssurance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'annuler', factureAssurId: f._id, annulePar: utilisateur }),
+        body: JSON.stringify({ action: 'annuler', factureAssurId: f._id }),
       });
       const json = await res.json();
       if (json.success) {
@@ -448,10 +481,11 @@ export default function FactureAssurancePage() {
         {[
           { key: 'bordereau', label: 'Bordereau', icon: 'bi-list-check' },
           { key: 'historique', label: 'Historique', icon: 'bi-clock-history' },
+          { key: 'annules', label: 'Annulés', icon: 'bi-archive' },
         ].map(o => (
           <button
             key={o.key}
-            onClick={() => setOngletActif(o.key as 'bordereau' | 'historique')}
+            onClick={() => setOngletActif(o.key as 'bordereau' | 'historique' | 'annules')}
             style={{
               border: 'none',
               borderRadius: 6,
@@ -794,6 +828,163 @@ export default function FactureAssurancePage() {
           </div>
         </Card>
       )}
+
+      {/* TABLEAU BORDEREAUX ANNULÉS (archives) */}
+      {ongletActif === 'annules' && (
+        <Card style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
+          <div style={{ background: 'linear-gradient(90deg,#6d4c41,#a1887f)', color: '#fff', padding: '7px 14px', borderRadius: '8px 8px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontWeight: 700, fontSize: '0.78rem', letterSpacing: 1 }}><i className="bi bi-archive me-2"></i>BORDEREAUX ANNULÉS — ARCHIVES D'AUDIT</span>
+          </div>
+          <Card.Body className="p-0">
+            <div style={{ overflowX: 'auto', maxHeight: '55vh', overflowY: 'auto' }}>
+              <Table bordered className="mb-0" style={{ fontSize: '0.73rem', borderCollapse: 'collapse', minWidth: 900 }}>
+                <thead>
+                  <tr style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                    {['Détail', 'Référence', 'Assurance', 'Date bordereau', 'Part Assurance', 'Lignes', 'Annulé le', 'Annulé par', 'Motif'].map((h, i) => (
+                      <th key={i} style={{ background: '#6d4c41', color: '#fff', padding: '6px 8px', fontWeight: 700, whiteSpace: 'nowrap', textAlign: i === 4 ? 'right' : 'center', borderRight: '1px solid #5d4037' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loadingAnnules ? (
+                    <tr><td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#78909c' }}><Spinner animation="border" size="sm" className="me-2" />Chargement…</td></tr>
+                  ) : annules.length === 0 ? (
+                    <tr><td colSpan={9} style={{ textAlign: 'center', padding: '50px', color: '#90a4ae' }}>
+                      <i className="bi bi-inbox" style={{ fontSize: '2.5rem', display: 'block', marginBottom: 8 }}></i>Aucun bordereau annulé
+                    </td></tr>
+                  ) : (
+                    annules.map((a: any, i: number) => (
+                      <tr key={a._id} style={{ background: i % 2 === 0 ? '#fff' : '#efebe9', borderLeft: '3px solid #6d4c41' }}>
+                        <td style={{ padding: '3px 6px', textAlign: 'center', borderRight: '1px solid #e0e0e0' }}>
+                          <button title="Voir le contenu archivé" onClick={() => ouvrirDetailAnnule(a._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}>
+                            <i className="bi bi-eye-fill" style={{ fontSize: '0.9rem', color: '#6d4c41' }}></i>
+                          </button>
+                        </td>
+                        <td style={{ padding: '3px 8px', fontWeight: 700, whiteSpace: 'nowrap', borderRight: '1px solid #e0e0e0' }}>{a.Reference || '—'}</td>
+                        <td style={{ padding: '3px 8px', fontWeight: 700, borderRight: '1px solid #e0e0e0' }}>{a.Assurance || '—'}</td>
+                        <td style={{ padding: '3px 8px', whiteSpace: 'nowrap', textAlign: 'center', borderRight: '1px solid #e0e0e0' }}>
+                          {a.Date ? new Date(a.Date).toLocaleDateString('fr-FR') : '-'}
+                        </td>
+                        <td style={{ padding: '3px 8px', textAlign: 'right', fontWeight: 700, borderRight: '1px solid #e0e0e0', color: '#006064' }}>
+                          {fmt(a.PartAssurance)} F
+                        </td>
+                        <td style={{ padding: '3px 8px', textAlign: 'center', borderRight: '1px solid #e0e0e0' }}>{a.nbLignes ?? '—'}</td>
+                        <td style={{ padding: '3px 8px', whiteSpace: 'nowrap', textAlign: 'center', borderRight: '1px solid #e0e0e0' }}>
+                          {a.annuleLe ? new Date(a.annuleLe).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                        </td>
+                        <td style={{ padding: '3px 8px', borderRight: '1px solid #e0e0e0', color: '#b71c1c', fontWeight: 600 }}>{a.annulePar || '—'}</td>
+                        <td style={{ padding: '3px 8px', color: '#546e7a', fontSize: '0.68rem' }}>{a.motifAnnulation || '—'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </div>
+          </Card.Body>
+          <div style={{ background: '#eceff1', borderRadius: '0 0 8px 8px', padding: '6px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px solid #6d4c41' }}>
+            <span style={{ fontSize: '0.72rem', color: '#78909c' }}>{annules.length} bordereau(x) annulé(s)</span>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#6d4c41', textTransform: 'uppercase' }}>Total Part Assurance annulée</div>
+              <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#6d4c41' }}>{fmt(annules.reduce((s, a) => s + (a.PartAssurance || 0), 0))} F CFA</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* MODAL DÉTAIL ARCHIVE */}
+      <Modal show={!!detailAnnule} onHide={() => setDetailAnnule(null)} centered size="xl" backdrop="static" scrollable>
+        <Modal.Header closeButton style={{ background: '#efebe9', borderBottom: '2px solid #6d4c41' }}>
+          <Modal.Title style={{ fontSize: '0.85rem', fontWeight: 800, color: '#4e342e' }}>
+            <i className="bi bi-archive me-2"></i>Bordereau annulé — {detailAnnule?.Reference || ''}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ fontSize: '0.76rem' }}>
+          {loadingDetailAnnule ? (
+            <div style={{ textAlign: 'center', padding: 30 }}><Spinner animation="border" size="sm" className="me-2" />Chargement…</div>
+          ) : detailAnnule && detailAnnule.Reference ? (
+            <>
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10, padding: '8px 10px', background: '#fafafa', borderRadius: 6, border: '1px solid #e0e0e0' }}>
+                <span><strong>Assurance :</strong> {detailAnnule.Assurance || '—'}</span>
+                <span><strong>Période :</strong> {detailAnnule.DebutF ? new Date(detailAnnule.DebutF).toLocaleDateString('fr-FR') : '—'} → {detailAnnule.FinF ? new Date(detailAnnule.FinF).toLocaleDateString('fr-FR') : '—'}</span>
+                <span><strong>Part assurance :</strong> {fmt(detailAnnule.PartAssurance)} F</span>
+                <span><strong>Payé avant annulation :</strong> {fmt(detailAnnule.TotalPaye)} F</span>
+                {detailAnnule.DepotPar && <span><strong>Déposé par :</strong> {detailAnnule.DepotPar}{detailAnnule.DateDepot ? ` le ${new Date(detailAnnule.DateDepot).toLocaleDateString('fr-FR')}` : ''}</span>}
+              </div>
+              <div style={{ padding: '6px 10px', background: '#ffebee', borderRadius: 6, border: '1px solid #ef9a9a', marginBottom: 12, fontSize: '0.74rem' }}>
+                <i className="bi bi-person-x me-1" style={{ color: '#b71c1c' }}></i>
+                Annulé par <strong>{detailAnnule.annulePar || '—'}</strong>
+                {detailAnnule.annuleLe ? ` le ${new Date(detailAnnule.annuleLe).toLocaleString('fr-FR')}` : ''}
+                {detailAnnule.motifAnnulation ? ` — Motif : ${detailAnnule.motifAnnulation}` : ''}
+              </div>
+
+              <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#4e342e', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
+                Lignes du bordereau ({detailAnnule.lignes?.length || 0})
+              </div>
+              <div style={{ overflowX: 'auto', maxHeight: 300, overflowY: 'auto', marginBottom: 12 }}>
+                <Table bordered size="sm" className="mb-0" style={{ fontSize: '0.7rem' }}>
+                  <thead>
+                    <tr>
+                      {['Date', 'Bénéficiaire', 'Acte', 'N° Bon', 'Matricule', 'Total', 'Part assurance', 'Part assuré'].map((h, i) => (
+                        <th key={i} style={{ background: '#d7ccc8', color: '#4e342e', padding: '4px 8px', whiteSpace: 'nowrap', textAlign: i >= 5 ? 'right' : 'left' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(detailAnnule.lignes || []).length === 0 ? (
+                      <tr><td colSpan={8} style={{ textAlign: 'center', padding: 16, color: '#90a4ae' }}>Aucune ligne archivée</td></tr>
+                    ) : (detailAnnule.lignes || []).map((l: any, i: number) => (
+                      <tr key={i}>
+                        <td style={{ padding: '3px 8px', whiteSpace: 'nowrap' }}>{l.DateFacture ? new Date(l.DateFacture).toLocaleDateString('fr-FR') : '-'}</td>
+                        <td style={{ padding: '3px 8px' }}>{l.Beneficiaire || '—'}</td>
+                        <td style={{ padding: '3px 8px' }}>{l.ACTEF || '—'}</td>
+                        <td style={{ padding: '3px 8px' }}>{l.NumBon || '—'}</td>
+                        <td style={{ padding: '3px 8px' }}>{l.Matricule || '—'}</td>
+                        <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(l.TotalHT ?? l.Totalacte)}</td>
+                        <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(l.PartAssurance)}</td>
+                        <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(l.Partassure)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+
+              {(detailAnnule.recaps || []).length > 0 && (
+                <>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#4e342e', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
+                    Récapitulatif ({detailAnnule.recaps.length})
+                  </div>
+                  <div style={{ overflowX: 'auto', maxHeight: 200, overflowY: 'auto' }}>
+                    <Table bordered size="sm" className="mb-0" style={{ fontSize: '0.7rem' }}>
+                      <thead>
+                        <tr>
+                          {['Acte', 'Montant', 'Part assurance', 'Part assuré'].map((h, i) => (
+                            <th key={i} style={{ background: '#d7ccc8', color: '#4e342e', padding: '4px 8px', whiteSpace: 'nowrap', textAlign: i >= 1 ? 'right' : 'left' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detailAnnule.recaps.map((r: any, i: number) => (
+                          <tr key={i}>
+                            <td style={{ padding: '3px 8px' }}>{r.ACTE || '—'}</td>
+                            <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(r.montantacte)}</td>
+                            <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(r.PartAssurance)}</td>
+                            <td style={{ padding: '3px 8px', textAlign: 'right' }}>{fmt(r.Partassure)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <div style={{ textAlign: 'center', padding: 30, color: '#90a4ae' }}>Archive introuvable</div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" size="sm" onClick={() => setDetailAnnule(null)}>Fermer</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 }

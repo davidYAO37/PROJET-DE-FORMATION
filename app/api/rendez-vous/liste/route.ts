@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IRendezVous } from '@/models/RendezVous';
+import { accentInsensitiveRegex } from '@/lib/searchText';
 
 const READ_ROLES = ['admin', 'medecin', 'accueil', 'comptable', 'infirmier', 'radiologue'];
 
@@ -29,8 +30,8 @@ export async function GET(request: NextRequest) {
     if (medecinId) query.IDMEDECIN = medecinId;
     if (patient) {
       query.$or = [
-        { PatientR: { $regex: patient, $options: 'i' } },
-        { Medecinr: { $regex: patient, $options: 'i' } }
+        { PatientR: accentInsensitiveRegex(patient) },
+        { Medecinr: accentInsensitiveRegex(patient) }
       ];
     }
 

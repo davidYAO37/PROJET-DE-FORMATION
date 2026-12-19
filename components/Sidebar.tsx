@@ -111,6 +111,15 @@ export default function Sidebar() {
           </li>
           <li>
             <Link
+              href="/dashboard/direction"
+              className="sidebar-link-medical d-flex align-items-center"
+            >
+              <i className="bi bi-bar-chart-line-fill me-2 text-primary"></i>
+              Vue direction
+            </Link>
+          </li>
+          <li>
+            <Link
               href="/dashboard/guide"
               className="sidebar-link-medical d-flex align-items-center"
             >

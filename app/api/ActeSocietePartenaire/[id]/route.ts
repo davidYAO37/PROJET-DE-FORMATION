@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IActeSocietePartenaire } from "@/models/acteSocietePartenaire";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const WRITE_ROLES = ["admin"];
 const WRITE_OPTIONS = { actions: ["parametrage_assurances"] };
@@ -14,7 +15,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     try {
         const { id } = await params;
         const body = await req.json();
-        const acteSocietePartenaire = await ActeSocietePartenaire.findByIdAndUpdate(id, body, { new: true });
+        const acteSocietePartenaire = await ActeSocietePartenaire.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
 
         if (!acteSocietePartenaire) {
             return NextResponse.json({ error: "Acte société partenaire introuvable" }, { status: 404 });

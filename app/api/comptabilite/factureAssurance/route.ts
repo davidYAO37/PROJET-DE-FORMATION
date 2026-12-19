@@ -8,6 +8,8 @@ import { IConsultation } from '@/models/consultation';
 import { IPrescription } from '@/models/Prescription';
 import { IExamenHospitalisation } from '@/models/examenHospit';
 import { ILigneFacture } from '@/models/ligneFacture';
+import { IFactureAssurAnnule } from '@/models/factureAssurAnnule';
+import { nomCaissierServeur } from '@/lib/sessionCaisseService';
 
 const ROLES = ['admin', 'adminsuper', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation'];
 
@@ -39,6 +41,36 @@ export async function GET(request: NextRequest) {
         ...filtreEntreprise,
       });
       return NextResponse.json({ success: true, data: assurances.filter(Boolean) });
+    }
+
+    // Bordereaux annulés archivés (audit) : ?action=archives (liste sans contenu)
+    // et ?action=archive&id= (détail complet avec lignes et recaps figés).
+    if (action === 'archives' || action === 'archive') {
+      const FactureAssurAnnule = getTenantModel<IFactureAssurAnnule>(connection, 'FactureAssurAnnule');
+      const idArchive = searchParams.get('id') || '';
+      if (action === 'archive') {
+        if (!idArchive) {
+          return NextResponse.json({ success: false, message: 'ID archive requis' }, { status: 400 });
+        }
+        const archive = await FactureAssurAnnule.findOne({ _id: idArchive, ...filtreEntreprise }).lean();
+        if (!archive) {
+          return NextResponse.json({ success: false, message: 'Archive introuvable' }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, data: archive });
+      }
+      const filtreArch: any = { ...filtreEntreprise };
+      if (assurance) filtreArch.Assurance = assurance;
+      if (dateDebut && dateFin) {
+        const debut = new Date(dateDebut);
+        const fin = new Date(dateFin);
+        fin.setHours(23, 59, 59, 999);
+        filtreArch.annuleLe = { $gte: debut, $lte: fin };
+      }
+      const archives = await FactureAssurAnnule.find(filtreArch)
+        .select('-lignes -recaps')
+        .sort({ annuleLe: -1 })
+        .lean();
+      return NextResponse.json({ success: true, data: archives, count: archives.length });
     }
 
     const filtre: any = { ...filtreEntreprise };
@@ -109,9 +141,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { action } = body;
+    // Identité toujours fixée côté serveur (JWT), jamais depuis le body client
+    const nomServeur = await nomCaissierServeur(context);
 
     if (action === 'payer') {
-      const { factureAssurId, montant: montantBrut, modePaiement, banque, numeroCheque, recuPar, datePaiement } = body;
+      const { factureAssurId, montant: montantBrut, modePaiement, banque, numeroCheque, datePaiement } = body;
       const montant = toInt(montantBrut);
       if (!factureAssurId || !montant) {
         return NextResponse.json({ success: false, message: 'Données manquantes' }, { status: 400 });
@@ -125,10 +159,10 @@ export async function POST(request: NextRequest) {
       const paiement = await PaiementPartenaire.create({
         Assurance: facture.Assurance,
         DatePaiement: datePaiement ? new Date(datePaiement) : new Date(),
-        Recupar: recuPar || '',
+        Recupar: nomServeur,
         MontantRecu: montant,
         SaisiLe: new Date(),
-        SaisiPar: recuPar || '',
+        SaisiPar: nomServeur,
         Heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
         FactureAssur: factureAssurId,
         NumChèque: numeroCheque || '',
@@ -159,7 +193,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'depot') {
-      const { factureAssurId, depotPar } = body;
+      const { factureAssurId } = body;
       if (!factureAssurId) {
         return NextResponse.json({ success: false, message: 'ID facture requis' }, { status: 400 });
       }
@@ -167,7 +201,7 @@ export async function POST(request: NextRequest) {
         { _id: factureAssurId, ...tenantFilter },
         {
           DateDepot: new Date(),
-          DepotPar: depotPar || '',
+          DepotPar: nomServeur,
         }
       );
       if (!updated) {
@@ -177,7 +211,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'retrait') {
-      const { factureAssurId, retirePar } = body;
+      const { factureAssurId } = body;
       if (!factureAssurId) {
         return NextResponse.json({ success: false, message: 'ID facture requis' }, { status: 400 });
       }
@@ -185,7 +219,7 @@ export async function POST(request: NextRequest) {
         { _id: factureAssurId, ...tenantFilter },
         {
           DateRetrait: new Date(),
-          RetirePar: retirePar || '',
+          RetirePar: nomServeur,
         }
       );
       if (!updated) {
@@ -195,7 +229,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'annuler') {
-      const { factureAssurId, annulePar } = body;
+      const { factureAssurId } = body;
       if (!factureAssurId) {
         return NextResponse.json({ success: false, message: 'ID facture requis' }, { status: 400 });
       }
@@ -214,6 +248,24 @@ export async function POST(request: NextRequest) {
       const reference = facture.Reference || '';
       const LigneFacture = getTenantModel<ILigneFacture>(connection, 'LigneFacture');
       const lignes = await LigneFacture.find({ FactureAssur: factureAssurId }).lean();
+
+      // Archivage avant toute suppression : le bordereau, ses lignes et ses
+      // recaps restent consultables pour l'audit (qui, quand, quel contenu).
+      const FactureRecap = getTenantModel(connection, 'FactureRecap');
+      const FactureAssurAnnule = getTenantModel<IFactureAssurAnnule>(connection, 'FactureAssurAnnule');
+      const recaps = await FactureRecap.find({ FactureAssur: factureAssurId }).lean();
+      const sansId = (doc: any) => { const { _id, __v, ...rest } = doc || {}; return rest; };
+      await FactureAssurAnnule.create({
+        ...sansId(facture.toObject()),
+        creeLe: (facture as any).createdAt,
+        sourceId: String(facture._id),
+        lignes: lignes.map(sansId),
+        recaps: recaps.map(sansId),
+        nbLignes: lignes.length,
+        annulePar: nomServeur,
+        annuleLe: new Date(),
+        motifAnnulation: (body.motif || '').trim(),
+      });
 
       const consultationsIds = lignes.filter(l => l.IDCONSULTATION).map(l => l.IDCONSULTATION!);
       const prescriptionsIds = lignes.filter(l => l.IDPRESCRIPTION).map(l => l.IDPRESCRIPTION!);
@@ -253,7 +305,6 @@ export async function POST(request: NextRequest) {
 
       await LigneFacture.deleteMany({ FactureAssur: factureAssurId });
 
-      const FactureRecap = getTenantModel(connection, 'FactureRecap');
       await FactureRecap.deleteMany({ FactureAssur: factureAssurId });
 
       await FacturationAssur.findOneAndDelete({ _id: factureAssurId, ...tenantFilter });

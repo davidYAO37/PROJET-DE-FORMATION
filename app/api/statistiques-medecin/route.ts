@@ -11,6 +11,7 @@ import { IPatient } from '@/models/patient';
 import { ITypeActe } from '@/models/TypeActe';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
+import { accentInsensitiveRegex } from "@/lib/searchText";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable"];
 
@@ -84,11 +85,11 @@ export async function GET(request: NextRequest) {
     const ligneMedecinFilter = medecinObjectId ? { $or: [{ idMedecin: medecinObjectId }, { idMedecin: medecinIdParam }] } : {};
     const facturationMedecinFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
     const medecinListFilter = medecinObjectId ? { _id: medecinObjectId } : {};
-    const consultationServiceFilter = service ? { designationC: { $regex: service, $options: 'i' } } : {};
-    const prescriptionServiceFilter = service ? { Designation: { $regex: service, $options: 'i' } } : {};
-    const lignePrestationFilter = typeExamen ? { prestation: { $regex: typeExamen, $options: 'i' } } : {};
-    const facturationServiceFilter = service ? { Designationtypeacte: { $regex: service, $options: 'i' } } : {};
-    const hospitalisationServiceFilter = service ? { Designationtypeacte: { $regex: service, $options: 'i' } } : {};
+    const consultationServiceFilter = service ? { designationC: accentInsensitiveRegex(service) } : {};
+    const prescriptionServiceFilter = service ? { Designation: accentInsensitiveRegex(service) } : {};
+    const lignePrestationFilter = typeExamen ? { prestation: accentInsensitiveRegex(typeExamen) } : {};
+    const facturationServiceFilter = service ? { Designationtypeacte: accentInsensitiveRegex(service) } : {};
+    const hospitalisationServiceFilter = service ? { Designationtypeacte: accentInsensitiveRegex(service) } : {};
     const [
       consultationsJour,
       patientsEnAttente,

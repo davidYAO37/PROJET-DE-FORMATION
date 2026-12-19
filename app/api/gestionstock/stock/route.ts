@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { IStock } from "@/models/Stock";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { corpsCreation } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "pharmacien", "accueil", "caisse", "comptable"];
 const WRITE_ROLES = ["admin", "pharmacien"];
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ error: "Un stock existe déjà pour ce médicament", existingStock: existant }, { status: 409 });
             }
         }
-        const Stocks = await Stock.create(body);
+        // La quantité ne se crée ni ne se modifie ici : uniquement via les
+        // mouvements de stockService (entrées/sorties/ajustements journalisés).
+        const Stocks = await Stock.create(corpsCreation({ ...body, QteEnStock: 0 }, context));
         return NextResponse.json(Stocks);
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 400 });

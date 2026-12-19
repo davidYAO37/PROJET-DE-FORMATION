@@ -128,8 +128,13 @@ export function verifyWaveWebhookSignature(
   if (!secret) {
     return false;
   }
-  // Implémentation à adapter selon la documentation Wave (HMAC SHA256 le plus souvent)
-  const { createHmac } = require("crypto");
-  const expected = createHmac("sha256", secret).update(payload).digest("hex");
-  return expected === signature;
+  // Implémentation à adapter selon la documentation Wave (HMAC SHA256 le plus souvent).
+  // Comparaison en temps constant pour ne pas fuiter la signature par timing.
+  const { createHmac, timingSafeEqual } = require("crypto");
+  const expected = Buffer.from(
+    createHmac("sha256", secret).update(payload).digest("hex"),
+    "utf8"
+  );
+  const provided = Buffer.from(String(signature || ""), "utf8");
+  return expected.length === provided.length && timingSafeEqual(expected, provided);
 }

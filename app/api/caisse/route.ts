@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { ICaisse } from '@/models/caisse';
-import { requireSessionCaisse } from '@/lib/sessionCaisseService';
+import {
+  getSessionCaisseModel,
+  nomCaissierServeur,
+  nomsEgaux,
+  requireSessionCaisse,
+  ROLES_FORCE_FERMETURE,
+} from '@/lib/sessionCaisseService';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'caisse', 'comptable'];
 
@@ -26,6 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     const filtre: any = { ...tenantFilter };
+    // Les bons annulés sont conservés en base (audit) mais masqués par défaut
+    if (searchParams.get('inclureAnnules') !== '1') filtre.annule = { $ne: true };
     if (typeC) filtre.typeC = typeC;
     if (dateDebut && dateFin) {
       const debut = new Date(dateDebut);
@@ -60,7 +68,7 @@ export async function POST(request: NextRequest) {
       const {
         typeC, Operation, MOtif, MOntantC,
         dAteC, HeureC, NomPrenoms, Contact, serviceC,
-        AjouterParC, FonctionC,
+        FonctionC,
       } = body;
 
       const doc = new caisse({
@@ -73,7 +81,7 @@ export async function POST(request: NextRequest) {
         NomPrenoms,
         Contact,
         serviceC,
-        AjouterParC: session?.caissiere || AjouterParC,
+        AjouterParC: session?.caissiere || (await nomCaissierServeur(context)),
         FonctionC,
         sessionCaisseId: session?._id ? String(session._id) : undefined,
         entrepriseId: context.entrepriseId,
@@ -83,41 +91,76 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'Enregistrement créé', data: doc });
     }
 
-    if (action === 'modifier') {
-      const {
-        id, typeC, Operation, MOtif, MOntantC,
-        dAteC, HeureC, NomPrenoms, Contact, serviceC,
-        MODifieParC, FonctionC,
-      } = body;
-
-      const updated = await caisse.findOneAndUpdate(
-        { _id: id, ...tenantFilter },
-        {
-          typeC,
-          Operation,
-          MOtif,
-          MOntantC: Number(MOntantC) || 0,
-          dAteC: dAteC ? new Date(dAteC) : undefined,
-          HeureC,
-          NomPrenoms,
-          Contact,
-          serviceC,
-          MODifieParC,
-          FonctionC,
-          MODifLe: new Date(),
-          entrepriseId: context.entrepriseId,
-        },
-        { new: true }
-      );
-      if (!updated) return NextResponse.json({ success: false, message: 'Introuvable' }, { status: 404 });
-      return NextResponse.json({ success: true, message: 'Modifié', data: updated });
-    }
-
-    if (action === 'supprimer') {
+    if (action === 'modifier' || action === 'supprimer') {
       const { id } = body;
-      const deleted = await caisse.findOneAndDelete({ _id: id, ...tenantFilter });
-      if (!deleted) return NextResponse.json({ success: false, message: 'Introuvable' }, { status: 404 });
-      return NextResponse.json({ success: true, message: 'Supprimé' });
+      const bon = await caisse.findOne({ _id: id, ...tenantFilter });
+      if (!bon || bon.annule) {
+        return NextResponse.json({ success: false, message: 'Introuvable' }, { status: 404 });
+      }
+
+      // Responsables (admin/comptable/adminsuper) : peuvent corriger tout bon,
+      // y compris ceux des sessions clôturées. Les autres utilisateurs :
+      // session ouverte exigée (flag actif) + uniquement leurs propres bons
+      // + bon gelé s'il appartient à une session fermée.
+      const estResponsable = ROLES_FORCE_FERMETURE.includes(context.user.type);
+      const nomServeur = await nomCaissierServeur(context);
+      if (!estResponsable) {
+        const { error: sessionError } = await requireSessionCaisse(context);
+        if (sessionError) return sessionError;
+        if (!nomsEgaux(bon.AjouterParC, nomServeur)) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'BON_NON_AUTORISE',
+              message: 'Vous ne pouvez agir que sur vos propres bons.',
+            },
+            { status: 403 }
+          );
+        }
+        if (bon.sessionCaisseId) {
+          const SessionCaisse = getSessionCaisseModel(context);
+          const liee = await SessionCaisse.findById(bon.sessionCaisseId).select('statut').lean();
+          if (liee?.statut === 'fermee') {
+            return NextResponse.json(
+              {
+                success: false,
+                code: 'BON_SESSION_FERMEE',
+                message: 'Ce bon appartient à une session clôturée : seul un responsable peut le corriger.',
+              },
+              { status: 409 }
+            );
+          }
+        }
+      }
+
+      if (action === 'modifier') {
+        const {
+          typeC, Operation, MOtif, MOntantC,
+          dAteC, HeureC, NomPrenoms, Contact, serviceC, FonctionC,
+        } = body;
+
+        bon.typeC = typeC;
+        bon.Operation = Operation;
+        bon.MOtif = MOtif;
+        bon.MOntantC = Number(MOntantC) || 0;
+        if (dAteC) bon.dAteC = new Date(dAteC);
+        bon.HeureC = HeureC;
+        bon.NomPrenoms = NomPrenoms;
+        bon.Contact = Contact;
+        bon.serviceC = serviceC;
+        bon.FonctionC = FonctionC;
+        bon.MODifieParC = nomServeur;
+        bon.MODifLe = new Date();
+        await bon.save();
+        return NextResponse.json({ success: true, message: 'Modifié', data: bon });
+      }
+
+      // Suppression = annulation tracée : le bon reste en base pour l'audit
+      bon.annule = true;
+      bon.annulePar = nomServeur;
+      bon.annuleLe = new Date();
+      await bon.save();
+      return NextResponse.json({ success: true, message: 'Bon annulé' });
     }
 
     return NextResponse.json({ success: false, message: 'Action inconnue' }, { status: 400 });

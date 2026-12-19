@@ -3,6 +3,7 @@ import { ISortieStock } from "@/models/SortieStock";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { convertirEnUnites, enregistrerSortie, idValide, nettoyerSortieCaisse, stockErrorResponse, ROLES_VENTE } from "@/lib/stockService";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "pharmacien", "accueil", "caisse", "comptable"];
 
@@ -78,7 +79,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         const { id } = await params;
         const body = await request.json();
         
-        const updated = await SortieStock.findByIdAndUpdate(id, body, { new: true });
+        const updated = await SortieStock.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
         
         if (!updated) {
             return NextResponse.json({ 

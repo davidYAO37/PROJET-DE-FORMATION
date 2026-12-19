@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { corpsSecurise } from "@/lib/securiteCorps";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier"];
@@ -66,7 +67,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         const refusApporteur = await verifierModificationsLignesApporteur(context.connection, [{ id, doc: body }]);
         if (refusApporteur) return refusApporteur;
 
-        const updated = await LignePrestation.findByIdAndUpdate(id, body, {
+        const updated = await LignePrestation.findByIdAndUpdate(id, corpsSecurise(body), {
             new: true,
             runValidators: true,
         });

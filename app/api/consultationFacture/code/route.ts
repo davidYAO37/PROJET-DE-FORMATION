@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IConsultation } from "@/models/consultation";
+import { escapeRegExp } from "@/lib/searchText";
 
 const ROLES = ["admin","medecin","accueil","infirmier","caisse"];
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
         }
 
         const consultation = await Consultation.findOne({
-            CodePrestation: { $regex: `^${CodePrestation.trim()}$`, $options: "i" }
+            CodePrestation: new RegExp(`^${escapeRegExp(CodePrestation.trim())}$`, "i")
         })
             .populate("IdPatient", "Nom Prenoms")     // ✅ avec majuscules
             .populate("IDMEDECIN", "nom prenoms");     // ✅ avec minuscules

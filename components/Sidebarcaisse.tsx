@@ -67,12 +67,6 @@ const sections: { titre: string; items: Item[] }[] = [
       { label: 'Liste Facture Annulée', path: '#', isModal: true, action: 'annulees',      icon: <i className="bi bi-receipt-cutoff me-2 text-danger"></i> },
     ],
   },
-  /* {
-    titre: 'Pilotage',
-    items: [
-      { label: 'Stats actes additionnels', path: '/pages/statistiques-actes-additionnels', icon: <i className="bi bi-clipboard2-data me-2 text-warning"></i> },
-    ],
-  }, */
   {
     titre: 'Outils',
     items: [
