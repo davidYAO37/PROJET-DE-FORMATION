@@ -156,8 +156,14 @@ export async function generateOrderFormPdf(order: ILicenceOrder): Promise<string
         }
     }
 
-    // Estimation du nombre de pages : tableau (lignes de 20px) + sections finales (~360px)
-    const tableEnd = 400 + items.length * 20;
+    // Modules inclus dans la licence (dédoublonnés par rapport aux lignes d'items)
+    const itemCodes = new Set(items.map((it) => it.code).filter(Boolean));
+    const moduleNames = (Array.isArray(order.modules) ? order.modules : [])
+        .filter((c) => !itemCodes.has(c))
+        .map((c) => moduleLabel(c));
+
+    // Estimation du nombre de pages : tableau (lignes de 20px) + modules (2 colonnes, ~14px) + sections finales (~360px)
+    const tableEnd = 400 + items.length * 20 + Math.ceil(moduleNames.length / 2) * 14 + 40;
     const totalPages = tableEnd + 360 <= 730 ? 1 : 2;
 
     const drawPageHeader = (pageNumber: number) => {
@@ -292,6 +298,31 @@ export async function generateOrderFormPdf(order: ILicenceOrder): Promise<string
         { width: contentWidth - 48 },
     );
     y += 54;
+
+    // ── Modules inclus dans la licence ──────────────────────────────────────
+    if (moduleNames.length > 0) {
+        ensureSpace(40);
+        y = drawSectionTitle("MODULES INCLUS DANS LA LICENCE", y);
+        const colMid = left + 12 + (contentWidth - 12) / 2;
+        const rows = Math.ceil(moduleNames.length / 2);
+        for (let i = 0; i < rows; i++) {
+            ensureSpace(14);
+            doc.font("Helvetica").fontSize(8.4).fillColor(colors.ink).text(
+                `• ${moduleNames[i]}`,
+                left + 22,
+                y,
+                { width: (contentWidth - 12) / 2 - 34, lineBreak: false },
+            );
+            if (rows + i < moduleNames.length) {
+                doc.text(`• ${moduleNames[rows + i]}`, colMid + 12, y, {
+                    width: (contentWidth - 12) / 2 - 34,
+                    lineBreak: false,
+                });
+            }
+            y += 14;
+        }
+        y += 8;
+    }
 
     ensureSpace(75);
     y = drawSectionTitle("MODALITÉS DE RÈGLEMENT", y);
@@ -722,12 +753,45 @@ export async function generateContractPdf(order: ILicenceOrder, type: "acquisiti
             : "Le présent contrat définit les conditions d'acquisition et d'utilisation par le Client de la licence du logiciel de gestion médicale Easy Medical, pour les modules et la durée précisés ci-dessous.",
         y,
     );
-    if (!isMaintenance) {
-        y = drawParagraph(
-            `Modules souscrits : ${(order.modules && order.modules.length > 0) ? order.modules.join(", ") : "Tous les modules"}.`,
-            y,
+
+    // Liste des modules couverts (libellés lisibles, pas les codes internes).
+    // Pour la maintenance : les modules souscrits par le Client (entreprise.modules).
+    const { LICENCE_MODULES } = await import("@/lib/licenceModules");
+    const licenceModuleLabel = (code?: string) =>
+        LICENCE_MODULES.find((m) => m.code === code)?.label || code || "";
+    const contractModuleCodes: string[] = isMaintenance
+        ? ((entreprise as any)?.modules?.length
+            ? (entreprise as any).modules
+            : LICENCE_MODULES.map((m) => m.code))
+        : (order.modules?.length ? order.modules : LICENCE_MODULES.map((m) => m.code));
+    const contractModuleNames = contractModuleCodes.map(licenceModuleLabel);
+
+    y = drawParagraph(
+        isMaintenance
+            ? "La maintenance couvre l'ensemble des modules souscrits par le Client :"
+            : "Modules souscrits :",
+        y,
+    );
+    const modRows = Math.ceil(contractModuleNames.length / 2);
+    const modGridH = modRows * 13 + 16;
+    doc.roundedRect(left + 12, y, contentWidth - 12, modGridH, 6).fill("#F5F8FA");
+    const modColMid = left + 12 + (contentWidth - 12) / 2;
+    for (let i = 0; i < modRows; i++) {
+        const rowY = y + 9 + i * 13;
+        doc.font("Helvetica").fontSize(8.4).fillColor(colors.ink).text(
+            `• ${contractModuleNames[i]}`,
+            left + 24,
+            rowY,
+            { width: (contentWidth - 12) / 2 - 36, lineBreak: false },
         );
+        if (modRows + i < contractModuleNames.length) {
+            doc.text(`• ${contractModuleNames[modRows + i]}`, modColMid + 12, rowY, {
+                width: (contentWidth - 12) / 2 - 36,
+                lineBreak: false,
+            });
+        }
     }
+    y += modGridH + 8;
 
     y = drawSectionTitle("ARTICLE 2 — DURÉE", y + 3);
     y = drawParagraph(

@@ -268,6 +268,17 @@ export async function POST(req: NextRequest) {
             })));
         if (refusApporteur) return refusApporteur;
 
+        // Un reçu (Facturation) n'est créé que pour un versement réel :
+        // montant encaissé > 0, ou nouvelles lignes réglées (y compris 0 F en tiers payant).
+        const estLignePayee = (l: any) => l.AFacturer && String(l.AFacturer).trim().toLowerCase() === 'payé';
+        const ligneDejaReglee = (l: any) => {
+            const existante = l.IDLignePrestation ? existanteParId.get(String(l.IDLignePrestation)) : undefined;
+            return !!(existante && (existante.idFacturation || existante.actePayeCaisse === 'Payé' || existante.statutPrescriptionMedecin === 3));
+        };
+        const lignesNouvellementPayees = (lignes as any[]).filter((l: any) => estLignePayee(l) && !ligneDejaReglee(l));
+        const montantEncaisseServeur = toInt(header.MontantRecu);
+        const doitCreerFacturation = montantEncaisseServeur > 0 || lignesNouvellementPayees.length > 0;
+
         // Création ou mise à jour de l'examen
         let factureSaved: any = null;
         let saved: any = null;
@@ -306,62 +317,67 @@ export async function POST(req: NextRequest) {
                 auteurId: context.userObjectId,
             });
 
-            // Construire facturation à partir du header (noms conformes au schéma Facturation) Medecin et PatientP sont obligatoires
-            const factData: any = {
-                CodePrestation: header.CodePrestation || "",
-                NomMed: prescripteurNom || "Non renseigné",
-                prescripteurExterne,
-                idPrescripteurExterne,
-                PatientP: consultationData.PatientP || header.PatientP || "Non renseigné",
-                Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
-                DatePres: header.DatePres ? new Date(header.DatePres) : currentDate,
-                SaisiPar: caissiereServeur || header.SaisiPar || "",
-                Rclinique: header.Rclinique || "",
-                Montanttotal: header.Montanttotal || header.factureTotal || 0,
-                MontantRecu: header.MontantRecu || 0,
-                Restapayer: header.Restapayer ?? Math.max(0, (header.TotalapayerPatient || 0) - (header.MontantRecu || 0)),
-                TotalapayerPatient: header.TotalapayerPatient || header.TotalapayerPatient || 0,
-                PartAssuranceP: header.PartAssuranceP || header.partAssurance || 0,
-                Partassure: header.Partassure || header.Partassure || 0,
-                Taux: header.Taux || 0,
-                NumBon: header.NumBon || "",
-                reduction: header.reduction || 0,
-                MotifRemise: header.MotifRemise || "",
-                tauxreduction: header.tauxreduction || 0,
-                TotaleTaxe: header.TotaleTaxe || 0,
-                Caissiere: caissiereServeur || header.SaisiPar || "",
-                ...(sessionCaisse && { sessionCaisseId: String(sessionCaisse._id) }),
-                IdPatient: header.IdPatient || header.IdPatient || undefined,
-                Numcarte: header.Numcarte || "",
-                IDTYPE_ACTE: header.IDTYPE_ACTE || undefined,
-                Entrele: header.Entrele ? new Date(header.Entrele) : undefined,
-                SortieLe: header.SortieLe ? new Date(header.SortieLe) : undefined,
-                nombreDeJours: header.nombreDeJours || 0,
-                Designationtypeacte: header.Designationtypeacte || header.typeacte || "",
-                Assure: typeof header.Assure === 'boolean' ? (header.Assure ? 'Oui' : 'Non') : header.Assure || '',
-                Payeoupas: true,
-                StatutLaboratoire: header.StatutLaboratoire || 1,
-                TotalReliquatPatient: header.TotalReliquatPatient || header.surplus || 0,
-                statutPrescriptionMedecin: header.statutPrescriptionMedecin || 3,
-                StatutPaiement: header.StatutPaiement || "Facture Payée",
-                CompteClient: header.CompteClient || false,
-                CautionPatient: header.CautionPatient || 0,
-                Modepaiement: header.Modepaiement || "",
-                IDMEDECIN: header.IDMEDECIN || undefined,
-                idMedecinAnesthesiste: header.IDMEDECIN_ANESTHESISTE ? new mongoose.Types.ObjectId(header.IDMEDECIN_ANESTHESISTE) : undefined,
-                MontantMedecin: header.MontantMedecin || 0,
-                DateFacturation: currentDate,
-                Heure_Facturation: new Date().toLocaleTimeString("fr-FR"),
-                idHospitalisation: hospId,
-            };
+            // Le reçu (Facturation) porte les montants des lignes réglées dans CE versement,
+            // pas le total du séjour : la somme des reçus égale la facture (bordereau exact).
+            if (doitCreerFacturation) {
+                const sommeNouvelles = (f: (l: any) => number) =>
+                    lignesNouvellementPayees.reduce((s: number, l: any) => s + f(l), 0);
+                const surplusNouveau = sommeNouvelles((l: any) => toInt(l.Reliquat) + toInt(l.TotalRelicatCoefAssur));
+                const partPatientNouvelle = sommeNouvelles(
+                    (l: any) => toInt(l.Reliquat) + toInt(l.TotalRelicatCoefAssur) + toInt(l.PartAssure)
+                );
 
-            // Conserver le nom de l'assurance dans le champ Assurance (pas de conversion en ObjectId)
-            // L'ObjectId est déjà stocké dans IDASSURANCE
-            // factData.Assurance garde le nom de l'assurance pour l'affichage
+                const factData: any = {
+                    CodePrestation: header.CodePrestation || "",
+                    NomMed: prescripteurNom || "Non renseigné",
+                    prescripteurExterne,
+                    idPrescripteurExterne,
+                    PatientP: consultationData.PatientP || header.PatientP || "Non renseigné",
+                    Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
+                    DatePres: header.DatePres ? new Date(header.DatePres) : currentDate,
+                    SaisiPar: caissiereServeur || header.SaisiPar || "",
+                    Rclinique: header.Rclinique || "",
+                    Montanttotal: sommeNouvelles((l: any) => toInt(l.PrixTotal)),
+                    MontantRecu: montantEncaisseServeur,
+                    Restapayer: header.Restapayer ?? Math.max(0, (header.TotalapayerPatient || 0) - montantEncaisseServeur),
+                    // Un reçu de solde sans nouvelle ligne réglée porte le montant réglé
+                    TotalapayerPatient: lignesNouvellementPayees.length > 0 ? partPatientNouvelle : montantEncaisseServeur,
+                    PartAssuranceP: sommeNouvelles((l: any) => toInt(l.PartAssurance)),
+                    Partassure: sommeNouvelles((l: any) => toInt(l.PartAssure)),
+                    Taux: header.Taux || 0,
+                    NumBon: header.NumBon || "",
+                    reduction: header.reduction || 0,
+                    MotifRemise: header.MotifRemise || "",
+                    tauxreduction: header.tauxreduction || 0,
+                    TotaleTaxe: sommeNouvelles((l: any) => toInt(l.TAXE)),
+                    Caissiere: caissiereServeur || header.SaisiPar || "",
+                    ...(sessionCaisse && { sessionCaisseId: String(sessionCaisse._id) }),
+                    IdPatient: header.IdPatient || header.IdPatient || undefined,
+                    Numcarte: header.Numcarte || "",
+                    IDTYPE_ACTE: header.IDTYPE_ACTE || undefined,
+                    Entrele: header.Entrele ? new Date(header.Entrele) : undefined,
+                    SortieLe: header.SortieLe ? new Date(header.SortieLe) : undefined,
+                    nombreDeJours: header.nombreDeJours || 0,
+                    Designationtypeacte: header.Designationtypeacte || header.typeacte || "",
+                    Assure: typeof header.Assure === 'boolean' ? (header.Assure ? 'Oui' : 'Non') : header.Assure || '',
+                    Payeoupas: header.Payeoupas ?? false,
+                    StatutLaboratoire: header.StatutLaboratoire || 1,
+                    TotalReliquatPatient: surplusNouveau,
+                    statutPrescriptionMedecin: header.statutPrescriptionMedecin || 3,
+                    StatutPaiement: header.StatutPaiement || "Facture Payée",
+                    CompteClient: header.CompteClient || false,
+                    CautionPatient: header.CautionPatient || 0,
+                    Modepaiement: header.Modepaiement || "",
+                    IDMEDECIN: header.IDMEDECIN || undefined,
+                    idMedecinAnesthesiste: header.IDMEDECIN_ANESTHESISTE ? new mongoose.Types.ObjectId(header.IDMEDECIN_ANESTHESISTE) : undefined,
+                    MontantMedecin: header.MontantMedecin || 0,
+                    DateFacturation: currentDate,
+                    Heure_Facturation: new Date().toLocaleTimeString("fr-FR"),
+                    idHospitalisation: hospId,
+                };
 
-            // Créer la facturation
-            const createdFact = await Facturation.create(factData);
-            factureSaved = createdFact;
+                factureSaved = await Facturation.create(factData);
+            }
         } catch (err) {
             if (err instanceof LitServiceError) {
                 return NextResponse.json(
@@ -385,7 +401,8 @@ export async function POST(req: NextRequest) {
         }
 
         // Gestion de la caution du patient : déduire directement le montant reçu du compte provision
-        if (header.Modepaiement === "Caution" && (header.IdPatient || patientId)) {
+        // (uniquement quand ce versement produit un reçu — jamais sur une simple modification)
+        if (header.Modepaiement === "Caution" && doitCreerFacturation && (header.IdPatient || patientId)) {
             const patientIdCaution = header.IdPatient || patientId;
             const patientCaution = await Patient.findById(
                 typeof patientIdCaution === "string" ? new mongoose.Types.ObjectId(patientIdCaution) : patientIdCaution
@@ -465,14 +482,23 @@ export async function POST(req: NextRequest) {
                     /* const isPaid = (l.AFacturer && String(l.AFacturer).toLowerCase().includes('payé')) || (l.Statutprescription === 3) || (l.payé === true);
                     if (isPaid) {
                         if (factureSaved && factureSaved._id) doc.idFacturation = factureSaved._id; */
-                    const isPaid = l.AFacturer && String(l.AFacturer).trim().toLowerCase() === 'payé';
+                    const isPaid = estLignePayee(l);
                     if (isPaid) {
-                        if (factureSaved && factureSaved._id) doc.idFacturation = factureSaved._id;
-                        doc.datePaiementCaisse = l.datePaiementCaisse ? new Date(l.datePaiementCaisse) : new Date();
-                        doc.heurePaiement = l.heurePaiement || new Date().toLocaleTimeString('fr-FR');
-                        doc.payePar = l.payePar || Recupar || '';
                         doc.statutPrescriptionMedecin = 3;
                         doc.actePayeCaisse = 'Payé';
+                        const existante = l.IDLignePrestation ? existanteParId.get(String(l.IDLignePrestation)) : undefined;
+                        if (ligneDejaReglee(l)) {
+                            // La ligne garde son reçu d'origine : jamais déplacée vers le nouveau reçu
+                            doc.idFacturation = existante?.idFacturation;
+                            doc.datePaiementCaisse = existante?.datePaiementCaisse;
+                            doc.heurePaiement = existante?.heurePaiement || '';
+                            doc.payePar = existante?.payePar || '';
+                        } else if (factureSaved && factureSaved._id) {
+                            doc.idFacturation = factureSaved._id;
+                            doc.datePaiementCaisse = l.datePaiementCaisse ? new Date(l.datePaiementCaisse) : new Date();
+                            doc.heurePaiement = l.heurePaiement || new Date().toLocaleTimeString('fr-FR');
+                            doc.payePar = l.payePar || Recupar || '';
+                        }
                     } else {
                         // Ligne non payée : forcer statutPrescriptionMedecin = 1 et actePayeCaisse = 'Non Payé'
                         doc.idFacturation = undefined;

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Col, Form, Modal, Row } from 'react-bootstrap';
-import { FaBed, FaCalendarAlt, FaCheckCircle, FaClock, FaDoorOpen, FaHospitalUser, FaReceipt, FaStethoscope, FaUserInjured } from 'react-icons/fa';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Alert, Button, Col, Form, Modal, Row } from 'react-bootstrap';
+import { FaBed, FaCalendarAlt, FaCheckCircle, FaClock, FaDoorOpen, FaHospitalUser, FaIdCard, FaReceipt, FaUserInjured, FaUserMd } from 'react-icons/fa';
 
 export interface PatientReference {
   _id?: string;
@@ -10,7 +10,9 @@ export interface PatientReference {
   Prenoms?: string;
   Code_dossier?: string;
   TarifPatient?: string;
-  Taux?: number;
+  Taux?: number | string;
+  Assurance?: string;
+  SOCIETE_PATIENT?: string;
 }
 
 export interface AvisHospit {
@@ -21,8 +23,17 @@ export interface AvisHospit {
   Diagnostic?: string;
   DateIntervention?: string;
   HeureHospit?: string;
+  DatePrevue?: string;
+  MedecinTraitant?: string;
+  NumDoc?: string;
   codePrestation?: string;
   DureHospit?: string | number;
+  assurance?: string;
+  SocieteP?: string;
+  Isolement?: boolean;
+  HospitAnt?: boolean;
+  sejourunjour?: boolean;
+  medecinId?: { nom?: string; prenoms?: string } | string;
   IDPARTIENT?: PatientReference | string;
 }
 
@@ -83,6 +94,37 @@ const getNombreDeJours = (dateEntree: string, dateSortie: string) => {
 const getId = (value: { _id?: string } | string | undefined) =>
   typeof value === 'string' ? value : value?._id || '';
 
+const PUCES: Record<string, { fond: string; texte: string }> = {
+  urgent: { fond: '#fee2e2', texte: '#b91c1c' },
+  'semi-urgent': { fond: '#fef3c7', texte: '#b45309' },
+  electif: { fond: '#e0f2fe', texte: '#0369a1' },
+  succes: { fond: '#dcfce7', texte: '#15803d' },
+  primaire: { fond: '#dbeafe', texte: '#1d4ed8' },
+  neutre: { fond: '#f1f5f9', texte: '#475569' }
+};
+
+const puce = (label: ReactNode, ton: keyof typeof PUCES = 'neutre') => (
+  <span
+    className="d-inline-block px-2 py-1 rounded-pill fw-semibold"
+    style={{ fontSize: '0.72rem', backgroundColor: PUCES[ton].fond, color: PUCES[ton].texte }}
+  >
+    {label}
+  </span>
+);
+
+const tonUrgence = (etat?: string) =>
+  ({ Urgent: 'urgent', 'Semi-Urgent': 'semi-urgent', Electif: 'electif' } as Record<string, keyof typeof PUCES>)[etat || ''] || 'neutre';
+
+const dureeDepuisAvis = (value?: string | number) => {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(1, Math.trunc(value));
+  const texte = String(value ?? '').toLowerCase();
+  const match = texte.match(/\d+/);
+  let jours = match ? parseInt(match[0], 10) : 1;
+  if (texte.includes('semaine')) jours *= 7;
+  else if (texte.includes('mois')) jours *= 30;
+  return Math.max(1, jours);
+};
+
 export default function Admission({ avis, show, onHide, onSuccess }: AdmissionProps) {
   const [chambres, setChambres] = useState<Chambre[]>([]);
   const [lits, setLits] = useState<Lit[]>([]);
@@ -120,6 +162,19 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
 
   const totalAdmission = admission.quantite * admission.prixChambre;
 
+  const patientAvis = typeof avis?.IDPARTIENT === 'object' ? avis.IDPARTIENT : undefined;
+  const nomPatientAvis = [patientAvis?.Nom, patientAvis?.Prenoms].filter(Boolean).join(' ') || avis?.Patient || 'Patient';
+  const initialesAvis = nomPatientAvis.split(' ').map((mot) => mot[0]).filter(Boolean).join('').slice(0, 2).toUpperCase() || '?';
+  const medecinAvis = avis?.MedecinTraitant
+    || (avis?.medecinId && typeof avis.medecinId === 'object'
+      ? [avis.medecinId.nom, avis.medecinId.prenoms].filter(Boolean).join(' ')
+      : typeof avis?.medecinId === 'string' ? avis.medecinId : '')
+    || '—';
+  const couleurAvis = ({ Urgent: 'danger', 'Semi-Urgent': 'warning', Electif: 'info' } as Record<string, string>)[avis?.etatPatient || ''] || 'secondary';
+  const tauxAvis = Number(patientAvis?.Taux) || 0;
+  const assuranceAvis = patientAvis?.Assurance || avis?.assurance || '';
+  const societeAvis = patientAvis?.SOCIETE_PATIENT || avis?.SocieteP || '';
+
   useEffect(() => {
     if (!selectedChambre) {
       setAdmission((prev) => ({ ...prev, prixChambre: 0 }));
@@ -155,12 +210,12 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
       chambreId: '',
       litId: '',
       dateEntree: today(),
-      dateSortie: getDateSortie(today(), Number(avis?.DureHospit) || 1),
+      dateSortie: getDateSortie(today(), dureeDepuisAvis(avis?.DureHospit)),
       heureEntree: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
       codePrestation: avis?.codePrestation || '',
       natureActeId: '',
       typePatient,
-      quantite: Number(avis?.DureHospit) || 1,
+      quantite: dureeDepuisAvis(avis?.DureHospit),
       prixChambre: 0
     });
     setError('');
@@ -295,7 +350,6 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
           chambreId: admission.chambreId,
           litId: admission.litId,
           dateEntree: admission.dateEntree,
-          dateSortie: admission.dateSortie,
           heureEntree: admission.heureEntree,
           codePrestation: admission.codePrestation,
           natureActeId: admission.natureActeId || undefined,
@@ -328,7 +382,7 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
             </span>
             <span>
               <span className="d-block fs-5 fw-bold">Admission du patient</span>
-              <small className="fw-normal opacity-75">Enregistrement d’une hospitalisation</small>
+              <small className="fw-normal opacity-75">{avis ? 'Préremplie depuis l’avis d’hospitalisation' : 'Admission sans avis médical'}</small>
             </span>
           </Modal.Title>
         </Modal.Header>
@@ -336,12 +390,64 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
           {error && <Alert variant="danger" className="border-0 shadow-sm">{error}</Alert>}
 
           {avis && (
-            <div className="rounded-3 border border-info-subtle bg-info-subtle p-3 mb-4 d-flex align-items-start gap-3">
-              <FaStethoscope className="text-info fs-4 mt-1" />
-              <div>
-                <div className="fw-semibold text-dark">Admission provenant d’un avis médical</div>
-                <div className="text-muted small">{avis.serviceHospit || 'Service non précisé'} · {avis.Diagnostic || 'Diagnostic non précisé'}</div>
+            <div className="bg-white border rounded-3 p-3 p-md-4 mb-3 shadow-sm" style={{ borderLeft: `4px solid var(--bs-${couleurAvis})` }}>
+              <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
+                <span className={`rounded-circle bg-${couleurAvis}-subtle text-${couleurAvis} d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0`} style={{ width: 56, height: 56, fontSize: '1.25rem' }}>
+                  {initialesAvis}
+                </span>
+                <div className="flex-grow-1">
+                  <div className="fw-bold fs-5">{nomPatientAvis}</div>
+                  {patientAvis?.Code_dossier && <small className="text-muted"><FaIdCard className="me-1" />{patientAvis.Code_dossier}</small>}
+                </div>
+                {puce(<><FaCheckCircle className="me-1" />Fiche préremplie automatiquement depuis l’avis d’hospitalisation</>, 'succes')}
               </div>
+              <div className="d-flex flex-wrap gap-2 mb-3">
+                {puce(avis.serviceHospit || '—')}
+                {puce(avis.etatPatient || '—', tonUrgence(avis.etatPatient))}
+                {avis.Isolement && puce('Isolement', 'semi-urgent')}
+                {avis.HospitAnt && puce('Hospitalisation antérieure')}
+                {avis.sejourunjour && puce('Séjour d’un jour', 'electif')}
+              </div>
+              <Row className="g-3">
+                <Col xs={12}>
+                  <small className="text-muted text-uppercase d-block">Diagnostic</small>
+                  <span className="fw-semibold">{avis.Diagnostic || '—'}</span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Médecin traitant</small>
+                  <span className="fw-semibold"><FaUserMd className="me-1 text-muted" />{medecinAvis}</span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Intervention</small>
+                  <span className="fw-semibold">
+                    {avis.DateIntervention ? new Date(avis.DateIntervention).toLocaleDateString('fr-FR') : '—'}{avis.HeureHospit ? ` à ${avis.HeureHospit}` : ''}
+                  </span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Date prévue</small>
+                  <span className="fw-semibold">{avis.DatePrevue ? new Date(avis.DatePrevue).toLocaleDateString('fr-FR') : '—'}</span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Durée demandée</small>
+                  <span className="fw-semibold">{avis.DureHospit || '—'} <small className="text-muted">→ {dureeDepuisAvis(avis.DureHospit)} jour(s) retenus</small></span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Assurance / Société</small>
+                  <span className="fw-semibold">
+                    {assuranceAvis || 'Non assuré'}
+                    {tauxAvis > 0 && ` (${tauxAvis}%)`}
+                    {societeAvis && ` — ${societeAvis}`}
+                  </span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">N° document</small>
+                  <span className="fw-semibold">{avis.NumDoc || '—'}</span>
+                </Col>
+                <Col md={4}>
+                  <small className="text-muted text-uppercase d-block">Code prestation</small>
+                  <span className="fw-semibold">{avis.codePrestation || '—'}</span>
+                </Col>
+              </Row>
             </div>
           )}
 
@@ -370,7 +476,11 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
               <Col md={6}>
                 <Form.Group>
                   <Form.Label className="fw-semibold">Code prestation</Form.Label>
-                  <Form.Control type="text" value={admission.codePrestation} onChange={(event) => resetAdmissionForCodePrestation(event.target.value)} onBlur={verifyCodePrestation} placeholder="Saisir le code prestation" isInvalid={Boolean(codePrestationError)} disabled={checkingCodePrestation} required />
+                  {avis ? (
+                    <Form.Control type="text" value={admission.codePrestation} readOnly className="bg-light" />
+                  ) : (
+                    <Form.Control type="text" value={admission.codePrestation} onChange={(event) => resetAdmissionForCodePrestation(event.target.value)} onBlur={verifyCodePrestation} placeholder="Saisir le code prestation" isInvalid={Boolean(codePrestationError)} disabled={checkingCodePrestation} required />
+                  )}
                   {checkingCodePrestation && <Form.Text className="text-muted">Vérification de la consultation liée...</Form.Text>}
                   {codePrestationError && <Form.Control.Feedback type="invalid">{codePrestationError}</Form.Control.Feedback>}
                 </Form.Group>
@@ -463,7 +573,7 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
                 <div className="fw-bold">Hébergement</div>
                 <small className="text-muted">Choisissez une chambre et un lit disponible</small>
               </div>
-              {admission.chambreId && <Badge bg="success" className="ms-auto">{availableBeds.length} lit(s) libre(s)</Badge>}
+              {admission.chambreId && <span className="ms-auto">{puce(`${availableBeds.length} lit(s) libre(s)`, 'succes')}</span>}
             </div>
             <Row className="g-3">
               <Col md={6}>
@@ -514,11 +624,12 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
               </Col>
               <Col md={4}>
                 <Form.Group>
-                  <Form.Label className="fw-semibold">Date de sortie</Form.Label>
+                  <Form.Label className="fw-semibold">Sortie prévue (indicative)</Form.Label>
                   <Form.Control type="date" min={admission.dateEntree} value={admission.dateSortie} onChange={(event) => {
                     const dateSortie = event.target.value;
                     setAdmission((prev) => ({ ...prev, dateSortie, quantite: getNombreDeJours(prev.dateEntree, dateSortie) }));
                   }} required />
+                  <Form.Text className="text-muted">Indicative : la sortie réelle se fait depuis le parcours de sortie.</Form.Text>
                 </Form.Group>
               </Col>
               <Col md={4}>

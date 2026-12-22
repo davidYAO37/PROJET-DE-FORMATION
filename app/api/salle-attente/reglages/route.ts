@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { accesSalleAttente, erreurSalleAttente } from "@/lib/salleAttenteAcces";
 import { getModels, lireReglages, reglagesPublics, modeAnnonce, ErreurSalleAttente } from "@/lib/salleAttenteService";
-import { estServiceFile, estModeAnnonce } from "@/lib/salleAttente";
+import { estServiceFile, estModeAnnonce, estGenreVoix, estElementAnnonce, ELEMENTS_ANNONCE, parametresVoix } from "@/lib/salleAttente";
 
 function validerPostes(input: unknown) {
   if (!Array.isArray(input) || input.length > 50) throw new ErreurSalleAttente(400, "Liste de postes invalide (50 maximum).");
@@ -65,7 +65,24 @@ export async function PUT(req: NextRequest) {
       if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 3) throw new ErreurSalleAttente(400, "Répétitions : entier entre 1 et 3.");
       const mode = a.mode === undefined ? modeAnnonce(courant) : a.mode;
       if (!estModeAnnonce(mode)) throw new ErreurSalleAttente(400, "Mode d'annonce invalide (tv, local ou les_deux).");
-      set.annonce = { voix: a.voix !== false, repetitions, carillon: a.carillon !== false, mode };
+      // Paramètres de voix : chaque champ absent conserve la valeur courante.
+      const voixCourant = parametresVoix(courant?.annonce);
+      const genre = a.genre === undefined ? voixCourant.genre : a.genre;
+      if (!estGenreVoix(genre)) throw new ErreurSalleAttente(400, "Genre de voix invalide (auto, femme ou homme).");
+      const vitesse = a.vitesse === undefined ? voixCourant.vitesse : Number(a.vitesse);
+      if (!Number.isFinite(vitesse) || vitesse < 0.5 || vitesse > 1.5) throw new ErreurSalleAttente(400, "Vitesse : entre 0,5 et 1,5.");
+      const volume = a.volume === undefined ? voixCourant.volume : Number(a.volume);
+      if (!Number.isFinite(volume) || volume < 0 || volume > 1) throw new ErreurSalleAttente(400, "Volume : entre 0 et 1.");
+      let elements = voixCourant.elements;
+      if (a.elements !== undefined) {
+        if (!Array.isArray(a.elements) || !a.elements.length || a.elements.some((e: unknown) => !estElementAnnonce(e))) {
+          throw new ErreurSalleAttente(400, "Éléments lus : au moins un parmi code, nom, poste.");
+        }
+        elements = ELEMENTS_ANNONCE.filter((e) => a.elements.includes(e));
+      }
+      const intro = a.intro === undefined ? voixCourant.intro : a.intro;
+      if (typeof intro !== "string" || intro.trim().length > 30) throw new ErreurSalleAttente(400, "Texte d'introduction : 30 caractères maximum.");
+      set.annonce = { voix: a.voix !== false, repetitions, carillon: a.carillon !== false, mode, genre, vitesse, volume, elements, intro: intro.trim() };
     }
 
     const maj = await Reglages.findOneAndUpdate(

@@ -6,6 +6,9 @@ import { IConsultation } from "@/models/consultation";
 import { IPatient } from "@/models/patient";
 import { IAssurance } from "@/models/assurance";
 import { IMedecin } from "@/models/medecin";
+import { IApporteur } from "@/models/Apporteur";
+import { IActeClinique } from "@/models/acteclinique";
+import { checkApporteurActif } from "@/lib/apporteurService";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","technicienlabo","caisse","comptable","facturation"];
 
@@ -63,7 +66,29 @@ export async function POST(req: NextRequest) {
         if (!data.selectedActe || data.selectedActe === "") {
             return NextResponse.json({ error: "Merci de préciser l'acte de consultation" }, { status: 400 });
         }
-        const medecinExterne = (data.medecinExterne || "").toString().trim();
+        // Apporteur : un acte « pour apporteur » exige un apporteur valide,
+        // qui fait alors office de prescripteur externe
+        const apporteurActif = await checkApporteurActif(context.entrepriseId);
+        const ActeClinique = getTenantModel<IActeClinique>(context.connection, "ActeClinique");
+        const Apporteur = getTenantModel<IApporteur>(context.connection, "Apporteur");
+        const acte = await ActeClinique.findById(data.selectedActe).lean<any>();
+        const actePourApporteur = apporteurActif && !!acte && [true, 1, "1", "OUI"].includes(acte.ActePourApporteur);
+        let apporteur: any = null;
+        if (actePourApporteur) {
+            if (!mongoose.isValidObjectId(data.apporteurId)) {
+                return NextResponse.json({ error: "Un apporteur valide est obligatoire pour cet acte" }, { status: 400 });
+            }
+            apporteur = await Apporteur.findById(data.apporteurId).lean<any>();
+            if (!apporteur) {
+                return NextResponse.json({ error: "Un apporteur valide est obligatoire pour cet acte" }, { status: 400 });
+            }
+            if (apporteur.actif === false) {
+                return NextResponse.json({ error: "Cet apporteur est inactif" }, { status: 400 });
+            }
+        }
+
+        const medecinExterne = (data.medecinExterne || "").toString().trim()
+            || (apporteur?.nom || "");
         const hasInternalMedecin =
             data.selectedMedecin &&
             data.selectedMedecin !== "__EXTERNE__" &&
@@ -134,6 +159,26 @@ export async function POST(req: NextRequest) {
         const surplusGlobal = surplus + totalActesSurplus;
         const totalPatientGlobal = totalPatient + totalActesPartAssure + totalActesSurplus;
 
+        // Commission apporteur : snapshot du taux sur le prix clinique total
+        // (même règle que la facturation caisse — consultationFacture/[id])
+        let champsApporteur: Record<string, any> = {
+            idApporteur: undefined,
+            acteApporteur: "NON",
+            tauxApporteur: 0,
+            montantApporteur: 0,
+            apporteurPaye: false,
+        };
+        if (apporteur) {
+            const tauxApporteur = Number(apporteur.taux || 0);
+            champsApporteur = {
+                idApporteur: apporteur._id,
+                acteApporteur: "OUI",
+                tauxApporteur,
+                montantApporteur: Math.round(totalCliniqueGlobal * tauxApporteur / 100),
+                apporteurPaye: false,
+            };
+        }
+
         // Correction des champs obligatoires
         if (!patient || !patient.Code_dossier) {
             return NextResponse.json({ error: "Impossible de trouver le code dossier du patient." }, { status: 400 });
@@ -186,6 +231,8 @@ export async function POST(req: NextRequest) {
 
             // Ajouter le champ sexe depuis le patient
             Sexe: patient?.sexe || "",
+
+            ...champsApporteur,
 
             statutPrescriptionMedecin: 2, // pour afficher l'acte dans la liste des actes prescrits
             AttenteAccueil: false, // Par défaut, le patient est en attente d'accueil

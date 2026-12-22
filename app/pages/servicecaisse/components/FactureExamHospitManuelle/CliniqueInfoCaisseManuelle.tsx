@@ -123,7 +123,7 @@ export default function CliniqueInfoCaisseManuelle({ formData, setFormData, hasA
                     {apporteurActif && (
                     <Form.Group as={Col} md={4}>
                         <Form.Label>Apporteur</Form.Label>
-                        <Form.Select value={formData.apporteurId || ""} onChange={e => setFormData(prev => ({ ...prev, apporteurId: e.target.value }))} required={hasActesApporteur} disabled={!hasActesApporteur || loading}>
+                        <Form.Select value={formData.apporteurId || ""} onChange={e => setFormData(prev => ({ ...prev, apporteurId: e.target.value, apporteurNom: apporteurs.find(a => String(a._id) === e.target.value)?.nom || '' }))} required={hasActesApporteur} disabled={!hasActesApporteur || loading}>
                             <option value="">{hasActesApporteur ? "Sélectionner un apporteur" : "Aucun acte pour apporteur"}</option>
                             {apporteurs.filter(a => a.actif !== false || String(a._id) === (formData.apporteurId || "")).map(a => <option key={a._id} value={a._id}>{a.nom} ({a.taux}%)</option>)}
                         </Form.Select>

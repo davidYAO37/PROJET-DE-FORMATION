@@ -87,6 +87,7 @@ export async function GET(request: NextRequest) {
         Medecin: consultation.Medecin || '',
         Modepaiement: consultation.Modepaiement || '',
         Type: 'CONSULTATION',
+        TypeActe: 'CONSULTATION',
         Assure: consultation.Assure || 'NON',
         Caissiere: consultation.Caissiere || ''
       });
@@ -173,6 +174,7 @@ export async function GET(request: NextRequest) {
         Medecin: facturation.NomMed || '',
         Modepaiement: facturation.Modepaiement || '',
         Type: 'FACTURATION',
+        TypeActe: facturation.Designationtypeacte || 'AUTRES',
         Assure: facturation.Assure || 'NON',
         Caissiere: facturation.SaisiPar || ''
       });
@@ -202,6 +204,9 @@ export async function GET(request: NextRequest) {
         Medecin: encaissement.Medecin || '',
         Modepaiement: encaissement.Modepaiement || '',
         Type: 'ENCAISSEMENT',
+        // Designation vaut déjà la désignation du type d'acte pour les encaissements
+        // liés à une facturation ; ceux liés à une consultation restent CONSULTATION.
+        TypeActe: encaissement.IDCONSULTATION ? 'CONSULTATION' : (encaissement.Designation || 'AUTRES'),
         Assure: encaissement.Assure || 'NON',
         Caissiere: encaissement.Utilisateur || '' 
       });
@@ -293,9 +298,38 @@ export async function GET(request: NextRequest) {
       totalReste: donneesFiltrees.reduce((sum, item) => sum + (item.Restapayer || 0), 0)
     };
 
+    // Regroupement par type d'acte (fiche suivi de recette par type d'acte) :
+    // chaque type garde ses lignes triées par date et cumule ses sous-totaux.
+    const creerGroupe = (typeActe: string) => ({
+      typeActe,
+      nombre: 0,
+      totalActe: 0,
+      totalAssurance: 0,
+      totalPatient: 0,
+      totalEncaisse: 0,
+      totalRemise: 0,
+      totalReste: 0
+    });
+    const groupesMap = new Map<string, ReturnType<typeof creerGroupe>>();
+    for (const item of donneesFiltrees) {
+      const libelle = String(item.TypeActe || 'AUTRES').trim().toUpperCase() || 'AUTRES';
+      const groupe = groupesMap.get(libelle) || creerGroupe(libelle);
+      groupe.nombre += 1;
+      groupe.totalActe += n(item.Totalacte);
+      groupe.totalAssurance += n(item.PartAssurance);
+      groupe.totalPatient += n(item.PartPatient);
+      groupe.totalEncaisse += n(item.Montantencaisse);
+      groupe.totalRemise += n(item.REMISE);
+      groupe.totalReste += n(item.Restapayer);
+      groupesMap.set(libelle, groupe);
+    }
+    const groupes = [...groupesMap.values()]
+      .sort((a, b) => a.typeActe.localeCompare(b.typeActe, 'fr'));
+
     return NextResponse.json({
       success: true,
       data: donneesFiltrees,
+      groupes: groupes,
       totaux: totaux,
       count: donneesFiltrees.length,
       session: session || null

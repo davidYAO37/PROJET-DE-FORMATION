@@ -57,6 +57,7 @@ export default function ActeBiologie() {
   const [interpretation, setInterpretation] = useState("");
   const [acteCibleSelectionne, setActeCibleSelectionne] = useState<string>("");
   const [ligneSelectionnee, setLigneSelectionnee] = useState<number | null>(null);
+  const [parametresSelectionnes, setParametresSelectionnes] = useState<Set<string>>(new Set());
 
   // Charger les actes cliniques avec lettreCle="B"
   useEffect(() => {
@@ -85,6 +86,8 @@ export default function ActeBiologie() {
       
       // Initialiser le tableau des paramètres à vide à chaque recherche
       setActesParamLabo([]);
+      setParametresSelectionnes(new Set());
+      setLigneSelectionnee(null);
       setInterpretation("");
       
       // Charger les paramètres associés à l'acte sélectionné
@@ -356,6 +359,70 @@ export default function ActeBiologie() {
     }
   };
 
+  // Sélection multiple de paramètres (cases à cocher) pour suppression par acte.
+  const basculerSelectionParametre = (id: string) => {
+    setParametresSelectionnes(prev => {
+      const suivante = new Set(prev);
+      if (suivante.has(id)) {
+        suivante.delete(id);
+      } else {
+        suivante.add(id);
+      }
+      return suivante;
+    });
+  };
+
+  const tousSelectionnes = actesParamLabo.length > 0 &&
+    actesParamLabo.every(p => parametresSelectionnes.has(p._id));
+
+  const basculerSelectionTous = () => {
+    setParametresSelectionnes(
+      tousSelectionnes ? new Set() : new Set(actesParamLabo.map(p => p._id))
+    );
+  };
+
+  // Supprimer les paramètres cochés de l'acte sélectionné
+  const supprimerParametresSelectionnes = async () => {
+    if (!acteSelectionne || parametresSelectionnes.size === 0) {
+      return;
+    }
+
+    const nb = parametresSelectionnes.size;
+    if (!window.confirm(
+      `Supprimer les ${nb} paramètre(s) sélectionné(s) de « ${acteSelectionne.Designation} » ?\n` +
+      "L'état actuel est sauvegardé automatiquement (bouton « Restaurer »)."
+    )) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const ids = [...parametresSelectionnes].join(",");
+      const response = await fetch(
+        `/api/acteparamlabo?idactep=${acteSelectionne._id}&ids=${ids}`,
+        { method: "DELETE" }
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors de la suppression");
+      }
+
+      setParametresSelectionnes(new Set());
+      await actualiserParametreActe(acteSelectionne);
+      setMessage(`${data.supprimes ?? nb} paramètre(s) supprimé(s) avec succès`);
+
+      setTimeout(() => {
+        setMessage("");
+      }, 3000);
+    } catch (error) {
+      console.error("Erreur lors de la suppression des paramètres:", error);
+      setMessage("Erreur lors de la suppression des paramètres");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const modifierParametre = (param: ActeParamLabo) => {
     setParamToModify(param);
     setShowModifierParamActeModal(true);
@@ -392,6 +459,92 @@ export default function ActeBiologie() {
     } catch (error) {
       console.error("Erreur lors de la modification du type de texte:", error);
       setMessage("Erreur lors de la modification du type de texte");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Appliquer le paramétrage par défaut (NFS) à l'acte sélectionné :
+  // ses paramètres existants sont remplacés par les paramètres par défaut.
+  const appliquerParametresDefaut = async () => {
+    if (!acteSelectionne) {
+      setMessage("Veuillez d'abord sélectionner un acte clinique");
+      return;
+    }
+
+    if (!window.confirm(
+      `Remplacer tous les paramètres de « ${acteSelectionne.Designation} » par les paramètres par défaut ?\n` +
+      "Les paramètres existants de cet acte seront supprimés."
+    )) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch("/api/acteparamlabo/defaut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idactep: acteSelectionne._id })
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors du paramétrage par défaut");
+      }
+
+      setMessage(
+        `${data.message}${data.gabarit ? ` (${data.gabarit})` : ""} : ` +
+        `${data.parametresSupprimes} paramètre(s) existant(s) remplacé(s), ` +
+        `${data.parametresAjoutes} paramètre(s) par défaut ajouté(s).`
+      );
+
+      // Recharger les paramètres de l'acte affiché
+      await actualiserParametreActe(acteSelectionne);
+    } catch (error) {
+      console.error("Erreur lors du paramétrage par défaut:", error);
+      setMessage("Erreur lors du paramétrage par défaut");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Restaurer les paramètres de l'acte depuis la dernière sauvegarde
+  // automatique (écrite avant chaque application des paramètres par défaut).
+  const restaurerParametres = async () => {
+    if (!acteSelectionne) {
+      setMessage("Veuillez d'abord sélectionner un acte clinique");
+      return;
+    }
+
+    if (!window.confirm(
+      `Restaurer les paramètres de « ${acteSelectionne.Designation} » depuis la dernière sauvegarde ?\n` +
+      "Les paramètres actuels seront remplacés (ils sont sauvegardés avant, la restauration est annulable)."
+    )) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch("/api/acteparamlabo/restaurer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idactep: acteSelectionne._id })
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors de la restauration");
+      }
+
+      setMessage(
+        `${data.message} : ${data.parametresRestaures} paramètre(s) restauré(s) ` +
+        `(sauvegarde du ${new Date(data.sauvegardeDate).toLocaleString("fr-FR")}).`
+      );
+
+      await actualiserParametreActe(acteSelectionne);
+    } catch (error) {
+      console.error("Erreur lors de la restauration:", error);
+      setMessage(error instanceof Error ? error.message : "Erreur lors de la restauration");
     } finally {
       setLoading(false);
     }
@@ -598,6 +751,8 @@ export default function ActeBiologie() {
     setSearchTerm("");
     setActeSelectionne(null);
     setActesParamLabo([]);
+    setParametresSelectionnes(new Set());
+    setLigneSelectionnee(null);
     setInterpretation("");
     setMessage("");
   };
@@ -623,6 +778,26 @@ export default function ActeBiologie() {
           >
             <FaPlus className="me-2" />
             Ajouter Paramètre
+          </Button>
+          <Button
+            variant="outline-secondary"
+            onClick={appliquerParametresDefaut}
+            disabled={loading || !acteSelectionne}
+            className="px-3"
+            title="Remplacer les paramètres de l'acte sélectionné par les paramètres par défaut"
+          >
+            <i className="bi bi-magic me-2"></i>
+            Paramètres par défaut
+          </Button>
+          <Button
+            variant="outline-danger"
+            onClick={restaurerParametres}
+            disabled={loading || !acteSelectionne}
+            className="px-3"
+            title="Restaurer les paramètres de l'acte depuis la dernière sauvegarde"
+          >
+            <i className="bi bi-arrow-counterclockwise me-2"></i>
+            Restaurer
           </Button>
           <Button variant="primary" onClick={chargerActesCliniques} disabled={loading}>
             <i className="bi bi-arrow-clockwise me-2"></i>
@@ -790,7 +965,7 @@ export default function ActeBiologie() {
               <div className="d-flex align-items-center gap-2 mb-2 p-2 bg-light border rounded">
                 <span className="fw-bold text-secondary small me-2">
                   {ligneSelectionnee !== null
-                    ? `Ligne sélectionnée : ${ligneSelectionnee + 1} - ${(actesParamLabo[ligneSelectionnee].Param_designation || '').replace(/<[^>]+>/g, '')}`
+                    ? `Ligne sélectionnée : ${ligneSelectionnee + 1} - ${(actesParamLabo[ligneSelectionnee]?.Param_designation || '').replace(/<[^>]+>/g, '')}`
                     : "Cliquez sur une ligne pour la sélectionner"}
                 </span>
                 <Button
@@ -811,11 +986,30 @@ export default function ActeBiologie() {
                 >
                   <FaArrowDown className="me-1" /> Descendre
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outline-danger"
+                  title="Supprimer les paramètres cochés de cet acte"
+                  onClick={supprimerParametresSelectionnes}
+                  disabled={loading || parametresSelectionnes.size === 0}
+                >
+                  <FaTrash className="me-1" /> Supprimer
+                  {parametresSelectionnes.size > 0 ? ` (${parametresSelectionnes.size})` : ""}
+                </Button>
               </div>
               <div className="table-responsive" style={{ maxHeight: "400px", overflowY: "auto" }}>
                 <Table striped hover className="mb-0">
                   <thead className="table-light sticky-top">
                     <tr>
+                      <th className="text-center" style={{ width: "40px" }}>
+                        <Form.Check
+                          type="checkbox"
+                          checked={tousSelectionnes}
+                          onChange={basculerSelectionTous}
+                          disabled={loading || actesParamLabo.length === 0}
+                          title="Tout sélectionner"
+                        />
+                      </th>
                       <th>Ordre</th>
                       <th>Paramètre</th>
                       <th>Valeur Normale</th>
@@ -838,6 +1032,15 @@ export default function ActeBiologie() {
                           backgroundColor: ligneSelectionnee === index ? "#cfe2ff" : undefined
                         }}
                       >
+                        <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <Form.Check
+                            type="checkbox"
+                            checked={parametresSelectionnes.has(param._id)}
+                            onChange={() => basculerSelectionParametre(param._id)}
+                            disabled={loading}
+                            title="Sélectionner pour suppression"
+                          />
+                        </td>
                         <td className="text-center fw-semibold">
                           {param.ORdonnacementAffichage || index + 1}
                         </td>

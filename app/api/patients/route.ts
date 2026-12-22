@@ -6,6 +6,7 @@ import { trouverDoublonsPatient } from "@/lib/doublonPatient";
 import { IPatient } from "@/models/patient";
 import { ICompteur } from "@/models/compteur";
 import { corpsCreation } from "@/lib/securiteCorps";
+import { normaliserChampObjectId } from "@/lib/objectId";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","caisse","technicienlabo","facturation","radiologue","pharmacien"];
 
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(patient ? [patient] : []);
     }
 
-    const patients = await Patient.find(tenantFilter);
+    const patients = await Patient.find(tenantFilter).sort({ _id: -1 });
     return NextResponse.json(patients);
 
   } catch (error) {
@@ -88,17 +89,12 @@ export async function POST(req: NextRequest) {
     body.entrepriseId = context.entrepriseId;
 
     // Nettoyage des champs optionnels
-    if (body.IDASSURANCE && typeof body.IDASSURANCE === "string" && body.IDASSURANCE !== "") {
-      try {
-        const mongoose = (await import("mongoose")).default;
-        body.IDASSURANCE = new mongoose.Types.ObjectId(body.IDASSURANCE);
-      } catch { }
-    } else {
-      delete body.IDASSURANCE;
-    }
+    normaliserChampObjectId(body, "IDASSURANCE");
+    normaliserChampObjectId(body, "IDSOCIETEASSURANCE");
 
     if (body.TarifPatient === "Non Assuré") {
       body.IDASSURANCE = undefined;
+      body.IDSOCIETEASSURANCE = undefined;
       body.Taux = undefined;
       body.Matricule = "";
       body.SOCIETE_PATIENT = "";

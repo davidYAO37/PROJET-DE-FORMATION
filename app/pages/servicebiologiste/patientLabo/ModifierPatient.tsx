@@ -1,10 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal, Button, Form, Row, Col } from "react-bootstrap";
+import { Modal, Button, Form, Alert, Spinner, Row, Col } from "react-bootstrap";
 import SocietePatientModal from "@/components/SocietePatientModal";
 import { logFetchIssue } from "@/lib/clientFetchLog";
+import { ageEnAnnees, dateDuJourISO, erreurDateNaissance, formaterAgePatient } from "@/lib/agePatient";
 
 interface Assurance {
   _id: string;
@@ -19,17 +19,43 @@ interface ModifierPatientProps {
   onUpdate: (updatedPatient: any) => void;
 }
 
+const SECTION: React.CSSProperties = {
+  border: '1px solid #e9ecef',
+  borderRadius: 12,
+  padding: '16px 16px 4px',
+  marginBottom: 16,
+  background: '#fff',
+};
+
+const SECTION_TITRE: React.CSSProperties = {
+  fontSize: '0.78rem',
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: '0.06em',
+  color: '#0d6efd',
+  marginBottom: 12,
+};
+
+function initiales(nom?: string, prenoms?: string): string {
+  const n = (nom || '').trim();
+  const p = (prenoms || '').trim();
+  return `${p ? p[0] : ''}${n ? n[0] : ''}`.toUpperCase() || '?';
+}
+
 export default function ModifierPatient({ show, handleClose, patient, onUpdate }: ModifierPatientProps) {
   const [form, setForm] = useState<any>({});
   const [assurances, setAssurances] = useState<Assurance[]>([]);
-  
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [doublonPatients, setDoublonPatients] = useState<any[] | null>(null);
+
   // Modal société patient
   const [showSocieteModal, setShowSocieteModal] = useState(false);
 
   // Callback pour sélection société
   const handleSelectSociete = (societe: { _id: string; societe: string }) => {
-    setForm((prev: any) => ({ 
-      ...prev, 
+    setForm((prev: any) => ({
+      ...prev,
       SOCIETE_PATIENT: societe.societe,
       IDSOCIETEASSURANCE: societe._id
       // Le champ Assurance reste inchangé (il contient la designationassurance de l'assurance)
@@ -60,7 +86,7 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
       setForm({
         Nom: patient.Nom || '',
         Prenoms: patient.Prenoms || '',
-        Age_partient: patient.Age_partient || '',
+        Age_partient: patient.Age_partient ?? '',
         sexe: patient.sexe || '',
         Contact: patient.Contact || '',
         TarifPatient: patient.TarifPatient || '',
@@ -73,6 +99,8 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
         IDSOCIETEASSURANCE: patient.IDSOCIETEASSURANCE || '',
         Souscripteur: patient.Souscripteur || '',
       });
+      setErrorMsg(null);
+      setDoublonPatients(null);
     }
   }, [patient]);
 
@@ -82,6 +110,9 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
     if (type === 'number') val = value === '' ? undefined : Number(value);
     setForm((prev: any) => {
       let updatedForm = { ...prev, [name]: val };
+      if (name === "Date_naisse" && value) {
+        updatedForm.Age_partient = ageEnAnnees(value) ?? 0;
+      }
       if (name === "TarifPatient" && value === "Non Assuré") {
         updatedForm.IDASSURANCE = '';
         updatedForm.Assurance = '';
@@ -105,23 +136,48 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
   };
 
   const validateForm = () => {
-    if (!form.Nom || !form.Prenoms || !form.Age_partient || !form.Contact) {
-      alert('Veuillez remplir tous les champs obligatoires.');
+    if (!form.Nom || !form.Prenoms || form.Age_partient === undefined || form.Age_partient === '' || Number(form.Age_partient) < 0 || !form.Contact) {
+      setErrorMsg('Veuillez remplir tous les champs obligatoires.');
+      return false;
+    }
+    const erreurDate = erreurDateNaissance(form.Date_naisse);
+    if (erreurDate) {
+      setErrorMsg(erreurDate);
       return false;
     }
     if ((form.TarifPatient === "Mutualiste" || form.TarifPatient === "Préférentiel")) {
       if (!form.IDASSURANCE || !form.Taux || !form.Matricule) {
-        alert("Veuillez renseigner l'assurance, le taux et le matricule.");
+        setErrorMsg("Veuillez renseigner l'assurance, le taux et le matricule.");
         return false;
       }
     }
+    setErrorMsg(null);
     return true;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!patient) return;
+  const envoyer = async (corps: any): Promise<void> => {
+    const res = await fetch(`/api/patients/${patient._id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corps),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok) {
+      onUpdate(data);
+      handleClose();
+      return;
+    }
+    if (res.status === 409 && data?.code === "DOUBLON_PATIENT") {
+      setDoublonPatients(Array.isArray(data?.doublons) ? data.doublons : []);
+      return;
+    }
+    setErrorMsg(data?.message || data?.error || "Erreur lors de la mise à jour du patient");
+  };
+
+  const handleSubmit = async (confirmerDoublon = false) => {
+    if (!patient || saving) return;
     if (!validateForm()) return;
+    setSaving(true);
     try {
       let payload = { ...form };
       if (payload.TarifPatient === "Non Assuré") {
@@ -142,34 +198,115 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
           delete payload[k];
         }
       });
-      const res = await fetch(`/api/patients/${patient._id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        onUpdate(updated);
-        handleClose();
-      } else {
-        console.error("Erreur lors de la mise à jour du patient");
-      }
+      if (confirmerDoublon) payload.confirmerDoublon = true;
+      await envoyer(payload);
     } catch (err) {
       console.error("Erreur réseau lors de la mise à jour du patient", err);
+      setErrorMsg("Erreur réseau.");
+    } finally {
+      setSaving(false);
     }
   };
 
+  const assure = form.TarifPatient !== "Non Assuré";
+
   return (
-    <Modal show={show} onHide={handleClose} backdrop="static" keyboard={false}>
-      <Form onSubmit={handleSubmit}>
-        <Modal.Header closeButton>
-          <Modal.Title>Modifier Patient</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
+    <Modal show={show} onHide={handleClose} size="lg" centered backdrop="static" keyboard={false}>
+      {/* En-tête : dégradé bleu + avatar du patient */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #0d6efd 0%, #0a58ca 55%, #084298 100%)',
+          borderRadius: '8px 8px 0 0',
+          padding: '20px 24px',
+          color: '#fff',
+          position: 'relative',
+        }}
+      >
+        <button
+          type="button"
+          onClick={handleClose}
+          disabled={saving}
+          aria-label="Fermer"
+          style={{
+            position: 'absolute', top: 14, right: 16,
+            background: 'rgba(255,255,255,0.18)', border: 'none', borderRadius: 8,
+            color: '#fff', width: 32, height: 32, fontSize: '1.05rem', lineHeight: 1,
+          }}
+        >
+          ×
+        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div
+            style={{
+              width: 56, height: 56, borderRadius: '50%',
+              background: 'rgba(255,255,255,0.2)',
+              border: '2px solid rgba(255,255,255,0.5)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.25rem', fontWeight: 700, flexShrink: 0,
+            }}
+          >
+            {initiales(form.Nom, form.Prenoms)}
+          </div>
+          <div>
+            <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>Fiche patient</div>
+            <div style={{ fontSize: '0.85rem', opacity: 0.85 }}>
+              {form.Prenoms || form.Nom
+                ? `${form.Prenoms} ${form.Nom}`.trim()
+                : 'Modification du dossier'}
+              {patient?.Code_dossier ? ` — ${patient.Code_dossier}` : ''}
+            </div>
+            <span
+              style={{
+                display: 'inline-block', marginTop: 6, padding: '2px 10px',
+                borderRadius: 999, fontSize: '0.72rem', fontWeight: 600,
+                background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)',
+              }}
+            >
+              {form.TarifPatient || 'Non Assuré'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <Modal.Body style={{ background: '#f4f6fb', padding: '18px 22px' }}>
+        {errorMsg && <Alert variant="danger" className="py-2">{errorMsg}</Alert>}
+        {doublonPatients && doublonPatients.length > 0 && (
+          <div
+            style={{
+              border: '1px solid #f5c2c7', borderLeft: '4px solid #dc3545',
+              borderRadius: 10, background: '#fff5f5', padding: '12px 14px', marginBottom: 16,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: '#842029', marginBottom: 6 }}>
+              Patient similaire déjà enregistré
+            </div>
+            <ul className="mb-2" style={{ fontSize: '0.85rem', color: '#5c2126' }}>
+              {doublonPatients.map((p: any) => (
+                <li key={p.Code_dossier}>
+                  {p.Code_dossier} — {p.Nom} {p.Prenoms} — {p.Contact}
+                  {p.Date_naisse ? ` — ${new Date(p.Date_naisse).toLocaleDateString('fr-FR')}` : ''}
+                </li>
+              ))}
+            </ul>
+            <div style={{ fontSize: '0.82rem', color: '#842029', marginBottom: 8 }}>
+              Un autre dossier avec le même nom, prénom, contact et date de naissance existe déjà.
+            </div>
+            <Button variant="danger" size="sm" onClick={() => handleSubmit(true)} disabled={saving}>
+              Enregistrer quand même
+            </Button>{' '}
+            <Button variant="outline-secondary" size="sm" onClick={() => setDoublonPatients(null)}>
+              Annuler
+            </Button>
+          </div>
+        )}
+
+        {/* Identité */}
+        <div style={SECTION}>
+          <div style={SECTION_TITRE}>Identité</div>
           <Row>
             <Col md={6}>
               <Form.Group className="mb-3">
-                <Form.Label>Nom</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Nom <span className="text-danger">*</span></Form.Label>
                 <Form.Control
                   name="Nom"
                   value={form.Nom || ""}
@@ -180,7 +317,7 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
             </Col>
             <Col md={6}>
               <Form.Group className="mb-3">
-                <Form.Label>Prénom</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Prénoms <span className="text-danger">*</span></Form.Label>
                 <Form.Control
                   name="Prenoms"
                   value={form.Prenoms || ""}
@@ -193,7 +330,7 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
           <Row>
             <Col md={4}>
               <Form.Group className="mb-3">
-                <Form.Label>Âge</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Âge <span className="text-danger">*</span></Form.Label>
                 <Form.Control
                   type="number"
                   name="Age_partient"
@@ -206,18 +343,22 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
             </Col>
             <Col md={4}>
               <Form.Group className="mb-3">
-                <Form.Label>Date de naissance</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Date de naissance</Form.Label>
                 <Form.Control
                   type="date"
                   name="Date_naisse"
                   value={form.Date_naisse || ''}
                   onChange={handleChange}
+                  max={dateDuJourISO()}
                 />
+                {form.Date_naisse && (
+                  <Form.Text muted>{formaterAgePatient(form.Date_naisse)}</Form.Text>
+                )}
               </Form.Group>
             </Col>
             <Col md={4}>
               <Form.Group className="mb-3">
-                <Form.Label>Sexe</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Sexe</Form.Label>
                 <Form.Select
                   name="sexe"
                   value={form.sexe || ''}
@@ -232,10 +373,15 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
               </Form.Group>
             </Col>
           </Row>
+        </div>
+
+        {/* Coordonnées */}
+        <div style={SECTION}>
+          <div style={SECTION_TITRE}>Coordonnées</div>
           <Row>
             <Col md={6}>
               <Form.Group className="mb-3">
-                <Form.Label>Contact</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Contact <span className="text-danger">*</span></Form.Label>
                 <Form.Control
                   name="Contact"
                   value={form.Contact || ''}
@@ -246,7 +392,7 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
             </Col>
             <Col md={6}>
               <Form.Group className="mb-3">
-                <Form.Label>Type Visiteur</Form.Label>
+                <Form.Label className="small fw-semibold text-muted">Type de visiteur</Form.Label>
                 <Form.Select
                   name="TarifPatient"
                   value={form.TarifPatient || ''}
@@ -261,85 +407,118 @@ export default function ModifierPatient({ show, handleClose, patient, onUpdate }
               </Form.Group>
             </Col>
           </Row>
-          {form.TarifPatient !== "Non Assuré" && (
-            <>
-              <Form.Group className="mb-3">
-                <Form.Label>Assurance</Form.Label>
-                <Form.Select
-                  name="IDASSURANCE"
-                  value={form.IDASSURANCE || ''}
-                  onChange={handleChange}
-                >
-                  <option value="">-- Sélectionner une assurance --</option>
-                  {assurances.map((a) => (
-                    <option key={a._id} value={a._id}>
-                      {a.nom || a.designationassurance || ''}
-                    </option>
-                  ))}
-                </Form.Select>
-              </Form.Group>
-              <Form.Group className="mb-3">
-                <Form.Label>Taux (%)</Form.Label>
-                <Form.Control
-                  type="number"
-                  name="Taux"
-                  value={form.Taux ?? ''}
-                  onChange={handleChange}
-                  placeholder="Ex: 80"
-                />
-              </Form.Group>
-              <Form.Group className="mb-3">
-                <Form.Label>Matricule</Form.Label>
-                <Form.Control
-                  name="Matricule"
-                  value={form.Matricule || ''}
-                  onChange={handleChange}
-                  placeholder="Numéro matricule"
-                />
-              </Form.Group>
-              <Form.Group className="mb-3">
-                <Form.Label>Société Patient</Form.Label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Form.Control
-                    name="SOCIETE_PATIENT"
-                    value={form.SOCIETE_PATIENT || ''}
-                    readOnly
-                    placeholder="Sélectionner une société"
-                    onClick={() => form.IDASSURANCE && setShowSocieteModal(true)}
-                    style={{ cursor: form.IDASSURANCE ? 'pointer' : 'not-allowed', background: '#f8f9fa' }}
-                  />
-                  <Button
-                    variant="outline-primary"
-                    onClick={() => form.IDASSURANCE && setShowSocieteModal(true)}
-                    disabled={!form.IDASSURANCE}
-                    title="Choisir une société"
+        </div>
+
+        {/* Couverture assurance */}
+        {assure && (
+          <div style={{ ...SECTION, background: '#f0f6ff', borderColor: '#cfe2ff' }}>
+            <div style={{ ...SECTION_TITRE, color: '#084298' }}>Couverture assurance</div>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold text-muted">Assurance <span className="text-danger">*</span></Form.Label>
+                  <Form.Select
+                    name="IDASSURANCE"
+                    value={form.IDASSURANCE || ''}
+                    onChange={handleChange}
                   >
-                    +
-                  </Button>
-                </div>
-              </Form.Group>
-              <Form.Group className="mb-3">
-                <Form.Label>Souscripteur</Form.Label>
-                <Form.Control
-                  name="Souscripteur"
-                  value={form.Souscripteur || ''}
-                  onChange={handleChange}
-                  placeholder="Nom du souscripteur"
-                />
-              </Form.Group>
+                    <option value="">-- Sélectionner une assurance --</option>
+                    {assurances.map((a) => (
+                      <option key={a._id} value={a._id}>
+                        {a.nom || a.designationassurance || ''}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold text-muted">Société patient</Form.Label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Form.Control
+                      name="SOCIETE_PATIENT"
+                      value={form.SOCIETE_PATIENT || ''}
+                      readOnly
+                      placeholder="Sélectionner une société"
+                      onClick={() => form.IDASSURANCE && setShowSocieteModal(true)}
+                      style={{ cursor: form.IDASSURANCE ? 'pointer' : 'not-allowed', background: '#f8f9fa' }}
+                    />
+                    <Button
+                      variant="outline-primary"
+                      onClick={() => form.IDASSURANCE && setShowSocieteModal(true)}
+                      disabled={!form.IDASSURANCE}
+                      title="Choisir une société"
+                    >
+                      +
+                    </Button>
+                  </div>
+                </Form.Group>
+              </Col>
+            </Row>
+            <Row>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold text-muted">Taux (%) <span className="text-danger">*</span></Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="Taux"
+                    value={form.Taux ?? ''}
+                    onChange={handleChange}
+                    placeholder="Ex : 80"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold text-muted">Matricule <span className="text-danger">*</span></Form.Label>
+                  <Form.Control
+                    name="Matricule"
+                    value={form.Matricule || ''}
+                    onChange={handleChange}
+                    placeholder="Numéro matricule"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold text-muted">Souscripteur</Form.Label>
+                  <Form.Control
+                    name="Souscripteur"
+                    value={form.Souscripteur || ''}
+                    onChange={handleChange}
+                    placeholder="Nom du souscripteur"
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </div>
+        )}
+      </Modal.Body>
+      <Modal.Footer style={{ background: '#f4f6fb', borderTop: '1px solid #e9ecef' }}>
+        <Button variant="outline-secondary" onClick={handleClose} disabled={saving}>
+          Annuler
+        </Button>
+        <Button
+          onClick={() => handleSubmit()}
+          disabled={saving}
+          style={{
+            background: 'linear-gradient(135deg, #0d6efd, #0a58ca)',
+            border: 'none',
+            paddingLeft: 22,
+            paddingRight: 22,
+            fontWeight: 600,
+          }}
+        >
+          {saving ? (
+            <>
+              <Spinner as="span" animation="border" size="sm" /> Enregistrement...
             </>
+          ) : (
+            'Enregistrer les modifications'
           )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={handleClose}>
-            Annuler
-          </Button>
-          <Button variant="primary" type="submit">
-            Enregistrer
-          </Button>
-        </Modal.Footer>
-      </Form>
-      
+        </Button>
+      </Modal.Footer>
+
       {/* Modal Société Patient */}
       <SocietePatientModal
         show={showSocieteModal}

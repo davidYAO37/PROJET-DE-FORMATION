@@ -47,6 +47,7 @@ export type ExamenHospitalisationForm = {
     patientId: string;
     medecinId: string;
     apporteurId: string;
+    apporteurNom: string;
     medecinAnesthesisteId: string;
     dateEntree: string;
     dateSortie: string;
@@ -111,6 +112,7 @@ export const defaultFormData: ExamenHospitalisationForm = {
     patientId: "",
     medecinId: "",
     apporteurId: "",
+    apporteurNom: "",
     medecinAnesthesisteId: "",
     dateEntree: "",
     dateSortie: "",

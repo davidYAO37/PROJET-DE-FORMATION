@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Modal, Button } from "react-bootstrap";
 import dynamic from "next/dynamic";
-import HospitalisationPageCaisse from "./page";
+import HospitalisationPageCaisse from "./HospitalisationPageCaisse";
 
 // Chargement dynamique du reçu d'examen (côté client uniquement)
 const RecuExamenPrint = dynamic(

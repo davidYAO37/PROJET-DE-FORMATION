@@ -221,15 +221,20 @@ async function main() {
     seConnecter('admin');
     // Valeurs par défaut à l'initialisation.
     r = await appel(reglages.GET, { url: U });
-    assert.equal(r.body.data.postes.length, 8);
+    assert.equal(r.body.data.postes.length, 9);
     assert.equal(r.body.data.annonce.mode, 'tv');
-    assert.equal(r.body.data.ecrans.length, 5);
+    assert.equal(r.body.data.annonce.genre, 'auto');
+    assert.equal(r.body.data.annonce.vitesse, 0.8);
+    assert.equal(r.body.data.annonce.volume, 1);
+    assert.deepEqual(r.body.data.annonce.elements, ['code', 'poste']);
+    assert.equal(r.body.data.annonce.intro, 'Ticket');
+    assert.equal(r.body.data.ecrans.length, 6);
     assert.deepEqual(r.body.data.ecrans.filter((e) => e.actif).map((e) => e.nom), ['Écran principal']);
     // Paramétrage par défaut : complète sans écraser ni dupliquer.
     await appel(reglages.PUT, { method: 'PUT', url: U, body: { postes: [{ libelle: 'caisse 1', service: 'caisse' }, { libelle: 'Guichet VIP', service: 'caisse' }], ecrans: [] } });
     r = await appel(defaut.POST, { method: 'POST', url: U });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body.ajoutes, { postes: 7, ecrans: 5 });
+    assert.deepEqual(r.body.ajoutes, { postes: 8, ecrans: 6 });
     assert.ok(r.body.data.postes.some((p) => p.libelle === 'Guichet VIP'));
     assert.equal(r.body.data.postes.filter((p) => p.libelle.toLowerCase() === 'caisse 1').length, 1);
     r = await appel(defaut.POST, { method: 'POST', url: U });
@@ -319,7 +324,10 @@ async function main() {
     await connection.models.TicketAttente.updateOne({ reference: 'consultation:C-INF' }, { $set: { 'dernierAppel.date': new Date(Date.now() - 11000) } });
     let tInf = await connection.models.TicketAttente.findOne({ reference: 'consultation:C-INF' }).lean();
     r = await agir(String(tInf._id), { action: 'rappeler', version: tInf.version });
-    assert.deepEqual(r.body.annonceLocale, { voix: true, carillon: false, repetitions: 1 });
+    assert.deepEqual(r.body.annonceLocale, {
+      voix: true, carillon: false, repetitions: 1,
+      genre: 'auto', vitesse: 0.8, volume: 1, elements: ['code', 'poste'], intro: 'Ticket',
+    });
     r = await agir(String(tInf._id), { action: 'present', version: r.body.data.version });
     assert.equal(r.body.annonceLocale, null);
     // Les deux : annonce locale ET son sur l'écran.
@@ -330,6 +338,55 @@ async function main() {
     assert.equal(r.body.data.annonce.mode, 'les_deux');
     etat.context = null;
     assert.equal((await voir(j2)).body.annonce.voix, true);
+
+    // --- Paramètres de voix (genre, vitesse, volume, éléments, intro) --------
+    seConnecter('admin');
+    for (const annonce of [
+      { genre: 'robot' },
+      { vitesse: 3 },
+      { vitesse: 'vite' },
+      { volume: 2 },
+      { elements: [] },
+      { elements: ['x'] },
+      { elements: 'code' },
+      { intro: 12 },
+      { intro: 'x'.repeat(31) },
+    ]) {
+      assert.equal((await appel(reglages.PUT, { method: 'PUT', url: U, body: { annonce } })).status, 400, JSON.stringify(annonce));
+    }
+    r = await appel(reglages.PUT, {
+      method: 'PUT', url: U,
+      body: { annonce: { voix: true, repetitions: 2, carillon: true, genre: 'homme', vitesse: 1, volume: 0.5, elements: ['nom', 'code', 'nom'], intro: ' Numéro ' } },
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data.annonce.genre, 'homme');
+    assert.equal(r.body.data.annonce.vitesse, 1);
+    assert.equal(r.body.data.annonce.volume, 0.5);
+    assert.deepEqual(r.body.data.annonce.elements, ['code', 'nom'], 'éléments dédoublonnés et ordonnés');
+    assert.equal(r.body.data.annonce.intro, 'Numéro');
+    // Une mise à jour d'annonce sans ces champs les conserve.
+    r = await appel(reglages.PUT, { method: 'PUT', url: U, body: { annonce: { voix: true, repetitions: 1, carillon: false } } });
+    assert.equal(r.body.data.annonce.genre, 'homme');
+    assert.deepEqual(r.body.data.annonce.elements, ['code', 'nom']);
+    assert.equal(r.body.data.annonce.intro, 'Numéro');
+    // L'écran et l'annonce locale renvoient ces paramètres.
+    etat.context = null;
+    r = await voir(j2);
+    assert.equal(r.body.annonce.genre, 'homme');
+    assert.equal(r.body.annonce.vitesse, 1);
+    assert.deepEqual(r.body.annonce.elements, ['code', 'nom']);
+    assert.equal(r.body.annonce.intro, 'Numéro');
+    seConnecter('infirmier', ['infirmier']);
+    r = await directer({ service: 'infirmier', reference: 'consultation:C-VOIX', nomComplet: 'Siriki Coulibaly' });
+    assert.equal(r.body.annonceLocale.genre, 'homme');
+    assert.equal(r.body.annonceLocale.intro, 'Numéro');
+    assert.deepEqual(r.body.annonceLocale.elements, ['code', 'nom']);
+    // Retour aux défauts pour la suite.
+    seConnecter('admin');
+    await appel(reglages.PUT, {
+      method: 'PUT', url: U,
+      body: { annonce: { voix: true, repetitions: 2, carillon: true, genre: 'auto', vitesse: 0.8, volume: 1, elements: ['code', 'poste'], intro: 'Ticket' } },
+    });
 
     // --- CodePrestation affiché/annoncé comme numéro de ticket ---------------
     seConnecter('admin');

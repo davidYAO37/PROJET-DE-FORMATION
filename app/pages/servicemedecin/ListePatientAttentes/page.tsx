@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { Container, Card, Table, Badge, Button, Alert, Spinner } from 'react-bootstrap';
 import { useRouter } from 'next/navigation';
 import { calculateVitalPriority } from '@/lib/medicalSummary';
+import BoutonAppel, { SelecteurPoste, posteCourant } from '@/components/salleAttente/BoutonAppel';
+import { useEtatsAppel, usePostesAppel } from '@/components/salleAttente/useEtatsAppel';
 
 interface PatientEnAttente {
   _id: string;
@@ -36,6 +38,11 @@ export default function ListePatientAttentes() {
   const [medecinConnecte, setMedecinConnecte] = useState<any>(null);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const router = useRouter();
+
+  // Appel salle d'attente : même référence que la page « Appel patients » du médecin.
+  const referencesAppel = patients.map((p) => `consultation:${p._id}`);
+  const { moduleActif: appelActif, etats: etatsAppel, rafraichir: rafraichirAppels } = useEtatsAppel('medecin', referencesAppel);
+  const postesAppel = usePostesAppel(appelActif);
 
   useEffect(() => {
     chargerPatientsEnAttente();
@@ -278,10 +285,13 @@ export default function ListePatientAttentes() {
             </small>
           </div>
         </div>
-        <Button variant="primary" onClick={() => chargerPatientsEnAttente()}>
-          <i className="bi bi-arrow-clockwise me-1"></i>
-          Actualiser
-        </Button>
+        <div className="d-flex align-items-center gap-2">
+          {appelActif && <SelecteurPoste service="medecin" postes={postesAppel} />}
+          <Button variant="primary" onClick={() => chargerPatientsEnAttente()}>
+            <i className="bi bi-arrow-clockwise me-1"></i>
+            Actualiser
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -364,6 +374,20 @@ export default function ListePatientAttentes() {
                       <td>{getPrioriteBadge(patient.priorite)}</td>
                       <td>{getStatutBadge(patient.statut)}</td>
                       <td>
+                        <div className="d-flex flex-wrap align-items-center gap-1">
+                        {appelActif && (
+                          <BoutonAppel
+                            service="medecin"
+                            reference={`consultation:${patient._id}`}
+                            nomComplet={patient.nom}
+                            codePrestation={patient.codePrestation || undefined}
+                            medecinId={patient.medecinId ? String(patient.medecinId) : undefined}
+                            medecinNom={[patient.medecinNom, patient.medecinPrenom].filter(Boolean).join(' ') || undefined}
+                            poste={posteCourant('medecin', postesAppel)}
+                            etat={etatsAppel[`consultation:${patient._id}`]}
+                            onAppele={rafraichirAppels}
+                          />
+                        )}
                         <div className="btn-group" role="group">
                           <Button
                             variant="outline-primary"
@@ -381,6 +405,7 @@ export default function ListePatientAttentes() {
                           >
                             <i className="bi bi-person"></i>
                           </Button> */}
+                        </div>
                         </div>
                       </td>
                     </tr>

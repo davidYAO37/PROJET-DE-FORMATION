@@ -73,7 +73,7 @@ const html = `<!doctype html>
   <div class="nom">KOUASSI Jean</div>
   <div class="poste">Caisse 1</div>
 </div>
-<p style="text-align:center;color:#64748b;font-size:9pt">Exemple d'affichage sur l'écran TV — annonce : « Ticket douze, Kouassi Jean, veuillez vous présenter : Caisse 1. » (tous les chiffres du code sont lus en nombre : « JK136 » → « cent trente-six »)</p>
+<p style="text-align:center;color:#64748b;font-size:9pt">Exemple d'affichage sur l'écran TV — annonce par défaut : « Ticket J, K, douze, veuillez vous présenter à la caisse 1. » (lettres épelées, chiffres lus en nombre)</p>
 
 <h2>2. Activer le module (super-administrateur)</h2>
 <p>Le système d'appel est un module de licence. Tant qu'il n'est pas activé pour l'établissement, aucun menu ni bouton d'appel n'apparaît, pour personne (administrateur compris).</p>
@@ -151,7 +151,14 @@ const html = `<!doctype html>
   <li><strong>Annonce vocale</strong> : active ou coupe la lecture du message par l'écran.</li>
   <li><strong>Carillon avant l'annonce</strong> : joue un « ding-dong » avant le message.</li>
   <li><strong>Répétitions (1 à 3)</strong> : nombre de fois où le message est répété (2 par défaut).</li>
+  <li><strong>Voix</strong> : Automatique (voix par défaut de l'appareil), Femme ou Homme. La voix exacte dépend des voix françaises installées sur l'appareil ; s'il n'y en a pas du genre demandé, la voix par défaut est utilisée (la TV peut avoir d'autres voix que le PC de réglage).</li>
+  <li><strong>Vitesse</strong> : de « Très lente » à « Très rapide » (« Normale » par défaut).</li>
+  <li><strong>Volume</strong> : de 25 % à 100 % du volume de l'appareil.</li>
+  <li><strong>Éléments lus</strong> : ce que la voix prononce — le code (n° du reçu), le nom complet du patient et/ou le poste (« veuillez vous présenter à la caisse 1 », « au bureau 2 », « à l'accueil 1 » : l'article est ajouté automatiquement selon le libellé du poste ; un libellé qui commence déjà par « à »/« au » est lu tel quel). Au moins un élément est obligatoire. <em>Confidentialité : si le nom est coché, il sera prononcé à voix haute dans la salle d'attente.</em></li>
+  <li><strong>Texte d'introduction</strong> : mot prononcé avant le code (« Ticket » par défaut, 30 caractères maximum).</li>
+  <li><strong>🔊 Tester la voix</strong> : joue un appel d'exemple sur le poste avec les réglages choisis, et indique la voix réellement utilisée sur ce poste.</li>
 </ul>
+<p>Exemple d'annonce par défaut : « Ticket A, quatre mille sept cent quatre-vingt-neuf, veuillez vous présenter à la caisse 1. »</p>
 <p>Ces réglages s'appliquent à tous les écrans de l'établissement et sont pris en compte en quelques secondes.</p>
 
 <h2 class="saut">5. Installer un écran TV</h2>

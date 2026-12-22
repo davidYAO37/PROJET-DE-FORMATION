@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Modal, Button, Form, Row, Col } from "react-bootstrap";
 import SocietePatientModal from "@/components/SocietePatientModal";
 import { logFetchIssue } from "@/lib/clientFetchLog";
+import { ageEnAnnees, dateDuJourISO, erreurDateNaissance, formaterAgePatient } from "@/lib/agePatient";
 
 interface Assurance {
   _id: string;
@@ -55,7 +56,7 @@ export default function ModifierPatientCaisse({ show, handleClose, patient, onUp
       setForm({
         Nom: patient.Nom || '',
         Prenoms: patient.Prenoms || '',
-        Age_partient: patient.Age_partient || '',
+        Age_partient: patient.Age_partient ?? '',
         sexe: patient.sexe || '',
         Contact: patient.Contact || '',
         TarifPatient: patient.TarifPatient || '',
@@ -75,6 +76,9 @@ export default function ModifierPatientCaisse({ show, handleClose, patient, onUp
     if (type === 'number') val = value === '' ? undefined : Number(value);
     setForm((prev: any) => {
       let updatedForm = { ...prev, [name]: val };
+      if (name === "Date_naisse" && value) {
+        updatedForm.Age_partient = ageEnAnnees(value) ?? 0;
+      }
       if (name === "TarifPatient" && value === "Non Assuré") {
         updatedForm.IDASSURANCE = '';
         updatedForm.Taux = '';
@@ -91,8 +95,13 @@ export default function ModifierPatientCaisse({ show, handleClose, patient, onUp
   };
 
   const validateForm = () => {
-    if (!form.Nom || !form.Prenoms || !form.Age_partient || !form.Contact) {
+    if (!form.Nom || !form.Prenoms || form.Age_partient === undefined || form.Age_partient === '' || Number(form.Age_partient) < 0 || !form.Contact) {
       alert('Veuillez remplir tous les champs obligatoires.');
+      return false;
+    }
+    const erreurDate = erreurDateNaissance(form.Date_naisse);
+    if (erreurDate) {
+      alert(erreurDate);
       return false;
     }
     if ((form.TarifPatient === "Mutualiste" || form.TarifPatient === "Préférentiel")) {
@@ -126,18 +135,30 @@ export default function ModifierPatientCaisse({ show, handleClose, patient, onUp
           delete payload[k];
         }
       });
-      const res = await fetch(`/api/patients/${patient._id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        onUpdate(updated);
-        handleClose();
-      } else {
-        console.error("Erreur lors de la mise à jour du patient");
-      }
+      const envoyer = async (corps: any): Promise<void> => {
+        const res = await fetch(`/api/patients/${patient._id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corps),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok) {
+          onUpdate(data);
+          handleClose();
+          return;
+        }
+        if (res.status === 409 && data?.code === "DOUBLON_PATIENT") {
+          const lignes = (Array.isArray(data?.doublons) ? data.doublons : [])
+            .map((d: any) => `${d.Code_dossier} — ${d.Nom} ${d.Prenoms} — ${d.Contact}${d.Date_naisse ? ` — ${new Date(d.Date_naisse).toLocaleDateString('fr-FR')}` : ''}`)
+            .join("\n");
+          if (window.confirm("Un autre dossier identique existe déjà :\n" + lignes + "\n\nEnregistrer quand même ?")) {
+            await envoyer({ ...corps, confirmerDoublon: true });
+          }
+          return;
+        }
+        alert(data?.message || data?.error || "Erreur lors de la mise à jour du patient");
+      };
+      await envoyer(payload);
     } catch (err) {
       console.error("Erreur réseau lors de la mise à jour du patient", err);
     }
@@ -196,7 +217,11 @@ export default function ModifierPatientCaisse({ show, handleClose, patient, onUp
                   name="Date_naisse"
                   value={form.Date_naisse || ''}
                   onChange={handleChange}
+                  max={dateDuJourISO()}
                 />
+                {form.Date_naisse && (
+                  <Form.Text muted>{formaterAgePatient(form.Date_naisse)}</Form.Text>
+                )}
               </Form.Group>
             </Col>
             <Col md={4}>

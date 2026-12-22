@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
           'patientInfo.Prenoms': 1,
           'patientInfo.sexe': 1,
           'patientInfo.Age_partient': 1,
+          'patientInfo.Date_naisse': 1,
           'patientInfo.Contact': 1,
           'patientInfo.Situationgeo': 1,
           'patientInfo.AnteChirurgico': 1,

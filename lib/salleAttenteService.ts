@@ -12,6 +12,8 @@ import {
   estModeAnnonce,
   type ModeAnnonce,
   type AnnonceLocale,
+  parametresVoix,
+  VOIX_DEFAUT,
 } from "@/lib/salleAttente";
 
 export class ErreurSalleAttente extends Error {
@@ -47,7 +49,7 @@ export async function lireReglages(connection: Connection, entrepriseId: string)
         entrepriseId,
         postes: POSTES_DEFAUT.map((p) => ({ ...p })),
         ecrans: ECRANS_DEFAUT.map((e) => ({ ...e, services: [...e.services] })),
-        annonce: { voix: true, repetitions: 2, carillon: true, mode: "tv" },
+        annonce: { voix: true, repetitions: 2, carillon: true, mode: "tv", ...VOIX_DEFAUT, elements: [...VOIX_DEFAUT.elements] },
       },
     },
     { upsert: true, new: true }
@@ -67,7 +69,7 @@ export function annonceLocalePour(reglages: any): AnnonceLocale | null {
   const voix = reglages?.annonce?.voix !== false;
   const carillon = reglages?.annonce?.carillon !== false;
   if (modeAnnonce(reglages) === "tv" || (!voix && !carillon)) return null;
-  return { voix, carillon, repetitions: reglages?.annonce?.repetitions || 2 };
+  return { voix, carillon, repetitions: reglages?.annonce?.repetitions || 2, ...parametresVoix(reglages?.annonce) };
 }
 
 /**
@@ -119,6 +121,7 @@ export function reglagesPublics(reglages: any) {
       repetitions: reglages.annonce?.repetitions || 2,
       carillon: reglages.annonce?.carillon !== false,
       mode: modeAnnonce(reglages),
+      ...parametresVoix(reglages.annonce),
     },
   };
 }
@@ -424,6 +427,13 @@ export async function appelDirect(
       if (!ticket) {
         const creation = await creerTicket(connection, entrepriseId, input, par);
         ticket = creation.ticket;
+      } else {
+        // Resynchronise le nom affiché/annoncé avec la liste métier (corrige un nom mal saisi à la création).
+        const nom = String(input.nomComplet || "").trim().slice(0, 120);
+        if (nom && nom !== ticket.nomComplet) {
+          await Ticket.updateOne({ _id: ticket._id, entrepriseId }, { $set: { nomComplet: nom } });
+          ticket = { ...ticket, nomComplet: nom };
+        }
       }
       if (ticket.statut === "annule") {
         throw new ErreurSalleAttente(409, "Ce ticket a été annulé pour aujourd'hui.", "TICKET_ANNULE", ticket);

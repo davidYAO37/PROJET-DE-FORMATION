@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Col, Form, Modal, Row, Spinner, Table } from "react-bootstrap";
 import SalleAttenteGuard from "@/components/salleAttente/SalleAttenteGuard";
-import { SERVICE_FILE_LABELS, SERVICES_FILE, ServiceFile, MODES_ANNONCE, MODE_ANNONCE_LABELS, type ModeAnnonce } from "@/lib/salleAttente";
+import { SERVICE_FILE_LABELS, SERVICES_FILE, ServiceFile, MODES_ANNONCE, MODE_ANNONCE_LABELS, type ModeAnnonce, GENRES_VOIX, GENRE_VOIX_LABELS, ELEMENTS_ANNONCE, ELEMENT_ANNONCE_LABELS, type ElementAnnonce, type GenreVoix, type ParametresVoix, VOIX_DEFAUT } from "@/lib/salleAttente";
+import { annoncerLocalement, choisirVoix, phraseAppel, voixCorrespondAuGenre } from "@/lib/annonceVocale";
 
 interface Poste {
   _id?: string;
@@ -23,7 +24,7 @@ interface Ecran {
 interface Reglages {
   postes: Poste[];
   ecrans: Ecran[];
-  annonce: { voix: boolean; repetitions: number; carillon: boolean; mode: ModeAnnonce };
+  annonce: { voix: boolean; repetitions: number; carillon: boolean; mode: ModeAnnonce } & ParametresVoix;
 }
 
 export default function ParametresSalleAttentePage() {
@@ -378,6 +379,8 @@ function Parametrage() {
               </Form.Select>
             </Col>
           </Row>
+          <hr className="my-3" />
+          <ReglagesVoix reglages={reglages} sauvegarder={sauvegarder} />
         </Card.Body>
       </Card>
 
@@ -408,5 +411,166 @@ function Parametrage() {
         </Modal.Footer>
       </Modal>
     </div>
+  );
+}
+
+const VITESSES_VOIX: { valeur: number; libelle: string }[] = [
+  { valeur: 0.6, libelle: "Très lente" },
+  { valeur: 0.7, libelle: "Lente" },
+  { valeur: 0.8, libelle: "Normale (défaut)" },
+  { valeur: 0.9, libelle: "Un peu rapide" },
+  { valeur: 1, libelle: "Rapide" },
+  { valeur: 1.2, libelle: "Très rapide" },
+];
+
+const VOLUMES_VOIX = [0.25, 0.5, 0.75, 1];
+
+function ReglagesVoix({
+  reglages,
+  sauvegarder,
+}: {
+  reglages: Reglages;
+  sauvegarder: (partiel: Partial<Reglages>) => Promise<void>;
+}) {
+  const annonce = { ...VOIX_DEFAUT, ...reglages.annonce };
+  const [intro, setIntro] = useState(annonce.intro ?? "");
+  const [voixPoste, setVoixPoste] = useState<string | null>(null);
+  const [voixRepli, setVoixRepli] = useState(false);
+
+  useEffect(() => {
+    setIntro(annonce.intro ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reglages.annonce?.intro]);
+
+  useEffect(() => {
+    const maj = () => {
+      if (typeof window === "undefined" || !window.speechSynthesis) return;
+      const v = choisirVoix(annonce.genre ?? "auto");
+      setVoixPoste(v ? v.name : null);
+      setVoixRepli(annonce.genre !== "auto" && !!v && !voixCorrespondAuGenre(v, annonce.genre));
+    };
+    maj();
+    window.speechSynthesis?.addEventListener?.("voiceschanged", maj);
+    return () => window.speechSynthesis?.removeEventListener?.("voiceschanged", maj);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [annonce.genre]);
+
+  const posteExemple = reglages.postes[0]?.libelle || "Caisse 1";
+  const appelExemple = { numero: "A 4789", nomComplet: "KOUASSI JEAN", poste: posteExemple, serviceLibelle: posteExemple };
+
+  const elements = annonce.elements;
+  const basculerElement = (element: ElementAnnonce, actif: boolean) => {
+    const suivants = actif
+      ? ELEMENTS_ANNONCE.filter((e) => elements.includes(e) || e === element)
+      : elements.filter((e) => e !== element);
+    sauvegarder({ annonce: { ...reglages.annonce, elements: suivants } });
+  };
+
+  const vitesseConnue = VITESSES_VOIX.some((v) => v.valeur === annonce.vitesse);
+
+  return (
+    <Row className="g-2 align-items-end">
+      <Col md={3}>
+        <Form.Label className="small text-muted mb-1">Voix</Form.Label>
+        {GENRES_VOIX.map((genre) => (
+          <Form.Check
+            key={genre}
+            type="radio"
+            name="genreVoix"
+            id={`genre-voix-${genre}`}
+            label={GENRE_VOIX_LABELS[genre]}
+            checked={annonce.genre === genre}
+            onChange={() => sauvegarder({ annonce: { ...reglages.annonce, genre } })}
+          />
+        ))}
+      </Col>
+      <Col md={3}>
+        <Form.Label className="small text-muted mb-1">Vitesse</Form.Label>
+        <Form.Select
+          size="sm"
+          value={String(annonce.vitesse)}
+          onChange={(e) => sauvegarder({ annonce: { ...reglages.annonce, vitesse: Number(e.target.value) } })}
+        >
+          {VITESSES_VOIX.map((v) => (
+            <option key={v.valeur} value={String(v.valeur)}>{v.libelle}</option>
+          ))}
+          {!vitesseConnue && <option value={String(annonce.vitesse)}>Personnalisée ({annonce.vitesse})</option>}
+        </Form.Select>
+      </Col>
+      <Col md={3}>
+        <Form.Label className="small text-muted mb-1">Volume</Form.Label>
+        <Form.Select
+          size="sm"
+          value={String(annonce.volume)}
+          onChange={(e) => sauvegarder({ annonce: { ...reglages.annonce, volume: Number(e.target.value) } })}
+        >
+          {VOLUMES_VOIX.map((v) => (
+            <option key={v} value={String(v)}>{Math.round(v * 100)} %</option>
+          ))}
+          {!VOLUMES_VOIX.includes(annonce.volume) && (
+            <option value={String(annonce.volume)}>{Math.round(annonce.volume * 100)} %</option>
+          )}
+        </Form.Select>
+      </Col>
+      <Col md={3}>
+        <Form.Label className="small text-muted mb-1">Texte d&apos;introduction</Form.Label>
+        <Form.Control
+          size="sm"
+          maxLength={30}
+          placeholder="Ticket"
+          value={intro}
+          onChange={(e) => setIntro(e.target.value)}
+          onBlur={() => {
+            const valeur = intro.trim();
+            if (valeur !== (annonce.intro ?? "")) sauvegarder({ annonce: { ...reglages.annonce, intro: valeur } });
+          }}
+        />
+      </Col>
+      <Col md={6}>
+        <Form.Label className="small text-muted mb-1">Éléments lus</Form.Label>
+        <div>
+          {ELEMENTS_ANNONCE.map((element) => (
+            <span key={element} className="me-3">
+              <Form.Check
+                inline
+                type="checkbox"
+                id={`element-${element}`}
+                label={ELEMENT_ANNONCE_LABELS[element]}
+                checked={elements.includes(element)}
+                disabled={elements.length === 1 && elements.includes(element)}
+                onChange={(e) => basculerElement(element, e.target.checked)}
+              />
+              {element === "nom" && elements.includes("nom") && (
+                <Form.Text className="text-warning d-block">
+                  Confidentialité : le nom sera prononcé à voix haute dans la salle d&apos;attente.
+                </Form.Text>
+              )}
+            </span>
+          ))}
+        </div>
+      </Col>
+      <Col md={6} className="d-flex align-items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline-primary"
+          onClick={() => annoncerLocalement(appelExemple, { ...annonce, voix: true, repetitions: 1 })}
+        >
+          🔊 Tester la voix
+        </Button>
+        <div>
+          <Form.Text className="d-block">
+            Aperçu : « {phraseAppel(appelExemple, annonce)} »
+          </Form.Text>
+          <Form.Text className="d-block">
+            Voix utilisée sur ce poste : {voixPoste || "voix par défaut de l'appareil"}
+          </Form.Text>
+          {voixRepli && (
+            <Form.Text className="d-block text-warning">
+              Aucune voix {annonce.genre === "homme" ? "homme" : "femme"} française sur ce poste : voix par défaut utilisée. La TV peut avoir d&apos;autres voix.
+            </Form.Text>
+          )}
+        </div>
+      </Col>
+    </Row>
   );
 }

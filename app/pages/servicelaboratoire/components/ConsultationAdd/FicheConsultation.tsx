@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Button, Card } from "react-bootstrap";
+import { Button, Card, Form, Row, Col } from "react-bootstrap";
+import { useEntreprise } from "@/hooks/useEntreprise";
 import { Patient } from "@/types/patient";
 import { Assurance } from "@/types/assurance";
 import { Medecin } from "@/types/medecin";
@@ -47,6 +48,17 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
     const [numBon, setNumBon] = useState("");
     const [recuPar, setRecuPar] = useState("");
 
+    // Apporteur : affiché quand l'acte choisi est marqué « pour apporteur »
+    const { entreprise } = useEntreprise();
+    const apporteurActif = !!entreprise?.travailleAvecApporteur;
+    const [apporteurs, setApporteurs] = useState<Array<{ _id: string; nom: string; taux: number; actif?: boolean }>>([]);
+    const [selectedApporteur, setSelectedApporteur] = useState<string>("");
+    const actePourApporteur = (() => {
+        const acte = actes.find((a) => a._id === selectedActe);
+        const flag = acte?.ActePourApporteur;
+        return flag === true || flag === 1 || flag === "1" || flag === "OUI";
+    })();
+
     useEffect(() => {
         const nom = localStorage.getItem("nom_utilisateur");
         if (nom) setRecuPar(nom);
@@ -62,7 +74,16 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
         fetch("/api/medecins")
             .then((res) => res.json())
             .then((data) => setMedecinPrescripteur(Array.isArray(data) ? data : []));
+
+        fetch("/api/apporteurs")
+            .then((res) => res.json())
+            .then((data) => setApporteurs(Array.isArray(data) ? data : []))
+            .catch(() => {});
     }, []);
+
+    useEffect(() => {
+        if (!actePourApporteur) setSelectedApporteur("");
+    }, [actePourApporteur]);
 
 
     useEffect(() => {
@@ -205,6 +226,9 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
         try {
             if (!recuPar) throw new Error("Utilisateur non reconnu.");
             if (!patient?.Code_dossier) throw new Error("Patient invalide (code dossier manquant).");
+            if (apporteurActif && actePourApporteur && !selectedApporteur) {
+                throw new Error("Merci de choisir l'apporteur");
+            }
 
             const selectedActeDesignation =
                 actes.find((a) => a._id === selectedActe)?.designationacte || "";
@@ -229,6 +253,7 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
                     Recupar: recuPar,
                     IdPatient: patient._id || "",
                     selectedActeDesignation,
+                    apporteurId: apporteurActif && actePourApporteur ? selectedApporteur : "",
 
                 }),
             });
@@ -276,6 +301,30 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
                 setMedecinExterne={setMedecinExterne}
                 assure={assure}
             />
+
+            {apporteurActif && actePourApporteur && (
+                <Row className="mb-3">
+                    <Col md={6}>
+                        <Form.Label className="fw-semibold">Apporteur</Form.Label>
+                        <Form.Select
+                            value={selectedApporteur}
+                            onChange={(e) => setSelectedApporteur(e.target.value)}
+                            size="lg"
+                            className="border-warning"
+                            required
+                        >
+                            <option value="">-- Sélectionner un apporteur --</option>
+                            {apporteurs
+                                .filter((a) => a.actif !== false || String(a._id) === selectedApporteur)
+                                .map((a) => (
+                                    <option key={a._id} value={a._id}>
+                                        {a.nom} ({a.taux}%){a.actif === false ? " — inactif" : ""}
+                                    </option>
+                                ))}
+                        </Form.Select>
+                    </Col>
+                </Row>
+            )}
 
             <BlocAssurance
                 assure={assure}

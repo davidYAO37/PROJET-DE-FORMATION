@@ -26,6 +26,7 @@ export default function PaiementInfoCaisseManuelle({
     const [modesPaiement, setModesPaiement] = useState<ModeDePaiement[]>([]);
     const provision = useProvisionPatient(formData.patientId);
     const cautionDisponible = isCautionAvailable(provision, formData.TotalapayerPatient || 0);
+    const monnaieARendre = Math.max(0, montantEncaisse - (formData.TotalapayerPatient || 0));
 
     // Récupérer les modes de paiement depuis l'API
     useEffect(() => {
@@ -174,6 +175,11 @@ export default function PaiementInfoCaisseManuelle({
                                 size="lg"
                                 className="text-center fw-bold bg-info-subtle"
                             />
+                            {monnaieARendre > 0 && (
+                                <Form.Text className="fw-bold text-success">
+                                    Monnaie à rendre : {monnaieARendre.toLocaleString("fr-FR")} FCFA
+                                </Form.Text>
+                            )}
                         </Form.Group>
                     </div>
 

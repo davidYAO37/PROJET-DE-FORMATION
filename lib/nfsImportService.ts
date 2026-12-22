@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Connection, Types } from "mongoose";
 import { getTenantModel } from "@/lib/tenantModels";
+import { accentInsensitiveRegex, normalizeText } from "@/lib/searchText";
 import { IActeClinique } from "@/models/acteclinique";
 import { IParametreNfs } from "@/models/parametreNfs";
 import { INfsTraitement } from "@/models/nfsTraitement";
@@ -23,7 +24,15 @@ export async function importerNfs(connection: Connection, entrepriseId: string, 
     const params = await Parametre.find();
     const parCode = new Map(params.filter(p => normaliser(p.PARAMETRE) && p.DESCRIPTION).map((p, i) => [normaliser(p.PARAMETRE), { description: p.DESCRIPTION!, ordre: i }]));
     const ignores = new Set<string>();
-    const acte = await Acte.findOne({ designationacte: "NUMERATION FORMULE SANGUINE (NFS)" });
+    // Recherche tolérante aux accents et à la casse : l'acte en base peut
+    // s'écrire « NUMÉRATION FORMULE SANGUINE (NFS) ».
+    const designationNfs = normalizeText("NUMERATION FORMULE SANGUINE (NFS)");
+    const actesCandidats = await Acte.find({
+        designationacte: accentInsensitiveRegex("NUMERATION FORMULE SANGUINE"),
+    }).lean();
+    const acte = actesCandidats.find(
+        (a) => normalizeText(a.designationacte) === designationNfs
+    ) || actesCandidats[0] || null;
     const documents: { doc: INfsTraitement; ordre: number }[] = [];
     for (const ligne of lignes as Record<string, unknown>[]) {
         if (!ligne || typeof ligne !== "object" || Array.isArray(ligne)) { ignores.add("(ligne invalide)"); continue; }

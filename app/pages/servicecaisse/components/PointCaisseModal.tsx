@@ -27,6 +27,18 @@ interface Encaissement {
   Restapayer: number;
   Medecin: string;
   Caissiere: string;
+  TypeActe?: string;
+}
+
+interface GroupeTypeActe {
+  typeActe: string;
+  nombre: number;
+  totalActe: number;
+  totalAssurance: number;
+  totalPatient: number;
+  totalEncaisse: number;
+  totalRemise: number;
+  totalReste: number;
 }
 
 /** Affiche la partie date calendaire sans décalage fuseau (préfixe YYYY-MM-DD des ISO Mongo). */
@@ -214,6 +226,39 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       alert('Erreur de chargement des données');
       setEncaissements([]);
       return [];
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Charge le point avec les mêmes filtres et récupère le regroupement par type d'acte
+  const chargerPointParTypeActe = async (): Promise<{ lignes: Encaissement[]; groupes: GroupeTypeActe[] }> => {
+    if (!sessionId && (!dateDebut || !dateFin)) {
+      alert('Veuillez sélectionner une période');
+      return { lignes: [], groupes: [] };
+    }
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        dateDebut,
+        dateFin,
+        modeAffichage,
+        ongletActif,
+        modePaiement,
+        typePatient,
+        caissiere
+      });
+      if (sessionId) params.set('sessionId', sessionId);
+
+      const response = await fetch(`/api/pointcaisse?${params}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success) {
+        return { lignes: [], groupes: [] };
+      }
+      return { lignes: data.data || [], groupes: data.groupes || [] };
+    } catch (error) {
+      console.error('Erreur:', error);
+      return { lignes: [], groupes: [] };
     } finally {
       setLoading(false);
     }
@@ -458,6 +503,269 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
 </html>`;
 
     return contenu;
+  };
+
+  // Fiche suivi de recette regroupée par type d'acte (Consultation, Examen
+  // biologique, etc.) avec sous-total par type et total général.
+  const genererContenuImprimableTypeActe = (lignes: Encaissement[], groupes: GroupeTypeActe[]) => {
+    const { LIB_Caissiere } = libelleEtTitreSuiviActivites();
+    const titreDocument = "FICHE SUIVI DE RECETTE PAR TYPE D'ACTE";
+    const sousTeteImpression = echapperHtml(LIB_Caissiere);
+
+    const fmtN = (v?: number) => (v || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+    const cleGroupe = (v?: string) => (v || 'AUTRES').trim().toUpperCase() || 'AUTRES';
+
+    const corpsGroupes = groupes.map(g => {
+      const lignesGroupe = lignes.filter(l => cleGroupe(l.TypeActe) === g.typeActe);
+      // Détail du sous-total : les lignes "--Encaissement--" (paiements postérieurs)
+      // sont totalisées à part du total des actes du type.
+      const totalEncaissementsGroupe = lignesGroupe
+        .filter(l => l.Type === 'ENCAISSEMENT')
+        .reduce((s, l) => s + (l.Montantencaisse || 0), 0);
+      const totalActesGroupe = lignesGroupe
+        .filter(l => l.Type !== 'ENCAISSEMENT')
+        .reduce((s, l) => s + (l.Montantencaisse || 0), 0);
+      return `
+        <tr class="groupe-titre">
+          <td colspan="12">${echapperHtml(g.typeActe)} (${g.nombre} ligne${g.nombre > 1 ? 's' : ''})</td>
+        </tr>
+        ${lignesGroupe.map(enc => `
+          <tr>
+            <td class="text-center">${formaterDateColonne(enc.DateEncaissement)}</td>
+            <td>${enc.Patient || ''}</td>
+            <td>${enc.Assurance || ''}</td>
+            <td>${enc.Designation || ''}</td>
+            <td class="text-end">${fmtN(enc.Totalacte)}</td>
+            <td class="text-center">${enc.Taux || 0}%</td>
+            <td class="text-end">${fmtN(enc.PartAssurance)}</td>
+            <td class="text-end">${fmtN(enc.PartPatient)}</td>
+            <td class="text-end">${fmtN(enc.Montantencaisse)}</td>
+            <td class="text-end">${fmtN(enc.REMISE)}</td>
+            <td class="text-end">${fmtN(enc.Restapayer)}</td>
+            <td>${enc.Medecin || ''}</td>
+          </tr>
+        `).join('')}
+        <tr class="sous-total">
+          <td colspan="4" class="text-right">TOTAL ${echapperHtml(g.typeActe)} :</td>
+          <td class="text-end">${fmtN(g.totalActe)}</td>
+          <td></td>
+          <td class="text-end">${fmtN(g.totalAssurance)}</td>
+          <td class="text-end">${fmtN(g.totalPatient)}</td>
+          <td class="text-end">${fmtN(g.totalEncaisse)}</td>
+          <td class="text-end">${fmtN(g.totalRemise)}</td>
+          <td class="text-end">${fmtN(g.totalReste)}</td>
+          <td></td>
+        </tr>
+        <tr class="detail-sous-total">
+          <td colspan="12" class="text-center">
+            Encaissement = <strong>${fmtN(totalEncaissementsGroupe)}</strong>
+            &nbsp;&nbsp;&nbsp;&nbsp;
+            Total ${echapperHtml(g.typeActe)} = <strong>${fmtN(totalActesGroupe)}</strong>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const totauxGeneraux = groupes.reduce((acc, g) => ({
+      totalActe: acc.totalActe + g.totalActe,
+      totalAssurance: acc.totalAssurance + g.totalAssurance,
+      totalPatient: acc.totalPatient + g.totalPatient,
+      totalEncaisse: acc.totalEncaisse + g.totalEncaisse,
+      totalRemise: acc.totalRemise + g.totalRemise,
+      totalReste: acc.totalReste + g.totalReste,
+    }), { totalActe: 0, totalAssurance: 0, totalPatient: 0, totalEncaisse: 0, totalRemise: 0, totalReste: 0 });
+
+    const totalEncaissementsGeneral = lignes
+      .filter(l => l.Type === 'ENCAISSEMENT')
+      .reduce((s, l) => s + (l.Montantencaisse || 0), 0);
+    const totalActesGeneral = lignes
+      .filter(l => l.Type !== 'ENCAISSEMENT')
+      .reduce((s, l) => s + (l.Montantencaisse || 0), 0);
+
+    const contenu = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>${echapperHtml(titreDocument)}</title>
+    <style>
+        @page {
+            margin: 1cm;
+            size: A4 portrait;
+        }
+        body {
+            font-family: 'Times New Roman', serif;
+            font-size: 12px;
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+        .titre {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .periode {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .point {
+            font-size: 14px;
+            font-weight: bold;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th {
+            background-color: #f0f0f0;
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 11px;
+        }
+        td {
+            border: 1px solid #000;
+            padding: 6px;
+            font-size: 11px;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .groupe-titre {
+            background-color: #d9d9d9;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .sous-total {
+            background-color: #ececec;
+            font-weight: bold;
+        }
+        .detail-sous-total {
+            background-color: #fafafa;
+            font-style: italic;
+            font-size: 11px;
+        }
+        .total-row {
+            background-color: #e0e0e0;
+            font-weight: bold;
+        }
+        .footer {
+            margin-top: 30px;
+            text-align: right;
+            font-size: 11px;
+        }
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="titre">${echapperHtml(titreDocument)}</div>
+        <div class="periode">Période du ${new Date(dateDebut).toLocaleDateString('fr-FR')} au ${new Date(dateFin).toLocaleDateString('fr-FR')}</div>
+        <div class="point" style="white-space: pre-wrap">${sousTeteImpression}</div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Assurance</th>
+                <th>Designation</th>
+                <th>Total Acte</th>
+                <th>Taux</th>
+                <th>Part Assurance</th>
+                <th>Part Patient</th>
+                <th>Montant Encaissé</th>
+                <th>Remise</th>
+                <th>Reste à Payer</th>
+                <th>Médecin</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${corpsGroupes}
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="4" class="text-right">TOTAL GÉNÉRAL :</td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalActe)}</td>
+                <td></td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalAssurance)}</td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalPatient)}</td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalEncaisse)}</td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalRemise)}</td>
+                <td class="text-right">${fmtN(totauxGeneraux.totalReste)}</td>
+                <td></td>
+            </tr>
+            <tr class="detail-sous-total">
+                <td colspan="12" class="text-center">
+                    Encaissement = <strong>${fmtN(totalEncaissementsGeneral)}</strong>
+                    &nbsp;&nbsp;&nbsp;&nbsp;
+                    Total général = <strong>${fmtN(totalActesGeneral)}</strong>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="footer">
+        Imprimé par ${localStorage.getItem('uid') || 'Utilisateur'} le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+    </div>
+</body>
+</html>`;
+
+    return contenu;
+  };
+
+  const imprimerTypeActeAvecEntete = async () => {
+    const { lignes, groupes } = await chargerPointParTypeActe();
+    if (!lignes.length) {
+      alert('Aucune donnée pour la période sélectionnée');
+      return;
+    }
+    const contenuDiv = document.createElement('div');
+    contenuDiv.innerHTML = genererContenuImprimableTypeActe(lignes, groupes);
+    contenuDiv.id = 'print-content-fiche-type-acte';
+    document.body.appendChild(contenuDiv);
+
+    try {
+      const headerHTML = generatePrintHeader(entreprise);
+      const footerHTML = generatePrintFooter(entreprise);
+      const restContent = extractContentWithoutHeaderAndFooter(contenuDiv.innerHTML);
+      createPrintWindow("Fiche de Suivi de Recette par Type d'Acte", headerHTML, restContent, footerHTML);
+    } finally {
+      document.body.removeChild(contenuDiv);
+    }
+  };
+
+  const imprimerTypeActeSansEntete = async () => {
+    const { lignes, groupes } = await chargerPointParTypeActe();
+    if (!lignes.length) {
+      alert('Aucune donnée pour la période sélectionnée');
+      return;
+    }
+    const contenuDiv = document.createElement('div');
+    contenuDiv.innerHTML = genererContenuImprimableTypeActe(lignes, groupes);
+    contenuDiv.id = 'print-content-fiche-type-acte';
+    document.body.appendChild(contenuDiv);
+
+    try {
+      const restContent = extractContentWithoutHeaderAndFooter(contenuDiv.innerHTML);
+      createPrintWindowWithoutHeader("Fiche de Suivi de Recette par Type d'Acte (sans entête)", restContent);
+    } finally {
+      document.body.removeChild(contenuDiv);
+    }
   };
 
 
@@ -1073,6 +1381,20 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
                         🖨️ Imprimer avec entête
                       </Dropdown.Item>
                       <Dropdown.Item onClick={imprimerFicheSuiviRecetteSansEntete}>
+                        📄 Imprimer sans entête
+                      </Dropdown.Item>
+                    </Dropdown.Menu>
+                  </Dropdown>
+                  <Dropdown>
+                    <Dropdown.Toggle variant="info" className="px-4 py-2">
+                      <FaLayerGroup className="me-2" />
+                      FICHE SUIVI DE RECETTE PAR TYPE D'ACTE
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu>
+                      <Dropdown.Item onClick={imprimerTypeActeAvecEntete}>
+                        🖨️ Imprimer avec entête
+                      </Dropdown.Item>
+                      <Dropdown.Item onClick={imprimerTypeActeSansEntete}>
                         📄 Imprimer sans entête
                       </Dropdown.Item>
                     </Dropdown.Menu>

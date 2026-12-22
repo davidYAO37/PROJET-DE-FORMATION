@@ -3,13 +3,14 @@
 import { useState, useEffect } from "react";
 import { Container, Row, Col, Form } from "react-bootstrap";
 import { defaultFormData, ExamenHospitalisationForm } from "@/types/examenHospitalisation";
-import PatientInfoCaisse from "./PatientInfoCaisse";
-import AssuranceInfoCaisse from "./AssuranceInfoCaisse";
-import TablePrestationsCaisse from "./ActesTableCaisse";
-import CliniqueInfoCaisse from "./CliniqueInfoCaisse";
-import ActionsButtonsCaisse from "./ActionsButtonsCaisse";
-import PaiementInfoCaisse from "./PaiementInfoCaisse";
+import PatientInfoCaisse from "./PatientInfoCaisseManuelle";
+import AssuranceInfoCaisse from "./AssuranceInfoCaisseManuelle";
+import TablePrestationsCaisse from "./ActesTableCaisseManuelle";
+import CliniqueInfoCaisse from "./CliniqueInfoCaisseManuelle";
+import ActionsButtonsCaisse from "./ActionsButtonsCaisseManuelle";
+import PaiementInfoCaisse from "./PaiementInfoCaisseManuelle";
 import { useEntreprise } from "@/hooks/useEntreprise";
+import { isCautionMode } from "@/hooks/useProvisionPatient";
 
 
 // Définition des paramètres de l'URL
@@ -146,7 +147,9 @@ export default function HospitalisationPageCaisse({
         const montantRegle = Math.max(0, (totaux.montantARegler || 0) - reduction);
         let encaisse = Math.max(0, montantEncaisse);
 
-        if (encaisse > montantRegle && montantEncaisse !== montantRegle) {
+        // Le surplus saisi est permis pour calculer la monnaie à rendre ;
+        // seule la caution est plafonnée (on ne prélève pas plus que le dû).
+        if (isCautionMode(modePaiement) && encaisse > montantRegle && montantEncaisse !== montantRegle) {
             setMontantEncaisse(montantRegle);
             encaisse = montantRegle;
         }
@@ -163,7 +166,7 @@ export default function HospitalisationPageCaisse({
                 TotalapayerPatient: montantRegle,
             };
         });
-    }, [totaux.montantARegler, formData.reduction, montantEncaisse]);
+    }, [totaux.montantARegler, formData.reduction, montantEncaisse, modePaiement]);
 
     async function loadLignesFromPrestation(code: string, idHospitalisation?: string) {
         if (!code) {
@@ -175,7 +178,7 @@ export default function HospitalisationPageCaisse({
             // Construire l'URL avec les paramètres et statut prescription < 3
             let url = `/api/ligneprestationFacture?codePrestation=${encodeURIComponent(code)}`;
             if (idHospitalisation) {
-                url += `&idHospitalisation=${encodeURIComponent(idHospitalisation)} `;
+                url += `&idHospitalisation=${encodeURIComponent(idHospitalisation)}`;
             }
 
             const res = await fetch(url);
@@ -320,7 +323,7 @@ export default function HospitalisationPageCaisse({
                     const dSortie = new Date(dateSortie);
                     if (!isNaN(dEntree.getTime()) && !isNaN(dSortie.getTime())) {
                         if (dSortie < dEntree) {
-                            error = "❌ La date de sortie ne peut pas être avant la date d'entrée.";
+                            // Correction automatique : la sortie suit la nouvelle entrée (séjour d'1 jour)
                             dateSortie = value;
                             nombreDeJours = 1;
                         } else {
@@ -419,6 +422,9 @@ export default function HospitalisationPageCaisse({
             resteAPayer: 0,
             TotalapayerPatient: 0,
             Rclinique: "",
+            // Réinitialiser l'assurance par défaut en mode création
+            Assure: defaultFormData.Assure,
+            assurance: defaultFormData.assurance,
         }));
     };
 
@@ -461,20 +467,20 @@ export default function HospitalisationPageCaisse({
             patientId: data.IdPatient || prev.patientId,
             PatientP: data.PatientP || prev.PatientP,
             CodePrestation: codePrestation || prev.CodePrestation,
-            // Assurance : priorité absolue aux données de l'examen existant
+            // En mode modification, l'assurance vient STRICTEMENT de l'examen existant
             Assure: data.Assure || "",
             assurance: {
                 assuranceId: data.IDASSURANCE ? String(data.IDASSURANCE) : "",
-                designationassurance: data.Assurance || data.assurance || "",
+                designationassurance: data.Assurance || "",
                 type: data.Assure || "",
                 taux: Number(data.Taux) || 0,
                 matricule: data.Numcarte || "",
                 numeroBon: data.NumBon || "",
                 societe: data.SocieteP || data.SOCIETE_PATIENT || "",
-                societeId: data.IDSOCIETEASSURANCE ? String(data.IDSOCIETEASSURANCE) : "",
-                accepteSurplus: data.accepteSurplus ?? true,
+                societeId: data.societeAssuranceId ? String(data.societeAssuranceId) : "",
                 numero: "",
                 adherent: data.Souscripteur || "",
+                accepteSurplus: data.accepteSurplus ?? false,
             },
             medecinId: data.NummedecinExécutant || data.medecinId || prev.medecinId,
             medecinPrescripteur: data.NomMed || data.Medecin || data.medecinPrescripteur || prev.medecinPrescripteur,
@@ -783,7 +789,9 @@ export default function HospitalisationPageCaisse({
                                 return;
                             }
                             const modePaiementValue = modePaiement.trim();
-                            if (!modePaiementValue) {
+                            // Tiers payant intégral : rien à encaisser, le mode de paiement n'est pas requis
+                            const tiersPayantIntegral = (formData.TotalapayerPatient || 0) <= 0;
+                            if (!modePaiementValue && !tiersPayantIntegral) {
                                 alert("Veuillez sélectionner le mode paiement SVP");
                                 return;
                             }
@@ -791,7 +799,11 @@ export default function HospitalisationPageCaisse({
                                 alert("Veuillez saisir la date d'entrée et de sortie SVP");
                                 return;
                             }
-                            if (!(formData.medecinPrescripteur || "").toString().trim()) {
+                            // Prescripteur non requis si un apporteur fait office de prescripteur externe
+                            const apporteurDispensePrescripteur =
+                                !!(formData.apporteurId || "").toString().trim() &&
+                                currentLignes.some(l => l.StatutApporteur === "OUI");
+                            if (!(formData.medecinPrescripteur || "").toString().trim() && !apporteurDispensePrescripteur) {
                                 alert("Merci de préciser le médecin prescripteur");
                                 return;
                             }
@@ -849,8 +861,6 @@ export default function HospitalisationPageCaisse({
                                 CodePrestation: codePrestation || formData.patientId, // fallback si besoin
                                 Rclinique: formData.Rclinique,
                                 IDASSURANCE: formData.assurance.assuranceId || undefined,
-                                IDSOCIETEASSURANCE: formData.assurance.societeId || undefined,
-                                accepteSurplus: formData.assurance.accepteSurplus ?? true,
                                 Assurance: formData.assurance?.designationassurance || "",
                                 Souscripteur: formData.assurance.adherent || "",
                                 Taux: formData.assurance.taux || 0,
@@ -862,9 +872,11 @@ export default function HospitalisationPageCaisse({
                                 SortieLe: formData.dateSortie || undefined,
                                 nombreDeJours: formData.nombreDeJours || 0,
                                 Designationtypeacte: formData.typeacte || "",
-                                Modepaiement: modePaiementValue,
+                                Modepaiement: modePaiementValue || "Prise en charge",
                                 Assure: formData.Assure,
-                                Payeoupas: true,
+                                societeAssuranceId: formData.assurance.societeId || undefined,
+                                accepteSurplus: formData.assurance.accepteSurplus ?? true,
+                                Payeoupas: (formData.resteAPayer || 0) <= 0,
                                 Restapayer: formData.resteAPayer || 0,
                                 TotaleTaxe: totaux.totalTaxe || 0,
                                 Montanttotal: formData.factureTotal || 0,
@@ -875,17 +887,17 @@ export default function HospitalisationPageCaisse({
                                 SOCIETE_PATIENT: societeValue || "",
                                 medecinId: medecinExecutantId || "",
                                 apporteurId: apporteurActif && lignesAvecApporteur.length > 0 ? formData.apporteurId : "",
-                                medecinPrescripteur: (formData.medecinPrescripteur || "").toString().trim(),
+                                medecinPrescripteur: (formData.medecinPrescripteur || formData.apporteurNom || "").toString().trim(),
                                 medecinPrescripteurId: formData.medecinPrescripteurId || "",
                                 medecinPrescripteurExterne: formData.medecinPrescripteurExterne || false,
                                 MontantRecu: Number.isFinite(montantEncaisse) ? montantEncaisse : 0,
                                 reduction: formData.reduction || 0,
                                 MotifRemise: formData.MotifRemise || "",
                                 statutPrescriptionMedecin: 3,
-                                StatutPaiement: "Facture Payée",
-                                StatutLaboratoire: 1,
+                                StatutPaiement: (formData.resteAPayer || 0) <= 0 ? "Facture Payée" : "En cours de Paiement",
                             };
 
+                            // Utiliser les lignes actuelles du composant ActesTable
                             const resp = await fetch('/api/examenhospitalisationFacture', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },

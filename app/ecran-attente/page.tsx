@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SERVICE_FILE_LABELS, type ServiceFile } from "@/lib/salleAttente";
+import { SERVICE_FILE_LABELS, VOIX_DEFAUT, type ParametresVoix, type ServiceFile } from "@/lib/salleAttente";
 import { jouerCarillon, parler, phraseAppel } from "@/lib/annonceVocale";
 
 interface Appel {
@@ -19,7 +19,7 @@ interface Appel {
 
 interface EcranData {
   ecran: { nom: string; services: string[] };
-  annonce: { voix: boolean; repetitions: number; carillon: boolean };
+  annonce: { voix: boolean; repetitions: number; carillon: boolean } & ParametresVoix;
   appels: Appel[];
   enAttente: Record<string, number>;
   heureServeur: string;
@@ -39,7 +39,7 @@ export default function EcranAttentePage() {
   const connusRef = useRef<Set<string> | null>(null); // null = premier chargement
   const fileAnnoncesRef = useRef<Appel[]>([]);
   const annonceEnCoursRef = useRef(false);
-  const annonceRef = useRef({ voix: true, repetitions: 2, carillon: true });
+  const annonceRef = useRef({ voix: true, repetitions: 2, carillon: true, ...VOIX_DEFAUT });
   const jetonRef = useRef("");
 
   useEffect(() => {
@@ -48,8 +48,8 @@ export default function EcranAttentePage() {
   }, []);
 
   const parlerAppel = useCallback(async (appel: Appel) => {
-    const { voix, repetitions } = annonceRef.current;
-    if (voix) await parler(phraseAppel({ ...appel, numero: numeroTicket(appel) }), repetitions);
+    const a = annonceRef.current;
+    if (a.voix) await parler(phraseAppel({ ...appel, numero: numeroTicket(appel) }, a), a.repetitions, a);
   }, []);
 
   const viderFile = useCallback(async () => {

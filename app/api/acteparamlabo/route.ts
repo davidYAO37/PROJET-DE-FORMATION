@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Types } from "mongoose";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
+import { sauvegarderParametresActe } from "@/lib/sauvegardeParametresActe";
 import { IActeParamLabo } from "@/models/acteParamLabo";
 import { corpsCreation } from "@/lib/securiteCorps";
 
@@ -179,7 +181,36 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const idactep = searchParams.get('idactep');
     const id = searchParams.get('id');
-    
+    const ids = searchParams.get('ids');
+
+    // Suppression d'une sélection : ?idactep=<acte>&ids=<id1,id2,...>
+    // Scopée à l'acte ; l'état est snapshoté avant (bouton « Restaurer »).
+    if (ids) {
+      if (!idactep) {
+        return NextResponse.json(
+          { error: "idactep requis pour une suppression multiple" },
+          { status: 400 }
+        );
+      }
+      const listeIds = ids.split(",").map((s) => s.trim()).filter((s) => Types.ObjectId.isValid(s));
+      if (!listeIds.length) {
+        return NextResponse.json(
+          { error: "Aucun identifiant de paramètre valide" },
+          { status: 400 }
+        );
+      }
+      const parametresSauvegardes = await sauvegarderParametresActe(context, idactep, "suppression");
+      const result = await ActeParamLabo.deleteMany({
+        _id: { $in: listeIds },
+        IDACTEP: idactep,
+      });
+      return NextResponse.json({
+        message: "Paramètres supprimés avec succès",
+        supprimes: result.deletedCount,
+        parametresSauvegardes,
+      });
+    }
+
     // Suppression par IDACTEP (tous les paramètres d'un acte)
     if (idactep) {
       await ActeParamLabo.deleteMany({ IDACTEP: idactep });

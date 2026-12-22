@@ -10,6 +10,9 @@ export async function GET(request: NextRequest) {
     const { context, response } = await withTenant(request, READ_ROLES);
     if (!context) return response;
     const Consultation = getTenantModel<IConsultation>(context.connection, "Consultation");
+    // populate() résout les refs sur la connexion du tenant : les modèles doivent y être enregistrés.
+    getTenantModel(context.connection, "Patient");
+    getTenantModel(context.connection, "Medecin");
 
     const { searchParams } = new URL(request.url);
     const medecinId = searchParams.get('medecinId');

@@ -7,6 +7,7 @@ import HospitalisationPageMedecin from '../examenhospitalisationMedecin/page';
 import PrintFichePrescription from '../MesImpressions/printFichePrescription';
 import AvisHospitModal from '../tmedecin/components/AvisHospit/AvisHospitModal';
 import SectionCard from '../components/SectionCard';
+import { formaterAgePatient } from '@/lib/agePatient';
 
 interface Patient {
   _id: string;
@@ -663,19 +664,6 @@ export default function FichePrescriptionMedecinAsaisie() {
     }
   }, [showCIM10Modal]);
 
-  const calculerAge = (dateNaissance: string | Date) => {
-    const naissance = new Date(dateNaissance);
-    const aujourdHui = new Date();
-    const age = aujourdHui.getFullYear() - naissance.getFullYear();
-    const mois = aujourdHui.getMonth() - naissance.getMonth();
-
-    if (mois < 0 || (mois === 0 && aujourdHui.getDate() < naissance.getDate())) {
-      return age - 1;
-    }
-
-    return age;
-  };
-
   const getAntecedentBadge = (type: string) => {
     switch (type) {
       case 'medical':
@@ -1249,18 +1237,10 @@ export default function FichePrescriptionMedecinAsaisie() {
                     </Badge>
                     <Badge bg="light" text="dark" className="border">
                       <i className="bi bi-calendar3 me-1 text-primary"></i>
-                      {(() => {
-                        try {
-                          const dateNaiss = patient?.Date_naisse || consultationLiee?.IdPatient?.Date_naisse;
-                          if (dateNaiss) {
-                            return `${calculerAge(dateNaiss)} ans`;
-                          }
-                          return 'Âge N/C';
-                        } catch (error) {
-                          console.error('Erreur calcul âge:', error);
-                          return 'Âge err.';
-                        }
-                      })()}
+                      {formaterAgePatient(
+                        patient?.Date_naisse || consultationLiee?.IdPatient?.Date_naisse,
+                        patient?.Age_partient ?? consultationLiee?.IdPatient?.Age_partient,
+                      )}
                     </Badge>
                     <Badge bg="light" text="dark" className="border">
                       <i className="bi bi-telephone me-1 text-primary"></i>

@@ -10,12 +10,19 @@ const CLES_RESERVEES = new Set([
 ]);
 
 function estObjetSimple(v: unknown): v is Record<string, unknown> {
-    return (
-        typeof v === "object" &&
-        v !== null &&
-        !Array.isArray(v) &&
-        !(v instanceof Date)
-    );
+    // Seuls les objets JSON « purs » sont parcourus : les instances de classe
+    // (ObjectId, Buffer/Uint8Array, Map…) passent telles quelles — sinon leurs
+    // champs internes (ex. ObjectId.buffer) seraient sérialisés en objet plat.
+    if (
+        typeof v !== "object" ||
+        v === null ||
+        Array.isArray(v) ||
+        v instanceof Date
+    ) {
+        return false;
+    }
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
 }
 
 /**

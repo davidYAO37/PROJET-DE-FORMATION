@@ -40,8 +40,67 @@ export function estModeAnnonce(valeur: unknown): valeur is ModeAnnonce {
   return typeof valeur === "string" && (MODES_ANNONCE as readonly string[]).includes(valeur);
 }
 
+export const GENRES_VOIX = ["auto", "femme", "homme"] as const;
+export type GenreVoix = (typeof GENRES_VOIX)[number];
+export const GENRE_VOIX_LABELS: Record<GenreVoix, string> = {
+  auto: "Automatique (voix par défaut de l'appareil)",
+  femme: "Femme",
+  homme: "Homme",
+};
+export function estGenreVoix(valeur: unknown): valeur is GenreVoix {
+  return typeof valeur === "string" && (GENRES_VOIX as readonly string[]).includes(valeur);
+}
+
+export const ELEMENTS_ANNONCE = ["code", "nom", "poste"] as const;
+export type ElementAnnonce = (typeof ELEMENTS_ANNONCE)[number];
+export const ELEMENT_ANNONCE_LABELS: Record<ElementAnnonce, string> = {
+  code: "Code (n° du reçu)",
+  nom: "Nom complet du patient",
+  poste: "Poste / service (« veuillez vous présenter à la caisse 1 »)",
+};
+export function estElementAnnonce(valeur: unknown): valeur is ElementAnnonce {
+  return typeof valeur === "string" && (ELEMENTS_ANNONCE as readonly string[]).includes(valeur);
+}
+
+export interface ParametresVoix {
+  genre: GenreVoix;
+  vitesse: number;
+  volume: number;
+  elements: ElementAnnonce[];
+  intro: string;
+}
+
+export const VOIX_DEFAUT: ParametresVoix = {
+  genre: "auto",
+  vitesse: 0.8,
+  volume: 1,
+  elements: ["code", "poste"],
+  intro: "Ticket",
+};
+
+/** Normalise les paramètres de voix stockés (valeurs par défaut pour les réglages antérieurs). */
+export function parametresVoix(annonce: any): ParametresVoix {
+  const genre = estGenreVoix(annonce?.genre) ? annonce.genre : VOIX_DEFAUT.genre;
+  const vitesse =
+    typeof annonce?.vitesse === "number" && annonce.vitesse >= 0.5 && annonce.vitesse <= 1.5
+      ? annonce.vitesse
+      : VOIX_DEFAUT.vitesse;
+  const volume =
+    typeof annonce?.volume === "number" && annonce.volume >= 0 && annonce.volume <= 1
+      ? annonce.volume
+      : VOIX_DEFAUT.volume;
+  const bruts = Array.isArray(annonce?.elements) ? annonce.elements : [];
+  const elements = ELEMENTS_ANNONCE.filter((e) => bruts.includes(e));
+  // intro : chaîne vide autorisée si explicitement stockée, sinon « Ticket ».
+  const intro =
+    typeof annonce?.intro === "string" && annonce.intro.trim().length <= 30
+      ? annonce.intro.trim()
+      : VOIX_DEFAUT.intro;
+  return { genre, vitesse, volume, elements: elements.length ? elements : [...VOIX_DEFAUT.elements], intro };
+}
+
 /** Paramètres d'une annonce jouée sur le PC de l'agent (renvoyés par l'API après un appel). */
-export interface AnnonceLocale {
+export interface AnnonceLocale extends ParametresVoix {
   voix: boolean;
   carillon: boolean;
   repetitions: number;

@@ -5,7 +5,7 @@ import { Entreprise, IEntreprise } from "@/models/entreprise";
 import { hasModuleAccess } from "@/lib/moduleAccess";
 import { getTenantConnection } from "@/lib/tenantDb";
 import { getModels, modeAnnonce } from "@/lib/salleAttenteService";
-import { jourCourant, SERVICES_FILE, SERVICE_FILE_LABELS } from "@/lib/salleAttente";
+import { jourCourant, SERVICES_FILE, SERVICE_FILE_LABELS, parametresVoix } from "@/lib/salleAttente";
 import { hashJetonSalleAttente } from "@/lib/salleAttenteAcces";
 
 const reponse401 = () =>
@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
         voix: sonTv && reglages?.annonce?.voix !== false,
         repetitions: reglages?.annonce?.repetitions || 2,
         carillon: sonTv && reglages?.annonce?.carillon !== false,
+        ...parametresVoix(reglages?.annonce),
       },
       appels: appels.map((t: any) => ({
         id: String(t._id),

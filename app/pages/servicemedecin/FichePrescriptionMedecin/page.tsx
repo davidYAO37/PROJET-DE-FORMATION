@@ -8,12 +8,16 @@ import PrintFichePrescription from "../MesImpressions/printFichePrescription";
 import EtatMetierFichePrescription from "../MesImpressions/etatMetierFichePrescription";
 import AvisHospitModal from "../tmedecin/components/AvisHospit/AvisHospitModal";
 import SectionCard from "../components/SectionCard";
+import { formaterAgePatient } from "@/lib/agePatient";
 
 interface Patient {
   _id: string;
   Nom: string;
   Prenoms: string;
-  dateNaissance: string;
+  dateNaissance?: string;
+  Date_naisse?: string;
+  age?: number;
+  Age_partient?: number;
   sexe: string;
   telephone?: string;
   email?: string;
@@ -533,22 +537,6 @@ export default function FichePrescriptionMedecin() {
       chargerAffections();
     }
   }, [showCIM10Modal]);
-
-  const calculerAge = (dateNaissance: string) => {
-    const naissance = new Date(dateNaissance);
-    const aujourdHui = new Date();
-    const age = aujourdHui.getFullYear() - naissance.getFullYear();
-    const mois = aujourdHui.getMonth() - naissance.getMonth();
-
-    if (
-      mois < 0 ||
-      (mois === 0 && aujourdHui.getDate() < naissance.getDate())
-    ) {
-      return age - 1;
-    }
-
-    return age;
-  };
 
   const getAntecedentBadge = (type: string) => {
     switch (type) {
@@ -1175,7 +1163,10 @@ export default function FichePrescriptionMedecin() {
                     </Badge>
                     <Badge bg="light" text="dark" className="border">
                       <i className="bi bi-calendar3 me-1 text-primary"></i>
-                      {calculerAge(patient.dateNaissance)} ans
+                      {formaterAgePatient(
+                        patient.dateNaissance || patient.Date_naisse,
+                        patient.age ?? patient.Age_partient,
+                      )}
                     </Badge>
                     <Badge bg="light" text="dark" className="border">
                       <i className="bi bi-telephone me-1 text-primary"></i>

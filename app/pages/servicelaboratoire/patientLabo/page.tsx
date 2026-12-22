@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Button, Table, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner } from 'react-bootstrap';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, Table, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner, Badge } from 'react-bootstrap';
+import { cleDoublonPatient } from '@/lib/doublonPatient';
 import Pagination from '@/components/Pagination';
 import { FaEdit, FaTrash, FaPlus, FaPlusCircle } from 'react-icons/fa';
 import AjouterPatient from './AjouterPatient';
@@ -31,6 +32,7 @@ export default function PageLabo() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [afficherDoublons, setAfficherDoublons] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
 
@@ -56,6 +58,30 @@ export default function PageLabo() {
   };
 
 
+  // Patients en doublon : même nom + prénom + contact + date de naissance
+  const clePatient = (p: Patient) =>
+    cleDoublonPatient({
+      nom: p.Nom,
+      prenoms: p.Prenoms,
+      contact: p.Contact,
+      dateNaissance: p.Date_naisse,
+    });
+
+  const doublonIds = useMemo(() => {
+    const groupes = new Map<string, number>();
+    for (const p of patients) {
+      const cle = clePatient(p);
+      if (cle) groupes.set(cle, (groupes.get(cle) || 0) + 1);
+    }
+    const ids = new Set<string>();
+    for (const p of patients) {
+      if (!p._id) continue;
+      const cle = clePatient(p);
+      if (cle && (groupes.get(cle) || 0) > 1) ids.add(String(p._id));
+    }
+    return ids;
+  }, [patients]);
+
   // ✅ Charger les patients depuis MongoDB via API
   useEffect(() => {
     const fetchPatients = async () => {
@@ -75,7 +101,7 @@ export default function PageLabo() {
 
   // ✅ Ajouter patient (local + MongoDB)
   const handleAddPatient = (patient: Patient) => {
-    setPatients((prev) => [...prev, patient]);
+    setPatients((prev) => [patient, ...prev]);
     showNotification(`✅ Patient "${patient.Nom}" ajouté.`, 'success');
   };
 
@@ -155,7 +181,9 @@ export default function PageLabo() {
   };
 
   // ✅ Filtrage + Pagination
-  const filteredPatients = patients.filter((p) =>
+  const estDoublon = (p: Patient) => !!p._id && doublonIds.has(String(p._id));
+
+  const patientsRecherche = patients.filter((p) =>
     p.Nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.Prenoms?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.sexe?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -163,6 +191,13 @@ export default function PageLabo() {
     p.Code_dossier?.toLowerCase().includes(searchTerm.toLowerCase())
 
   );
+
+  // En mode « doublons », les dossiers identiques sont regroupés côte à côte
+  const filteredPatients = afficherDoublons && doublonIds.size > 0
+    ? patientsRecherche
+        .filter(estDoublon)
+        .sort((a, b) => (clePatient(a) || '').localeCompare(clePatient(b) || ''))
+    : patientsRecherche;
 
   const totalPages = Math.ceil(filteredPatients.length / itemsPerPage);
   const paginatedPatients = filteredPatients.slice(
@@ -237,6 +272,24 @@ export default function PageLabo() {
         </Col>
       </Row>
 
+      {doublonIds.size > 0 && (
+        <div className="alert alert-danger d-flex flex-wrap justify-content-between align-items-center py-2">
+          <span>
+            <strong>{doublonIds.size}</strong> dossier(s) en doublon (même nom, prénoms, contact et date de naissance) sont surlignés en rouge.
+          </span>
+          <Button
+            size="sm"
+            variant={afficherDoublons ? 'danger' : 'outline-danger'}
+            onClick={() => {
+              setAfficherDoublons((v) => !v);
+              setCurrentPage(1);
+            }}
+          >
+            {afficherDoublons ? 'Afficher tous les patients' : 'Afficher uniquement les doublons'}
+          </Button>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="text-center">
@@ -269,15 +322,26 @@ export default function PageLabo() {
                 </tr>
               ) : (
                 paginatedPatients.map((patient, index) => (
-                  <tr key={patient._id}>
+                  <tr
+                    key={patient._id}
+                    className={estDoublon(patient) ? 'table-danger fw-semibold' : ''}
+                    style={estDoublon(patient) ? { boxShadow: 'inset 4px 0 0 var(--bs-danger)' } : undefined}
+                  >
                     <td>{index + 1 + (currentPage - 1) * itemsPerPage}</td>
                     <td>{patient.Nom}</td>
                     <td>{patient.Prenoms}</td>
                     <td>{patient.Age_partient}</td>
                     <td>{patient.sexe}</td>
                     <td>{patient.Contact}</td>
-                    <td>{patient.Code_dossier}</td>
-                    <td className="bg-secondary bg-opacity-10 ">
+                    <td>
+                      {patient.Code_dossier}
+                      {patient._id && doublonIds.has(String(patient._id)) && (
+                        <Badge bg="danger" className="ms-2" title="Doublon probable : même nom, prénom, contact et date de naissance">
+                          Doublon
+                        </Badge>
+                      )}
+                    </td>
+                    <td className={estDoublon(patient) ? '' : 'bg-secondary bg-opacity-10'}>
                       {canConsultation && (
                       <Button
                         variant="outline-primary"
@@ -328,7 +392,7 @@ export default function PageLabo() {
                       </Button>
                     </td>
 
-                    <td className="bg-primary bg-opacity-10">
+                    <td className={estDoublon(patient) ? '' : 'bg-primary bg-opacity-10'}>
                       <Button
                         variant="outline-primary"
                         title="Modifier le patient"

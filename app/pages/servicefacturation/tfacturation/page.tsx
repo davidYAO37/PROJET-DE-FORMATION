@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 import { Spinner, Modal, Button, Form } from 'react-bootstrap';
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
+import { useEntreprise } from '@/hooks/useEntreprise';
 
 const BASE = '/pages/servicefacturation';
 const fmt = (n: number) => (n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
@@ -26,6 +27,16 @@ interface KpiAssurances {
   countRecouvres: number;
 }
 
+interface KpiApporteurs {
+  totalNetAPayer: number;
+  totalPaye: number;
+  totalReste: number;
+  totalNetAttente: number;
+  count: number;
+  countNonSoldes: number;
+  countActesAttente: number;
+}
+
 const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
 export default function TableauDeBordFacturation() {
@@ -37,8 +48,13 @@ export default function TableauDeBordFacturation() {
   const [kpiAssur, setKpiAssur] = useState<KpiAssurances | null>(null);
   const [detailHono, setDetailHono] = useState<any[]>([]);
   const [detailAssur, setDetailAssur] = useState<any[]>([]);
+  const [kpiApp, setKpiApp] = useState<KpiApporteurs | null>(null);
+  const [detailApp, setDetailApp] = useState<any[]>([]);
   const [showDetailHono, setShowDetailHono] = useState(false);
   const [showDetailAssur, setShowDetailAssur] = useState(false);
+  const [showDetailApp, setShowDetailApp] = useState(false);
+  const { entreprise } = useEntreprise();
+  const apporteurActif = !!entreprise?.travailleAvecApporteur;
   const [entrepriseId, setEntrepriseId] = useState<string | null>(null);
   const [utilisateur, setUtilisateur] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -74,9 +90,10 @@ export default function TableauDeBordFacturation() {
     const fin = `${annee}-${pad(mois + 1)}-${pad(dernierJour)}`;
 
     try {
-      const [resH, resA] = await Promise.all([
+      const [resH, resA, resApp] = await Promise.all([
         fetch(`/api/comptabilite/honoraires?dateDebut=${debut}&dateFin=${fin}`),
         fetch(`/api/comptabilite/factureAssurance?dateDebut=${debut}&dateFin=${fin}`),
+        fetch(`/api/comptabilite/honoraires-apporteurs?action=releve&dateDebut=${debut}&dateFin=${fin}`),
       ]);
 
       if (resH.ok) {
@@ -105,6 +122,21 @@ export default function TableauDeBordFacturation() {
           countDeposes: data.filter((f: any) => f.DateDepot).length,
           countNonDeposes: data.filter((f: any) => !f.DateDepot).length,
           countRecouvres: data.filter((f: any) => f.etat_facture).length,
+        });
+      }
+
+      if (resApp.ok) {
+        const j = await resApp.json();
+        const data: any[] = j.data || [];
+        setDetailApp(data);
+        setKpiApp({
+          totalNetAPayer: data.reduce((s: number, a: any) => s + (a.net || 0), 0),
+          totalPaye: data.reduce((s: number, a: any) => s + (a.paye || 0), 0),
+          totalReste: data.reduce((s: number, a: any) => s + (a.reste || 0), 0),
+          totalNetAttente: data.reduce((s: number, a: any) => s + (a.netAttente || 0), 0),
+          count: data.length,
+          countNonSoldes: data.filter((a: any) => (a.reste || 0) > 0).length,
+          countActesAttente: data.reduce((s: number, a: any) => s + (a.actesAttente || 0), 0),
         });
       }
     } catch (e) {
@@ -427,6 +459,80 @@ export default function TableauDeBordFacturation() {
           </div>
         )}
       </div>
+
+      {/* === HONORAIRES APPORTEURS === */}
+      {apporteurActif && (
+        <div style={{ background: '#fff', borderRadius: 8, boxShadow: '0 1px 5px rgba(0,0,0,0.07)', marginTop: 12, overflow: 'hidden' }}>
+          <div style={{ padding: '10px 14px', borderBottom: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <i className="bi bi-person-lines-fill" style={{ color: '#00897b', fontSize: '1.1rem' }}></i>
+              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#37474f', textTransform: 'uppercase', letterSpacing: 1 }}>Honoraires Apporteurs</span>
+              {kpiApp && <span style={{ background: '#00897b', color: '#fff', borderRadius: 10, fontSize: '0.6rem', fontWeight: 700, padding: '1px 7px' }}>{kpiApp.count}</span>}
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button onClick={() => setShowDetailApp(v => !v)} style={{ background: showDetailApp ? '#00897b' : '#e0f2f1', border: '1px solid #00897b', borderRadius: 6, padding: '3px 10px', fontSize: '0.72rem', fontWeight: 700, color: showDetailApp ? '#fff' : '#00796b', cursor: 'pointer' }}>
+                <i className={`bi ${showDetailApp ? 'bi-chevron-up' : 'bi-chevron-down'} me-1`}></i>{showDetailApp ? 'Masquer' : 'Détail'}
+              </button>
+              <Link href={`${BASE}/honoraires-apporteurs`} style={{ background: '#e3f2fd', border: '1px solid #1565c0', borderRadius: 6, padding: '3px 10px', fontSize: '0.72rem', fontWeight: 700, color: '#1565c0', textDecoration: 'none' }}>
+                <i className="bi bi-box-arrow-up-right me-1"></i>Ouvrir
+              </Link>
+            </div>
+          </div>
+          <div style={{ padding: '10px 14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+              <KpiCard label="Apporteurs à payer" value={kpiApp?.countNonSoldes ?? 0} icon="bi-person-fill-exclamation" color="#00897b" isCount />
+              <KpiCard label="Actes en attente" value={kpiApp?.countActesAttente ?? 0} icon="bi-clock-history" color="#ef6c00" isCount />
+              <KpiCard label="Net en attente" value={kpiApp?.totalNetAttente ?? 0} icon="bi-hourglass" color="#ef6c00" />
+              <KpiCard label="Total net à payer" value={kpiApp?.totalNetAPayer ?? 0} icon="bi-cash-coin" color="#1565c0" />
+              <KpiCard label="Montant payé" value={kpiApp?.totalPaye ?? 0} icon="bi-check-circle-fill" color="#2e7d32" />
+              <KpiCard label="Reste à payer" value={kpiApp?.totalReste ?? 0} icon="bi-hourglass-split" color="#b71c1c" />
+            </div>
+          </div>
+
+          {/* Tableau détail apporteurs */}
+          {showDetailApp && (
+            <div style={{ borderTop: '2px solid #00897b', overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.73rem' }}>
+                <thead>
+                  <tr style={{ position: 'sticky', top: 0, background: '#e0f2f1', zIndex: 1 }}>
+                    {['Apporteur', 'Téléphone', 'Bordereaux', 'Actes', 'Net à payer', 'Payé', 'Reste', 'En attente', 'Statut'].map((h, i) => (
+                      <th key={i} style={{ padding: '6px 10px', borderBottom: '1px solid #80cbc4', color: '#00695c', fontWeight: 700, textAlign: i >= 4 && i <= 6 ? 'right' : i >= 7 ? 'center' : 'left', whiteSpace: 'nowrap' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailApp.length === 0 ? (
+                    <tr><td colSpan={9} style={{ padding: '20px', textAlign: 'center', color: '#90a4ae' }}>Aucun apporteur pour cette période</td></tr>
+                  ) : detailApp.map((a: any, i: number) => {
+                    const solde = (a.reste || 0) <= 0;
+                    return (
+                      <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f4fbfa', borderBottom: '1px solid #f5f5f5', borderLeft: `3px solid ${solde ? '#2e7d32' : '#00897b'}` }}>
+                        <td style={{ padding: '5px 10px', fontWeight: 600 }}>{a.nom || '—'}</td>
+                        <td style={{ padding: '5px 10px', whiteSpace: 'nowrap' }}>{a.telephone || '—'}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'center' }}>{a.nombreBordereaux || 0}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'center' }}>{a.nombreActes || 0}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'right', fontWeight: 700 }}>{fmt(a.net)}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'right', color: '#2e7d32' }}>{fmt(a.paye)}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'right', color: solde ? '#2e7d32' : '#b71c1c', fontWeight: 700 }}>{fmt(a.reste)}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          {(a.actesAttente || 0) > 0
+                            ? <span title={`${a.actesAttente} acte(s) payé(s) non borderauté(s)`}>{a.actesAttente} acte{a.actesAttente > 1 ? 's' : ''} / {fmt(a.netAttente)} F</span>
+                            : '—'}
+                        </td>
+                        <td style={{ padding: '5px 10px', textAlign: 'center' }}>
+                          <span style={{ background: solde ? '#e8f5e9' : '#e0f2f1', color: solde ? '#2e7d32' : '#00796b', borderRadius: 10, fontSize: '0.62rem', fontWeight: 700, padding: '2px 8px' }}>
+                            {solde ? 'Soldé' : 'À payer'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ===== MODAL ANNULER ===== */}
       <Modal show={!!modalAnnuler} onHide={() => setModalAnnuler(null)} centered size="sm" backdrop="static" keyboard={false}>

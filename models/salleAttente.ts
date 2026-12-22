@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { SERVICES_FILE, STATUTS_TICKET, MODES_ANNONCE } from "@/lib/salleAttente";
+import { SERVICES_FILE, STATUTS_TICKET, MODES_ANNONCE, GENRES_VOIX, ELEMENTS_ANNONCE } from "@/lib/salleAttente";
 
 const dernierAppelSchema = new Schema(
   {
@@ -95,6 +95,11 @@ const reglagesSchema = new Schema(
       repetitions: { type: Number, min: 1, max: 3, default: 2 },
       carillon: { type: Boolean, default: true },
       mode: { type: String, enum: MODES_ANNONCE, default: "tv" },
+      genre: { type: String, enum: GENRES_VOIX, default: "auto" },
+      vitesse: { type: Number, min: 0.5, max: 1.5, default: 0.8 },
+      volume: { type: Number, min: 0, max: 1, default: 1 },
+      elements: { type: [String], enum: ELEMENTS_ANNONCE, default: ["code", "poste"] },
+      intro: { type: String, maxlength: 30, default: "Ticket" },
     },
   },
   { timestamps: true, strict: "throw" }

@@ -98,11 +98,13 @@ export default function FileAttenteMedecin() {
             .filter((c: any) => (c.attenteMedecin ?? 0) < 2)
             .map((c: any) => {
               const m = typeof c.IDMEDECIN === "object" && c.IDMEDECIN ? c.IDMEDECIN : null;
-              const prenoms = typeof c.IdPatient === "object" && c.IdPatient ? c.IdPatient.Prenoms : "";
+              // PatientP contient déjà « Nom Prénoms » : repli sur le patient peuplé seulement s'il est vide.
+              const p = typeof c.IdPatient === "object" && c.IdPatient ? c.IdPatient : null;
+              const nomPatient = (c.PatientP || "").trim() || [p?.Nom, p?.Prenoms].filter(Boolean).join(" ").trim();
               return {
                 id: String(c._id),
                 heure: c.Heure_Consultation || "--:--",
-                nomComplet: [c.PatientP, prenoms].filter(Boolean).join(" ").trim() || "Inconnu",
+                nomComplet: nomPatient || "Inconnu",
                 codePrestation: c.CodePrestation || undefined,
                 designation: c.designationC || undefined,
                 medecinId: m ? String(m._id) : c.IDMEDECIN ? String(c.IDMEDECIN) : medecinChoisi,

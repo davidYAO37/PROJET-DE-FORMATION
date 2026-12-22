@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Container, Row, Col, Card, Table, Button, Badge } from 'react-bootstrap';
 import { useEntreprise } from "@/hooks/useEntreprise";
+import { formaterAgePatient } from "@/lib/agePatient";
 import { generatePrintHeader, generatePrintFooter, createPrintWindow, createPrintWindowWithoutHeader, extractContentWithoutHeaderAndFooter } from "@/utils/printRecu";
 
 interface Patient {
@@ -11,6 +12,7 @@ interface Patient {
   Prenoms: string;
   sexe: string;
   Age_partient: number;
+  Date_naisse?: string;
   Contact?: string;
   Situationgeo?: string;
   AnteChirurgico?: string;
@@ -226,6 +228,7 @@ export default function PrintFichePrescription({ consultationId, patientId, pati
               Prenoms: consultationData.patientInfo?.Prenoms || '',
               sexe: consultationData.patientInfo?.sexe,
               Age_partient: consultationData.patientInfo?.Age_partient,
+              Date_naisse: consultationData.patientInfo?.Date_naisse,
               Contact: consultationData.patientInfo?.Contact,
               Situationgeo: consultationData.patientInfo?.Situationgeo,
               AnteChirurgico: consultationData.patientInfo?.AnteChirurgico,
@@ -473,7 +476,7 @@ export default function PrintFichePrescription({ consultationId, patientId, pati
             </div>
             <div style={{ display: 'grid', gap: '4px', fontSize: '12px' }}>
               <div><strong>Nom & Prénoms:</strong> {patient.Nom} {patient.Prenoms}</div>
-              <div><strong>Âge:</strong> {patient.Age_partient} ans <strong>Sexe:</strong> {patient.sexe} <strong>Contact:</strong> {patient.Contact}</div>
+              <div><strong>Âge:</strong> {formaterAgePatient(patient.Date_naisse, patient.Age_partient)} <strong>Sexe:</strong> {patient.sexe} <strong>Contact:</strong> {patient.Contact}</div>
               <div><strong>Dossier N°:</strong> {patient.Code_dossier}</div>
 
             </div>

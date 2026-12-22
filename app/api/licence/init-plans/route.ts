@@ -12,9 +12,15 @@ export async function POST(req: NextRequest) {
     await db();
 
     for (const plan of DEFAULT_LICENCE_PLANS) {
+      const { defaultModules, ...rest } = plan;
       await LicencePlan.findOneAndUpdate(
         { code: plan.code },
-        { $setOnInsert: plan },
+        {
+          // defaultModules est toujours rafraîchi : le catalogue de modules évolue
+          // (ex. ajout du cabinet dentaire) et les plans existants doivent suivre.
+          $set: { defaultModules: [...defaultModules] },
+          $setOnInsert: rest,
+        },
         { upsert: true, new: true }
       );
     }

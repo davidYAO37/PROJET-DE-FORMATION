@@ -30,6 +30,7 @@ export default function Page() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [afficherDoublons, setAfficherDoublons] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
 
@@ -56,30 +57,34 @@ export default function Page() {
 
 
   // Patients en doublon : même nom + prénom + contact + date de naissance
+  const clePatient = (p: Patient) =>
+    cleDoublonPatient({
+      nom: p.Nom,
+      prenoms: p.Prenoms,
+      contact: p.Contact,
+      dateNaissance: p.Date_naisse,
+    });
+
   const doublonIds = useMemo(() => {
     const groupes = new Map<string, number>();
     for (const p of patients) {
-      const cle = cleDoublonPatient({
-        nom: p.Nom,
-        prenoms: p.Prenoms,
-        contact: p.Contact,
-        dateNaissance: p.Date_naisse,
-      });
+      const cle = clePatient(p);
       if (cle) groupes.set(cle, (groupes.get(cle) || 0) + 1);
     }
     const ids = new Set<string>();
     for (const p of patients) {
       if (!p._id) continue;
-      const cle = cleDoublonPatient({
-        nom: p.Nom,
-        prenoms: p.Prenoms,
-        contact: p.Contact,
-        dateNaissance: p.Date_naisse,
-      });
+      const cle = clePatient(p);
       if (cle && (groupes.get(cle) || 0) > 1) ids.add(String(p._id));
     }
     return ids;
   }, [patients]);
+
+  // Seuls les dossiers en doublon avec le patient choisi sont proposés à la fusion
+  const patientsFusion = useMemo(() => {
+    const cle = fusionPatient ? clePatient(fusionPatient) : null;
+    return cle ? patients.filter((p) => clePatient(p) === cle) : [];
+  }, [patients, fusionPatient]);
 
   // ✅ Charger les patients depuis MongoDB via API
   useEffect(() => {
@@ -100,7 +105,7 @@ export default function Page() {
 
   // ✅ Ajouter patient (local + MongoDB)
   const handleAddPatient = (patient: Patient) => {
-    setPatients((prev) => [...prev, patient]);
+    setPatients((prev) => [patient, ...prev]);
     showNotification(`✅ Patient "${patient.Nom}" ajouté.`, 'success');
   };
 
@@ -185,7 +190,9 @@ export default function Page() {
   };
 
   // ✅ Filtrage + Pagination
-  const filteredPatients = patients.filter((p) =>
+  const estDoublon = (p: Patient) => !!p._id && doublonIds.has(String(p._id));
+
+  const patientsRecherche = patients.filter((p) =>
     p.Nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.Prenoms?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.sexe?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -193,6 +200,13 @@ export default function Page() {
     p.Code_dossier?.toLowerCase().includes(searchTerm.toLowerCase())
 
   );
+
+  // En mode « doublons », les dossiers identiques sont regroupés côte à côte
+  const filteredPatients = afficherDoublons && doublonIds.size > 0
+    ? patientsRecherche
+        .filter(estDoublon)
+        .sort((a, b) => (clePatient(a) || '').localeCompare(clePatient(b) || ''))
+    : patientsRecherche;
 
   const totalPages = Math.ceil(filteredPatients.length / itemsPerPage);
   const paginatedPatients = filteredPatients.slice(
@@ -282,6 +296,24 @@ export default function Page() {
         </Col>
       </Row>
 
+      {doublonIds.size > 0 && (
+        <div className="alert alert-danger d-flex flex-wrap justify-content-between align-items-center py-2">
+          <span>
+            <strong>{doublonIds.size}</strong> dossier(s) en doublon (même nom, prénoms, contact et date de naissance) sont surlignés en rouge.
+          </span>
+          <Button
+            size="sm"
+            variant={afficherDoublons ? 'danger' : 'outline-danger'}
+            onClick={() => {
+              setAfficherDoublons((v) => !v);
+              setCurrentPage(1);
+            }}
+          >
+            {afficherDoublons ? 'Afficher tous les patients' : 'Afficher uniquement les doublons'}
+          </Button>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="text-center">
@@ -316,7 +348,8 @@ export default function Page() {
                 paginatedPatients.map((patient, index) => (
                   <tr
                     key={patient._id}
-                    className={patient._id && doublonIds.has(String(patient._id)) ? 'table-warning' : ''}
+                    className={estDoublon(patient) ? 'table-danger fw-semibold' : ''}
+                    style={estDoublon(patient) ? { boxShadow: 'inset 4px 0 0 var(--bs-danger)' } : undefined}
                   >
                     <td>{index + 1 + (currentPage - 1) * itemsPerPage}</td>
                     <td>{patient.Nom}</td>
@@ -332,7 +365,7 @@ export default function Page() {
                         </Badge>
                       )}
                     </td>
-                    <td className="bg-secondary bg-opacity-10 ">
+                    <td className={estDoublon(patient) ? '' : 'bg-secondary bg-opacity-10'}>
                       <Button
                         variant="outline-primary"
                         title="Nouvelle Consultation ou visite"
@@ -361,8 +394,8 @@ export default function Page() {
                       </Button>
                     </td>
 
-                    <td className="bg-primary bg-opacity-10">
-                      {isAdmin && (
+                    <td className={estDoublon(patient) ? '' : 'bg-primary bg-opacity-10'}>
+                      {isAdmin && patient._id && doublonIds.has(String(patient._id)) && (
                         <Button
                           variant="outline-warning"
                           title="Fusionner ce dossier avec un autre patient"
@@ -469,7 +502,7 @@ export default function Page() {
         show={showFusionModal}
         onHide={() => setShowFusionModal(false)}
         patientA={fusionPatient}
-        patients={patients}
+        patients={patientsFusion}
         onFusionne={handleFusionne}
       />
 

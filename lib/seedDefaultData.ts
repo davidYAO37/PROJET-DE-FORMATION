@@ -1,5 +1,6 @@
 import { Connection } from "mongoose";
 import { getTenantModel } from "./tenantModels";
+import { PARAMETRES_BIOLOGIE_DEFAUT } from "./parametresBiologieDefaut";
 
 export interface SeedResult {
   model: string;
@@ -36,37 +37,10 @@ const DEFAULT_PARAMETRE_CRENDU = [
   },
 ];
 
-const DEFAULT_PARAMETRE_NFS = [
-  { PARAMETRE: "WBC", DESCRIPTION: "GLOBULES BLANCS (GB)" },
-  { PARAMETRE: "RBC", DESCRIPTION: "GLOBULES ROUGES (GR)" },
-  { PARAMETRE: "HGB", DESCRIPTION: "Hémoglobine (HB)" },
-  { PARAMETRE: "HCT", DESCRIPTION: "Hématocrite" },
-  { PARAMETRE: "MCV", DESCRIPTION: "VGM" },
-  { PARAMETRE: "MCH", DESCRIPTION: "TCMH" },
-  { PARAMETRE: "MCHC", DESCRIPTION: "CCMH" },
-  { PARAMETRE: "PLT", DESCRIPTION: "PLAQUETTES" },
-  { PARAMETRE: "NEU%", DESCRIPTION: "Polynucléaires neutrophiles" },
-  { PARAMETRE: "NEU#", DESCRIPTION: "Polynucléaires neutrophiles" },
-  { PARAMETRE: "LYM%", DESCRIPTION: "Lymphocytes" },
-  { PARAMETRE: "LYM#", DESCRIPTION: "Lymphocytes" },
-  { PARAMETRE: "MON%", DESCRIPTION: "Monocytes" },
-  { PARAMETRE: "MON#", DESCRIPTION: "Monocytes" },
-  { PARAMETRE: "EOS%", DESCRIPTION: "Polynucléaires éosinophiles" },
-  { PARAMETRE: "EOS#", DESCRIPTION: "Polynucléaires éosinophiles" },
-  { PARAMETRE: "BAS%", DESCRIPTION: "Polynucléaires Basophiles" },
-  { PARAMETRE: "BAS#", DESCRIPTION: "Polynucléaires Basophiles" },
-  { PARAMETRE: "ALY#", DESCRIPTION: "Lymphocytes atypiques (nombre)" },
-  { PARAMETRE: "ALY%", DESCRIPTION: "Lymphocytes atypiques (%)" },
-  { PARAMETRE: "LIC#", DESCRIPTION: "Grandes cellules immatures (nombre)" },
-  { PARAMETRE: "LIC%", DESCRIPTION: "Grandes cellules immatures (%)" },
-  { PARAMETRE: "RDW-CV", DESCRIPTION: "RDW-CV (distribution érythrocytaire)" },
-  { PARAMETRE: "RDW-SD", DESCRIPTION: "RDW-SD" },
-  { PARAMETRE: "MPV", DESCRIPTION: "VPM (volume plaquettaire moyen)" },
-  { PARAMETRE: "PDW", DESCRIPTION: "IDP (distribution plaquettaire)" },
-  { PARAMETRE: "PCT", DESCRIPTION: "Plaquettocrite" },
-  { PARAMETRE: "P-LCR", DESCRIPTION: "Taux de grandes plaquettes" },
-  { PARAMETRE: "P-LCC", DESCRIPTION: "Grandes plaquettes (nombre)" },
-];
+const DEFAULT_PARAMETRE_NFS = PARAMETRES_BIOLOGIE_DEFAUT.map((p) => ({
+  PARAMETRE: p.code,
+  DESCRIPTION: p.description,
+}));
 
 const DEFAULT_ASSURANCES = [
   {
