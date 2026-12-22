@@ -35,13 +35,14 @@ export async function POST(req: NextRequest) {
         const assurancesCreees: string[] = [];
         for (const def of ASSURANCES_DEFAUT) {
             if (codesPresents.has(def.codeassurance) || nomsPresents.has(normalizeText(def.designationassurance))) continue;
+            const email = `infoassurance@${normalizeText(def.designationassurance).replace(/[^a-z0-9]/g, "")}.ci`;
             await Assurance.create(
                 avecTenant(
                     {
                         designationassurance: def.designationassurance,
                         codeassurance: def.codeassurance,
                         telephone: "00000000",
-                        email: "",
+                        email,
                         accepteSurplus: def.accepteSurplus ?? true,
                     },
                     context
