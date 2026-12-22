@@ -3,7 +3,7 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { ITypeActe } from "@/models/TypeActe";
 import { IActeClinique } from "@/models/acteclinique";
-import { normaliserLettresCles, reglePourActe, reglePourType } from "@/lib/typeActe";
+import { normaliserDesignationType, normaliserLettresCles, reglePourActe, reglePourType, TYPES_DEFAUT, TypeActeDefaut } from "@/lib/typeActe";
 
 const WRITE_ROLES = ["admin"];
 const WRITE_OPTIONS = { actions: ["parametrage_actes_clinique"] };
@@ -18,8 +18,31 @@ export async function POST(req: NextRequest) {
     const TypeActe = getTenantModel<ITypeActe>(context.connection, "TypeActe");
     const ActeClinique = getTenantModel<IActeClinique>(context.connection, "ActeClinique");
     try {
-        const types = await TypeActe.find().lean();
+        let types = await TypeActe.find().lean();
         const actes = await ActeClinique.find({}, { designationacte: 1, lettreCle: 1 }).lean();
+
+        // Créer les types standard absents de la base (liste vérifiée : TYPES_DEFAUT).
+        const presents = new Set(types.map((t) => normaliserDesignationType(t.Designation || "")));
+        const typesCrees: string[] = [];
+        for (const def of TYPES_DEFAUT) {
+            if (presents.has(normaliserDesignationType(def.designation))) continue;
+            await TypeActe.create({
+                Designation: def.designation,
+                Hospitalisation: def.hospitalisation,
+                LettresCles: def.lettresCles,
+            });
+            typesCrees.push(def.designation);
+        }
+        if (typesCrees.length) types = await TypeActe.find().lean();
+
+        // Type en base -> entrée de la liste standard (par désignation normalisée).
+        const defautParTypeId = new Map<string, TypeActeDefaut>();
+        for (const t of types) {
+            const def = TYPES_DEFAUT.find(
+                (d) => normaliserDesignationType(d.designation) === normaliserDesignationType(t.Designation || "")
+            );
+            if (def) defautParTypeId.set(String(t._id), def);
+        }
 
         // type d'acte -> lettre clé de la règle qui s'applique
         const cleParTypeId = new Map<string, string>();
@@ -56,24 +79,33 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        // Ajouter la lettre clé de la règle aux LettresCles du type (union).
+        // Union des LettresCles souhaitées : existantes + lettre de la règle
+        // + lettres standard du type (TYPES_DEFAUT).
+        const typeIds = new Set<string>([...cleParTypeId.keys(), ...defautParTypeId.keys()]);
         const details: { _id: string; Designation: string; cle: string; lettresAjoutees: string[]; actesModifies: number; exemples: string[] }[] = [];
-        for (const [typeId, cle] of cleParTypeId) {
+        for (const typeId of typeIds) {
             const type = typeParId.get(typeId);
             const existantes = normaliserLettresCles(type.LettresCles);
-            if (existantes.includes(cle)) continue;
-            await TypeActe.findByIdAndUpdate(typeId, { LettresCles: [...existantes, cle] });
+            const souhaitees = normaliserLettresCles([
+                ...existantes,
+                ...(cleParTypeId.get(typeId) ? [cleParTypeId.get(typeId)!] : []),
+                ...(defautParTypeId.get(typeId)?.lettresCles || []),
+            ]);
+            const ajoutees = souhaitees.filter((c) => !existantes.includes(c));
+            if (!ajoutees.length) continue;
+            await TypeActe.findByIdAndUpdate(typeId, { LettresCles: souhaitees });
             details.push({
                 _id: typeId,
                 Designation: type.Designation,
-                cle,
-                lettresAjoutees: [cle],
+                cle: cleParTypeId.get(typeId) || "",
+                lettresAjoutees: ajoutees,
                 actesModifies: parType.get(typeId)?.modifies || 0,
                 exemples: parType.get(typeId)?.actes || [],
             });
         }
 
         return NextResponse.json({
+            typesCrees,
             typesConcernes: cleParTypeId.size,
             typesModifies: details.length,
             actesModifies,

@@ -56,10 +56,12 @@ export default function PageTypeActe() {
             const res = await fetch("/api/typeacte/defaut", { method: "POST" });
             const result = await res.json();
             if (!res.ok) throw new Error(result?.error || "Erreur serveur");
+            const nbCrees = result.typesCrees?.length || 0;
+            const nbModifies = result.typesModifies || 0;
             setMessage({
                 type: "success",
-                texte: result.typesModifies > 0
-                    ? `Paramétrage appliqué : ${result.typesModifies} type(s) mis à jour.`
+                texte: (nbCrees + nbModifies) > 0
+                    ? `Paramétrage appliqué : ${nbCrees} type(s) créé(s), ${nbModifies} type(s) mis à jour, ${result.actesModifies || 0} acte(s) rattaché(s).`
                     : "Aucun type mis à jour : le paramétrage par défaut est déjà en place.",
             });
             await fetchData();

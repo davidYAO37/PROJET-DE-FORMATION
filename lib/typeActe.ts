@@ -49,6 +49,47 @@ export const REGLES_DEFAUT: RegleDefaut[] = [
     { motifType: /SPECIAL/i, cle: "SPE", motifsActe: [/AUTRES EXAMENS|ACTE DIVERS|SPECIALISE/] },
 ];
 
+// Liste standard des types d'acte (vérifiée sur la base bd_esaymed) : le
+// paramétrage par défaut crée ceux qui manquent et unionne leurs LettresCles.
+export interface TypeActeDefaut {
+    designation: string;
+    hospitalisation: boolean;
+    lettresCles: string[];
+}
+
+export const TYPES_DEFAUT: TypeActeDefaut[] = [
+    { designation: "ACCOUCHEMENT", hospitalisation: false, lettresCles: ["AMH", "ACT", "ASH", "ACC"] },
+    { designation: "ACTE DE BIOPSIE", hospitalisation: false, lettresCles: ["BIOP"] },
+    { designation: "ACTE DE CHIRURGIE", hospitalisation: false, lettresCles: ["K", "KC", "KA"] },
+    { designation: "ACTE DE RADIOLOGIE", hospitalisation: false, lettresCles: ["Z"] },
+    { designation: "ACTES SPECIALISES", hospitalisation: false, lettresCles: ["SPE"] },
+    { designation: "AUXILIAIRES MEDICAUX", hospitalisation: false, lettresCles: ["AUX"] },
+    { designation: "DENTISTERIE", hospitalisation: false, lettresCles: ["D"] },
+    { designation: "EXAMEN BIOLOGIQUE", hospitalisation: false, lettresCles: ["B"] },
+    { designation: "EXPLORATIONS FONCTIONNELLES", hospitalisation: false, lettresCles: ["EXPL"] },
+    { designation: "HONORAIRES MEDICAUX", hospitalisation: false, lettresCles: ["HON"] },
+    { designation: "HOSPITALISATION", hospitalisation: false, lettresCles: ["HOSM"] },
+    { designation: "HOSPITALISATION CHIRURGICALE", hospitalisation: true, lettresCles: ["K", "KC", "HOSC"] },
+    { designation: "HOSPITALISATION MEDICALE", hospitalisation: true, lettresCles: ["HOSM"] },
+    { designation: "MATERNITE", hospitalisation: false, lettresCles: ["MAT"] },
+    { designation: "OPHTALMOLOGIE", hospitalisation: false, lettresCles: ["OPHT"] },
+    { designation: "PEDIATRIE /NEONAT", hospitalisation: false, lettresCles: ["PED"] },
+    { designation: "REANIMATION", hospitalisation: false, lettresCles: ["REA"] },
+    { designation: "TRAITEMENT PREVENTIF", hospitalisation: false, lettresCles: ["PRE"] },
+    { designation: "TRANSPORT MEDICALISE", hospitalisation: false, lettresCles: ["TRAN"] },
+];
+
+// Normalisation de comparaison des désignations de types (accents, casse,
+// espaces) pour repérer un type déjà présent en base.
+export function normaliserDesignationType(designation: string): string {
+    return (designation || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
 // Règle applicable à la désignation d'un type d'acte (undefined si aucune).
 export function reglePourType(designation: string): RegleDefaut | undefined {
     return REGLES_DEFAUT.find((r) => r.motifType.test(designation || ""));
