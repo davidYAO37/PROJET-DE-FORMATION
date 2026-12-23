@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
-import { fetchMedicamentsEnStock } from "@/components/MedicamentSearchSelect";
+import { fetchMedicamentsEnStock, fetchMedicamentsByIds, fetchStocksParMedicament, searchMedicaments } from "@/components/MedicamentSearchSelect";
 
 // Type pour un médicament
 export interface IMedicament {
@@ -45,8 +45,6 @@ export interface ILigneMedicament {
   modeVente?: "DETAIL" | "BOITE";
   /** Ligne intégrée malgré un stock insuffisant : le stock deviendra négatif à l'encaissement. */
   stockInsuffisant?: boolean;
-  /** Ligne en saisie libre (mode « simple ») : désignation et prix tapés à la main, sans lien catalogue. */
-  libre?: boolean;
 }
 
 // Fonction pour déterminer le statut du stock
@@ -77,21 +75,54 @@ interface MedicamentSelectProps {
   selectedId: string;
   selectedLabel?: string;
   onSelect: (medicament: IMedicament) => void;
+  /** Mode « simple » : recherche serveur dans tout le catalogue (stock + non stock). */
+  rechercheServeur?: boolean;
+  /** Stock connu par médicament, affiché dans la liste (mode « simple »). */
+  stockParId?: Map<string, number>;
 }
 
-function MedicamentSelect({ medicaments, selectedId, selectedLabel = "", onSelect }: MedicamentSelectProps) {
+function MedicamentSelect({ medicaments, selectedId, selectedLabel = "", onSelect, rechercheServeur = false, stockParId }: MedicamentSelectProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
+  const [resultatsServeur, setResultatsServeur] = useState<IMedicament[]>([]);
+  const [rechercheEnCours, setRechercheEnCours] = useState(false);
+  const requete = useRef(0);
+
+  // Mode « simple » : recherche serveur paginée dans tout le catalogue avec
+  // anti-rebond (comme PharmacieAccueil), stock affiché à titre d'information.
+  useEffect(() => {
+    if (!rechercheServeur || !showDropdown) return;
+    const id = ++requete.current;
+    const timer = setTimeout(async () => {
+      setRechercheEnCours(true);
+      try {
+        const { items } = await searchMedicaments(searchTerm, 50);
+        if (id === requete.current) {
+          setResultatsServeur(items.map((m) => ({
+            ...(m as unknown as IMedicament),
+            StockDisponible: stockParId?.get(String(m._id)) ?? 0,
+          })));
+        }
+      } catch {
+        if (id === requete.current) setResultatsServeur([]);
+      } finally {
+        if (id === requete.current) setRechercheEnCours(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm, showDropdown, rechercheServeur, stockParId]);
 
   // Filtrer les médicaments selon la recherche (limiter à 50 résultats pour la performance INP)
-  const filteredMedicaments = (searchTerm
-    ? medicaments.filter(m =>
-      matchesSearch(searchTerm, m.Designation, m.Reference, m.CodeBarre)
-    )
-    : medicaments).slice(0, 50);
+  const filteredMedicaments = rechercheServeur
+    ? resultatsServeur
+    : (searchTerm
+      ? medicaments.filter(m =>
+        matchesSearch(searchTerm, m.Designation, m.Reference, m.CodeBarre)
+      )
+      : medicaments).slice(0, 50);
 
   // Calculer la position du dropdown
   useEffect(() => {
@@ -159,7 +190,11 @@ function MedicamentSelect({ medicaments, selectedId, selectedLabel = "", onSelec
             zIndex: 1000
           }}
         >
-          {filteredMedicaments.length === 0 ? (
+          {rechercheServeur && rechercheEnCours ? (
+            <div style={{ padding: '8px', color: '#6c757d', fontSize: '13px' }}>
+              Recherche en cours...
+            </div>
+          ) : filteredMedicaments.length === 0 ? (
             <div style={{ padding: '8px', color: '#6c757d', fontSize: '13px' }}>
               Aucun médicament trouvé
             </div>
@@ -261,7 +296,7 @@ type Props = {
   presetLines?: ILigneMedicament[]; // Lignes pré-remplies depuis patientprescription
   externalResetKey?: number; // Clé pour réinitialiser les lignes
   remise?: number;
-  /** Mode tenant « simple » : tout le catalogue + lignes libres, aucun contrôle de stock. */
+  /** Mode tenant « simple » : recherche serveur dans tout le catalogue (stock + hors stock), aucun contrôle de stock. */
   modeSimple?: boolean;
 };
 
@@ -270,6 +305,8 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentUser] = useState(""); // dans le localStorage
   const [medicamentsEnStock, setMedicamentsEnStock] = useState<IMedicament[]>([]);
+  // Stock connu par ID de médicament (mode « simple » : affichage informatif)
+  const [stockParId, setStockParId] = useState<Map<string, number>>(new Map());
 
   // Charger les lignes pré-remplies quand elles changent
   useEffect(() => {
@@ -284,20 +321,29 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     }
   }, [presetLines, externalResetKey]);
 
-  // Charger les médicaments proposables : uniquement ceux en stock en mode « stock »,
-  // tout le catalogue en mode « simple » (GET /api/medicaments sans paramètre).
+  // Charger les médicaments proposables : uniquement ceux en stock en mode « stock ».
+  // En mode « simple », le select fait une recherche serveur dans tout le
+  // catalogue ; on ne charge que le stock connu pour l'afficher à titre
+  // d'information, et les médicaments des lignes pré-remplies pour le mode Boîte.
   useEffect(() => {
     if (modeSimple) {
-      fetch("/api/medicaments")
-        .then((res) => (res.ok ? res.json() : []))
-        .then((data) => setMedicamentsEnStock(Array.isArray(data) ? data : []))
-        .catch((error) => console.error("Erreur lors du chargement du catalogue médicaments:", error));
+      fetchStocksParMedicament()
+        .then((stocks) => setStockParId(new Map(
+          Array.from(stocks.entries()).map(([id, s]) => [id, Number(s?.QteEnStock) || 0])
+        )))
+        .catch((error) => console.error("Erreur lors du chargement du stock:", error));
+      fetchMedicamentsByIds((presetLines || []).map((l) => l.medicamentId))
+        .then((meds) => setMedicamentsEnStock(prev => {
+          const connus = new Set(prev.map((m) => m._id));
+          return [...prev, ...(meds as IMedicament[]).filter((m) => !connus.has(m._id))];
+        }))
+        .catch((error) => console.error("Erreur lors du chargement des médicaments:", error));
     } else {
       fetchMedicamentsEnStock<IMedicament>()
         .then(setMedicamentsEnStock)
         .catch((error) => console.error("Erreur lors du chargement des médicaments en stock:", error));
     }
-  }, [modeSimple]);
+  }, [modeSimple, presetLines]);
 
   // Fonction de calcul des totaux selon la logique WLangage
   const calculerTotaux = useCallback(() => {
@@ -392,10 +438,6 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     setLignes(prev => [...prev, emptyLigne()]);
   };
 
-  // Ajouter une ligne en saisie libre (mode « simple ») : désignation + prix tapés à la main
-  const addLigneLibre = () => {
-    setLignes(prev => [...prev, { ...emptyLigne(), libre: true }]);
-  };
 
   // Mettre à jour une ligne
   const updateLigne = (id: string, updates: Partial<ILigneMedicament>) => {
@@ -413,6 +455,11 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
 
   // Gérer la sélection d'un médicament
   const handleSelectMedicament = (id: string, medicament: IMedicament) => {
+    // Mémoriser le médicament choisi : en mode « simple » il vient de la
+    // recherche serveur et n'est pas dans la liste locale (mode Boîte, prix).
+    setMedicamentsEnStock(prev =>
+      prev.some((m) => m._id === medicament._id) ? prev : [...prev, medicament]
+    );
     const qteParCond = medicament.QteParConditionnement || 1;
     const mode = medicament.VenteParDetail === false ? "BOITE" : "DETAIL";
     const prixUnitaire = getPrixUnitaire(medicament, mode);
@@ -427,8 +474,7 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
       total: toInt(total),
       reference: medicament.Reference || medicament.CodeBarre || "", // Utiliser la référence du médicament (ex: RIV-3)
       modeVente: mode,
-      // Médicament choisi dans la liste : la ligne n'est ni en saisie libre ni marquée stock insuffisant
-      libre: false,
+      // Médicament choisi dans la liste : la ligne n'est plus marquée stock insuffisant
       stockInsuffisant: false,
       // Calculer les parts assurance/patient selon le taux
       partAssurance: toInt((total * tauxAssurance) / 100),
@@ -630,11 +676,6 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     <div>
       <Row className="mb-2">
         <Col className="text-end">
-          {modeSimple && (
-            <Button variant="outline-primary" size="sm" className="me-2" onClick={addLigneLibre}>
-              + Ligne libre
-            </Button>
-          )}
           <Button variant="primary" size="sm" onClick={addLigne}>
             + Ajouter un médicament
           </Button>
@@ -693,23 +734,14 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
                   />
                 </td>
                 <td>
-                  {ligne.libre ? (
-                    <Form.Control
-                      size="sm"
-                      type="text"
-                      value={ligne.designation}
-                      onChange={(e) => updateLigne(ligne.id, { designation: e.target.value })}
-                      placeholder="Désignation libre…"
-                      style={{ fontSize: '13px' }}
-                    />
-                  ) : (
-                    <MedicamentSelect
-                      medicaments={medicamentsEnStock}
-                      selectedId={ligne.medicamentId}
-                      selectedLabel={ligne.designation}
-                      onSelect={(medicament: IMedicament) => handleSelectMedicament(ligne.id, medicament)}
-                    />
-                  )}
+                  <MedicamentSelect
+                    medicaments={medicamentsEnStock}
+                    selectedId={ligne.medicamentId}
+                    selectedLabel={ligne.designation}
+                    onSelect={(medicament: IMedicament) => handleSelectMedicament(ligne.id, medicament)}
+                    rechercheServeur={modeSimple}
+                    stockParId={stockParId}
+                  />
                   {ligne.stockInsuffisant && (
                     <span
                       className="badge bg-warning text-dark mt-1"
@@ -749,8 +781,8 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
                     placeholder="0"
                     size="sm"
                     className={`text-end ${(ligne.medicamentId || ligne.designation) && !ligne.refuse && !(ligne.prixUnitaire > 0) ? 'border-warning' : ''}`}
-                    disabled={!ligne.medicamentId && !ligne.libre}
-                    title={(!ligne.medicamentId && !ligne.libre) ? "Sélectionnez d'abord un médicament" : ligne.modeVente === "BOITE" ? "Prix de la boîte (FCFA) — appliqué à cette vente uniquement" : "Prix de vente unitaire (FCFA)"}
+                    disabled={!ligne.medicamentId}
+                    title={!ligne.medicamentId ? "Sélectionnez d'abord un médicament" : ligne.modeVente === "BOITE" ? "Prix de la boîte (FCFA) — appliqué à cette vente uniquement" : "Prix de vente unitaire (FCFA)"}
                     aria-label={`Prix unitaire de ${ligne.designation || "la ligne"}`}
                   />
                 </td>

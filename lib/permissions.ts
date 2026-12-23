@@ -260,6 +260,21 @@ export function hasServiceAccess(
   return getUserPermissions(user).services.includes(service);
 }
 
+/**
+ * Accès à la section Trésorerie de la comptabilité (page « Caisse », états
+ * des entrées/sorties, budget de trésorerie, recette/dépense, bilan).
+ * Historiquement la comptabilité « fait la caisse » : un comptable non
+ * personnalisé conserve la section. Dès que l'admin personnalise les
+ * services du compte, le module "caisse" doit être explicitement accordé.
+ */
+export function accesCaisseComptabilite(user: PermissionUserLike): boolean {
+  const type = user?.type || "";
+  if (type === "adminsuper" || type === "admin") return true;
+  const { services, customized } = getUserPermissions(user);
+  if (type === "comptable" && !customized) return true;
+  return services.includes("caisse");
+}
+
 /** "*" signifie toutes les actions (admin). */
 export function hasActionPermission(
   user: PermissionUserLike,

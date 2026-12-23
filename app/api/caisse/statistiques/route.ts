@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withTenant, getTenantFilter } from "@/lib/withTenant";
+import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IEncaissementCaisse } from "@/models/EncaissementCaisse";
 import { IEncaissementCaisseAnnule } from "@/models/EncaissementCaisseAnnule";
@@ -34,6 +35,8 @@ function ageBucket(jours: number): string {
 export async function GET(req: NextRequest) {
   const { context, response } = await withTenant(req, READ_ROLES);
   if (!context) return response;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
 
   const EncaissementCaisse = getTenantModel<IEncaissementCaisse>(context.connection, "EncaissementCaisse");
   const EncaissementCaisseAnnule = getTenantModel<IEncaissementCaisseAnnule>(context.connection, "EncaissementCaisseAnnule");

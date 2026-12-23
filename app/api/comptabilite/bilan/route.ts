@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
+import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
 import { getTenantModel } from '@/lib/tenantModels';
 import { IEncaissementCaisse } from '@/models/EncaissementCaisse';
 import { IFacturation } from '@/models/Facturation';
@@ -10,6 +11,8 @@ const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'factura
 export async function GET(request: NextRequest) {
   const { context, response: tenantErrorResponse } = await withTenant(request, ROLES);
   if (!context) return tenantErrorResponse;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
   const { connection } = context;
   const EncaissementCaisse = getTenantModel<IEncaissementCaisse>(connection, 'EncaissementCaisse');
   const Facturation = getTenantModel<IFacturation>(connection, 'Facturation');

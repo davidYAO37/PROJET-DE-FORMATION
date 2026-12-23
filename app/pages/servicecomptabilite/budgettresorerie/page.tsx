@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, Row, Col, Button, Form, Table, Spinner } from 'react-bootstrap';
 import { useEntreprise } from '@/hooks/useEntreprise';
 import { generatePrintHeader, generatePrintFooter, getPrintCSS } from '@/utils/printRecu';
+import CaisseComptaGuard from '@/components/CaisseComptaGuard';
 
 const fmt = (n: number) => (n || 0).toLocaleString('fr-FR');
 
@@ -212,6 +213,7 @@ ${footerHTML}
   ][optionPart];
 
   return (
+    <CaisseComptaGuard>
     <div style={{ background: '#f0f4f8', minHeight: '100vh', padding: '8px 10px' }}>
 
       {/* ══ HEADER ══════════════════════════════════════════════════════ */}
@@ -473,5 +475,6 @@ ${footerHTML}
         </Card.Body>
       </Card>
     </div>
+    </CaisseComptaGuard>
   );
 }

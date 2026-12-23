@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, Row, Col, Button, Form, Table, Spinner, Badge } from 'react-bootstrap';
+import CaisseComptaGuard from '@/components/CaisseComptaGuard';
 
 const fmt = (n: number) => (n || 0).toLocaleString('fr-FR');
 const today = () => new Date().toISOString().split('T')[0];
@@ -108,6 +109,7 @@ export default function EtatSortiesPage() {
   const periode = `${dateDebut.split('-').reverse().join('/')} — ${dateFin.split('-').reverse().join('/')}`;
 
   return (
+    <CaisseComptaGuard>
     <div style={{ background: '#f0f4f8', minHeight: '100vh', padding: '8px 10px' }}>
 
       {/* HEADER */}
@@ -222,5 +224,6 @@ export default function EtatSortiesPage() {
         </div>
       </Card>
     </div>
+    </CaisseComptaGuard>
   );
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
+import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
 import { getTenantModel } from '@/lib/tenantModels';
 import { ICaisse } from '@/models/caisse';
 import { IConsultation } from '@/models/consultation';
@@ -24,6 +25,8 @@ const modeExclu = (mode?: string | null) => {
 export async function GET(request: NextRequest) {
   const { context, response: tenantErrorResponse } = await withTenant(request, ROLES);
   if (!context) return tenantErrorResponse;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
   const { connection } = context;
   const caisse = getTenantModel<ICaisse>(connection, 'Caisse');
   const Consultation = getTenantModel<IConsultation>(connection, 'Consultation');

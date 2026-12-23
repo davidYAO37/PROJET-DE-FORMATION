@@ -9,6 +9,8 @@ import ModifierMotDePasseModal from '@/components/ModifierMotDePasseModal';
 import SidebarBlockOverlay from '@/components/licence/SidebarBlockOverlay';
 import { SidebarAside, SidebarBurger, SidebarOverlay, useSidebarDrawer } from '@/components/SidebarShell';
 import { useFneAcces } from '@/hooks/useFneAcces';
+import { useAuthUser } from '@/hooks/useAuthUser';
+import { accesCaisseComptabilite } from '@/lib/permissions';
 
 const BASE = '/pages/servicecomptabilite';
 const BASE_FACTURE_ASSUR = '/pages/factureassurance';
@@ -19,7 +21,7 @@ interface MenuItem {
   icon: string;
   color: string;
   isMdp?: boolean;
-  cle?: 'fne';
+  cle?: 'fne' | 'caisse';
 }
 
 // Regroupement par parcours métier : accueil → trésorerie → honoraires →
@@ -34,12 +36,12 @@ const sections: { titre: string; items: MenuItem[] }[] = [
   {
     titre: 'Trésorerie',
     items: [
-      { label: 'Caisse',               path: `${BASE}/caisse`,           icon: 'bi-cash-register',                 color: 'text-success' },
-      { label: 'État des entrées',     path: `${BASE}/etatentrees`,      icon: 'bi-arrow-down-circle-fill',        color: 'text-success' },
-      { label: 'État des sorties',     path: `${BASE}/etatsorties`,      icon: 'bi-arrow-up-circle-fill',          color: 'text-danger' },
-      { label: 'Budget de trésorerie', path: `${BASE}/budgettresorerie`, icon: 'bi-piggy-bank-fill',               color: 'text-warning' },
-      { label: 'Recette / Dépense',    path: `${BASE}/recettedepense`,   icon: 'bi-file-earmark-bar-graph-fill',   color: 'text-primary' },
-      { label: 'Bilan financier',      path: `${BASE}/bilan`,            icon: 'bi-bar-chart-fill',                color: 'text-info' },
+      { label: 'Caisse',               path: `${BASE}/caisse`,           icon: 'bi-cash-register',                 color: 'text-success', cle: 'caisse' },
+      { label: 'État des entrées',     path: `${BASE}/etatentrees`,      icon: 'bi-arrow-down-circle-fill',        color: 'text-success', cle: 'caisse' },
+      { label: 'État des sorties',     path: `${BASE}/etatsorties`,      icon: 'bi-arrow-up-circle-fill',          color: 'text-danger',  cle: 'caisse' },
+      { label: 'Budget de trésorerie', path: `${BASE}/budgettresorerie`, icon: 'bi-piggy-bank-fill',               color: 'text-warning', cle: 'caisse' },
+      { label: 'Recette / Dépense',    path: `${BASE}/recettedepense`,   icon: 'bi-file-earmark-bar-graph-fill',   color: 'text-primary', cle: 'caisse' },
+      { label: 'Bilan financier',      path: `${BASE}/bilan`,            icon: 'bi-bar-chart-fill',                color: 'text-info',    cle: 'caisse' },
     ],
   },
   {
@@ -76,6 +78,8 @@ export default function SidebarComptabilite() {
   const router = useRouter();
   const { open, setOpen, toggle, close } = useSidebarDrawer();
   const { autorise: fneAutorise } = useFneAcces();
+  const { user: authUser, loading: authLoading } = useAuthUser();
+  const caisseComptaAutorisee = !authLoading && !!authUser && accesCaisseComptabilite(authUser);
   const [user, setUser] = useState('');
   const [showMdp, setShowMdp] = useState(false);
 
@@ -111,7 +115,14 @@ export default function SidebarComptabilite() {
         <SidebarBlockOverlay module="comptabilite">
         <Nav className="flex-column px-3">
           {sections
-            .map((section) => ({ ...section, items: section.items.filter((item) => item.cle !== 'fne' || fneAutorise) }))
+            .map((section) => ({
+              ...section,
+              items: section.items.filter(
+                (item) =>
+                  (item.cle !== 'fne' || fneAutorise) &&
+                  (item.cle !== 'caisse' || caisseComptaAutorisee)
+              ),
+            }))
             .filter((section) => section.items.length > 0)
             .map((section) => (
             <div key={section.titre}>

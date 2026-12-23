@@ -861,14 +861,15 @@ const PageListeApayer = () => {
                 Rclinique={selectedRow?.Rclinique || selectedRow?.Rclinique || ""}
             />
 
-            {/* Modal pour les prescriptions */}
-            {selectedItem?.type === "PRESCRIPTION" && (
-                <PharmacieCaisseModal
-                    show={showModal && selectedItem?.type === "PRESCRIPTION"}
-                    onHide={handleCloseModal}
-                    codePrestation={selectedRow?.CodePrestation || selectedRow?.code || ""}
-                />
-            )}
+            {/* Modal pour les prescriptions — monté inconditionnellement comme
+                ExamenHospitalisationModalCaisse : le modal de reçu affiché après
+                paiement doit survivre à la fermeture automatique de la fiche
+                (ValidationPaiement appelle onHide 2 s après le succès). */}
+            <PharmacieCaisseModal
+                show={showModal && selectedItem?.type === "PRESCRIPTION"}
+                onHide={handleCloseModal}
+                codePrestation={selectedRow?.CodePrestation || selectedRow?.code || ""}
+            />
         </div>
     );
 };

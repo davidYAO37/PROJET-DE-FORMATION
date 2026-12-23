@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
+import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
 import {
   caisseSessionsActivees,
   calculerTotauxSession,
@@ -18,6 +19,8 @@ const ROLES = ['admin', 'caisse', 'comptable', 'accueil'];
 export async function GET(request: NextRequest) {
   const { context, response } = await withTenant(request, ROLES);
   if (!context) return response;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
   const SessionCaisse = getSessionCaisseModel(context);
 
   try {
@@ -74,6 +77,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { context, response } = await withTenant(request, ROLES);
   if (!context) return response;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
 
   try {
     const body = await request.json();

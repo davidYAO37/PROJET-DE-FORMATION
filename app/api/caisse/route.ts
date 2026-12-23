@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
+import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
 import { getTenantModel } from '@/lib/tenantModels';
 import { ICaisse } from '@/models/caisse';
 import {
@@ -15,6 +16,8 @@ const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'caisse', 'comptable'
 export async function GET(request: NextRequest) {
   const { context, response } = await withTenant(request, ROLES);
   if (!context) return response;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
   const caisse = getTenantModel<ICaisse>(context.connection, 'Caisse');
 
   try {
@@ -53,6 +56,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { context, response } = await withTenant(request, ROLES);
   if (!context) return response;
+  const refuse = await refuserSiSansCaisseCompta(context);
+  if (refuse) return refuse;
   const caisse = getTenantModel<ICaisse>(context.connection, 'Caisse');
   const tenantFilter = getTenantFilter(context);
 

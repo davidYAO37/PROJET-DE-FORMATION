@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, Row, Col, Button, Form, Table, Badge, Spinner, Alert } from 'react-bootstrap';
+import CaisseComptaGuard from '@/components/CaisseComptaGuard';
 
 interface BilanLigne {
   date: string;
@@ -117,6 +118,7 @@ export default function BilanPage() {
   const periode = `${dateDebut.split('-').reverse().join('/')} — ${dateFin.split('-').reverse().join('/')}`;
 
   return (
+    <CaisseComptaGuard>
     <div style={{ background: '#f0f4f8', minHeight: '100vh', padding: '8px 10px' }}>
 
       {/* HEADER */}
@@ -268,5 +270,6 @@ export default function BilanPage() {
         </div>
       </Card>
     </div>
+    </CaisseComptaGuard>
   );
 }
