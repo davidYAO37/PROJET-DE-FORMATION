@@ -22,6 +22,13 @@ export function estDesignationVisiteExamen(d: unknown): boolean {
     return normalizeText(d).replace(/[^a-z]/g, "") === "visitedexamen";
 }
 
+// Variante plus large pour la détection des passages existants :
+// reconnaît « VISITE D'EXAMEN », « visite pour examen », etc.
+export function estVisiteExamen(d: unknown): boolean {
+    const n = normalizeText(d).replace(/[^a-z]/g, "");
+    return n.includes("visit") && n.includes("examen");
+}
+
 // Résout l'acte clinique « VISITE D'EXAMEN » du tenant (s'il existe).
 export async function trouverActeVisiteExamen(connection: mongoose.Connection) {
     const ActeClinique = getTenantModel<IActeClinique>(connection, "ActeClinique");
@@ -90,7 +97,10 @@ export type EntreePassageExamenDirect = {
 };
 
 type ResultatPassageExamenDirect =
-    | { consultation: IConsultation }
+    // cree : vrai quand la visite vient d'être créée par cette requête ;
+    // faux quand une visite du jour est réutilisée (à ne jamais supprimer
+    // en cas d'échec de la suite de l'enregistrement).
+    | { consultation: IConsultation; cree: boolean }
     | { erreur: { message: string; statut: number } };
 
 // Crée le passage « VISITE D'EXAMEN » (consultation à 0 F) d'un examen direct.
@@ -129,6 +139,25 @@ export async function creerPassageExamenDirect(
     }
     if (!entree.Recupar || entree.Recupar === "") {
         return erreur("Utilisateur (Recupar) manquant. Veuillez vous reconnecter.");
+    }
+
+    // Déduplication : un seul N° prestation par patient et par jour. Si le
+    // patient a déjà une visite d'examen aujourd'hui (passage examen direct
+    // ou consultation « visite pour examen »), on réutilise son code au lieu
+    // d'en générer un nouveau.
+    const journee = entree.Date_consultation ? new Date(entree.Date_consultation) : new Date();
+    const debutJour = new Date(journee); debutJour.setHours(0, 0, 0, 0);
+    const finJour = new Date(journee); finJour.setHours(23, 59, 59, 999);
+    const duJour = await Consultation.find({
+        ...getTenantFilter(context),
+        IdPatient: patientED._id,
+        Date_consultation: { $gte: debutJour, $lte: finJour },
+    }).sort({ _id: -1 }).lean<any[]>();
+    const visiteExistante = duJour.find((c: any) =>
+        c.typePassage === TYPE_EXAMEN_DIRECT || estVisiteExamen(c.designationC)
+    );
+    if (visiteExistante?.CodePrestation) {
+        return { consultation: visiteExistante as IConsultation, cree: false };
     }
 
     const apporteurActifED = await checkApporteurActif(context.entrepriseId);
@@ -248,5 +277,5 @@ export async function creerPassageExamenDirect(
     });
     await consultationED.save();
 
-    return { consultation: consultationED };
+    return { consultation: consultationED, cree: true };
 }

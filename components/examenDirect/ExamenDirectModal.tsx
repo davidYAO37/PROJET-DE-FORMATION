@@ -46,20 +46,36 @@ export default function ExamenDirectModal({
 
     // À chaque ouverture (ou changement de patient) : repartir d'une fiche
     // vierge — le code du passage précédent ne doit pas être réutilisé.
+    // Exception : si le patient a déjà une visite d'examen aujourd'hui, son
+    // N° prestation est réutilisé (affiché et hydraté) pour ne pas générer
+    // un deuxième code le même jour.
     useEffect(() => {
-        if (show) {
-            if (enchainementRef.current) {
-                // Réouverture « Enchaîner » : même N° prestation, fiche vierge
-                enchainementRef.current = false;
-                setKey(prevKey => prevKey + 1);
-                return;
-            }
-            setCodeGenere("");
-            codeGenereRef.current = "";
-            setShowRecu(false);
-            setRecuFactureId(null);
+        if (!show) return;
+        if (enchainementRef.current) {
+            // Réouverture « Enchaîner » : même N° prestation, fiche vierge
+            enchainementRef.current = false;
             setKey(prevKey => prevKey + 1);
+            return;
         }
+        setCodeGenere("");
+        codeGenereRef.current = "";
+        setShowRecu(false);
+        setRecuFactureId(null);
+        setKey(prevKey => prevKey + 1);
+
+        const patientId = patient?._id;
+        if (!patientId) return;
+        let actif = true;
+        fetch(`/api/consultation?patientId=${encodeURIComponent(String(patientId))}&visiteExamenJour=1`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((visite) => {
+                if (actif && visite?.CodePrestation) {
+                    codeGenereRef.current = visite.CodePrestation;
+                    setCodeGenere(visite.CodePrestation);
+                }
+            })
+            .catch(() => { /* pas de visite du jour : fiche vierge */ });
+        return () => { actif = false; };
     }, [show, patient?._id]);
 
     // Fermeture définitive du modal : notifie la page parente puis ferme

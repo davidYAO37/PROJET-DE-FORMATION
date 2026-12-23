@@ -310,8 +310,10 @@ export async function POST(req: NextRequest) {
                     { status: resultatVisite.erreur.statut }
                 );
             }
-            visiteCreee = resultatVisite.consultation;
-            header.CodePrestation = visiteCreee.CodePrestation;
+            // Une visite du jour réutilisée (cree: false) n'appartient pas à
+            // cette requête : ne jamais la supprimer en cas d'échec ultérieur.
+            visiteCreee = resultatVisite.cree === false ? null : resultatVisite.consultation;
+            header.CodePrestation = resultatVisite.consultation.CodePrestation;
             // La visite fraîchement créée fait office de consultation : IdPatient,
             // PatientP, Code_dossier, Sexe et IDMEDECIN se propagent à l'examen,
             // au reçu et aux lignes comme pour une prestation classique.

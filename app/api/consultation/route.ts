@@ -9,7 +9,7 @@ import { IMedecin } from "@/models/medecin";
 import { IApporteur } from "@/models/Apporteur";
 import { IActeClinique } from "@/models/acteclinique";
 import { checkApporteurActif } from "@/lib/apporteurService";
-import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect } from "@/lib/examenDirect";
+import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect, estVisiteExamen } from "@/lib/examenDirect";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","technicienlabo","caisse","comptable","facturation"];
 
@@ -25,6 +25,24 @@ export async function GET(req: NextRequest) {
         const patientId = searchParams.get("patientId");
         const consultationId = searchParams.get("consultationId");
         const codePrestation = searchParams.get("codePrestation");
+        const visiteExamenJour = searchParams.get("visiteExamenJour") === "1";
+
+        // Visite d'examen du patient pour aujourd'hui (examen direct) :
+        // retourne le passage existant ou null — utilisé pour réutiliser le
+        // N° prestation du jour au lieu d'en générer un nouveau.
+        if (visiteExamenJour && patientId) {
+            const debutJour = new Date(); debutJour.setHours(0, 0, 0, 0);
+            const finJour = new Date(); finJour.setHours(23, 59, 59, 999);
+            const duJour = await Consultation.find({
+                ...getTenantFilter(context),
+                IdPatient: patientId,
+                Date_consultation: { $gte: debutJour, $lte: finJour },
+            }).sort({ _id: -1 }).lean<any[]>();
+            const visite = duJour.find((c: any) =>
+                c.typePassage === TYPE_EXAMEN_DIRECT || estVisiteExamen(c.designationC)
+            ) || null;
+            return NextResponse.json(visite);
+        }
 
         let query: any = { ...getTenantFilter(context) };
         
