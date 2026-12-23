@@ -8,6 +8,36 @@ import type { ConsultationType } from "@/types/consultation";
 import InfosPatientUpdate from "./InfosPatientUpdate";
 import BlocAssuranceUpdate from "./BlocAssuranceUpdate";
 import ResumeMontantsUpdate from "./ResumeMontantsUpdate";
+import SearchableSelect from "@/components/SearchableSelect";
+import BlocActesSupplementaires, { ActeSupplementaireInput } from "../ConsultationAdd/BlocActesSupplementaires";
+
+// Lignes du bloc « actes supplémentaires » → format stocké en consultation
+// (montants intégralement à la charge du patient, comme à la création).
+const lignesVersActesSupp = (lignes: ActeSupplementaireInput[]) =>
+    lignes.map((a) => {
+        const qte = Math.max(1, Math.round(Number(a.qte) || 1));
+        const prixUnit = Math.round(Number(a.prixClinique) || 0);
+        return {
+            idActe: String(a.idActe || ""),
+            designation: String(a.designation || ""),
+            qte,
+            prixClinique: prixUnit,
+            montantAssurance: 0,
+            partAssurance: 0,
+            partAssure: prixUnit * qte,
+            surplus: 0,
+        };
+    }).filter((a) => a.idActe && a.designation);
+
+// Actes supplémentaires enregistrés → format attendu par le bloc.
+const actesSuppInitiauxDe = (consultation: any): ActeSupplementaireInput[] =>
+    (Array.isArray(consultation?.actesSupplementaires) ? consultation.actesSupplementaires : []).map((a: any) => ({
+        idActe: String(a.idActe || ""),
+        designation: String(a.designation || ""),
+        qte: Math.max(1, Math.round(Number(a.qte) || 1)),
+        prixClinique: Math.round(Number(a.prixClinique) || 0),
+        montantAssurance: Math.round(Number(a.montantAssurance) || 0),
+    }));
 
 type FicheConsultationUpdateProps = {
     patient: Patient | null;
@@ -289,8 +319,7 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
     }, [montantClinique, montantAssurance, taux, accepteSurplus, actesSupplementaires]);
 
     // Validation de la sélection de l'acte (même logique que BlocActe dans ConsultationAdd)
-    const handleActeChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const acteId = e.target.value;
+    const handleActeSelect = async (acteId: string) => {
         setActeWarning(null);
 
         if (!acteId) {
@@ -461,6 +490,7 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                     IdPatient: currentConsultation.IdPatient,
                     Code_dossier: currentConsultation.Code_dossier,
                     CodePrestation: currentConsultation.CodePrestation,
+                    actesSupplementaires,
                 }),
             });
 
@@ -520,21 +550,14 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                 <Row>
                     <Col md={5}>
                         <Form.Label className="fw-semibold">Choisir la prestation</Form.Label>
-                        <Form.Select
+                        <SearchableSelect
+                            options={actes.map((a) => ({ value: String(a._id), label: a.designationacte }))}
                             value={selectedActe}
-                            onChange={handleActeChange}
+                            onChange={(id) => { void handleActeSelect(id); }}
+                            placeholder={actes.length === 0 ? "Chargement des actes..." : "-- Rechercher une prestation --"}
+                            clearLabel="-- Aucune --"
                             size="lg"
-                            className="border-primary"
-                        >
-                            <option value="">-- Sélectionner une prestation --</option>
-                            {actes.length === 0 ? (
-                                <option disabled>Chargement des actes...</option>
-                            ) : (
-                                actes.map((a) => (
-                                    <option key={a._id} value={a._id}>{a.designationacte}</option>
-                                ))
-                            )}
-                        </Form.Select>
+                        />
                         {acteWarning && (
                             <Alert variant="warning" className="mt-2 py-2 mb-0">
                                 <small>{acteWarning}</small>
@@ -599,6 +622,15 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                     </Col>
                 </Row>
             </Card>
+
+            {consultationLoaded && (
+                <BlocActesSupplementaires
+                    key={String(currentConsultation?._id || "")}
+                    actePrincipalId={selectedActe}
+                    initialLignes={actesSuppInitiauxDe(currentConsultation)}
+                    onChange={(lignes) => setActesSupplementaires(lignesVersActesSupp(lignes))}
+                />
+            )}
 
             <BlocAssuranceUpdate
                 assure={assure}

@@ -8,6 +8,36 @@ import type { ConsultationType } from "@/types/consultation";
 import InfosPatientUpdate from "./InfosPatientUpdate";
 import BlocAssuranceUpdate from "./BlocAssuranceUpdate";
 import ResumeMontantsUpdate from "./ResumeMontantsUpdate";
+import SearchableSelect from "@/components/SearchableSelect";
+import BlocActesSupplementaires, { ActeSupplementaireInput } from "@/app/pages/serviceaccueil/components/ConsultationAdd/BlocActesSupplementaires";
+
+// Lignes du bloc « actes supplémentaires » → format stocké en consultation
+// (montants intégralement à la charge du patient, comme à la création).
+const lignesVersActesSupp = (lignes: ActeSupplementaireInput[]) =>
+    lignes.map((a) => {
+        const qte = Math.max(1, Math.round(Number(a.qte) || 1));
+        const prixUnit = Math.round(Number(a.prixClinique) || 0);
+        return {
+            idActe: String(a.idActe || ""),
+            designation: String(a.designation || ""),
+            qte,
+            prixClinique: prixUnit,
+            montantAssurance: 0,
+            partAssurance: 0,
+            partAssure: prixUnit * qte,
+            surplus: 0,
+        };
+    }).filter((a) => a.idActe && a.designation);
+
+// Actes supplémentaires enregistrés → format attendu par le bloc.
+const actesSuppInitiauxDe = (consultation: any): ActeSupplementaireInput[] =>
+    (Array.isArray(consultation?.actesSupplementaires) ? consultation.actesSupplementaires : []).map((a: any) => ({
+        idActe: String(a.idActe || ""),
+        designation: String(a.designation || ""),
+        qte: Math.max(1, Math.round(Number(a.qte) || 1)),
+        prixClinique: Math.round(Number(a.prixClinique) || 0),
+        montantAssurance: Math.round(Number(a.montantAssurance) || 0),
+    }));
 
 type FicheConsultationUpdateProps = {
     patient: Patient | null;
@@ -51,6 +81,7 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
     const [numBon, setNumBon] = useState("");
     const [recuPar, setRecuPar] = useState("");
     const [CodePrestation, setCodePrestation] = useState("");
+    const [actesSupplementaires, setActesSupplementaires] = useState<any[]>([]);
 
     useEffect(() => {
         const nom = localStorage.getItem("nom_utilisateur");
@@ -105,8 +136,15 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                 setSelectedMedecin(idMedecin);
                 setMedecinExterne("");
             }
-            setMontantClinique(Math.round(currentConsultation.PrixClinique || 0));
-            setMontantAssurance(Math.round(currentConsultation.Prix_Assurance || 0));
+            // PrixClinique/Prix_Assurance incluent les actes supplémentaires : isoler l'acte principal
+            const actesSupp = Array.isArray((currentConsultation as any).actesSupplementaires)
+                ? (currentConsultation as any).actesSupplementaires
+                : [];
+            setActesSupplementaires(actesSupp);
+            const addClinique = actesSupp.reduce((s: number, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0);
+            const addCouvert = actesSupp.reduce((s: number, a: any) => s + (Number(a.montantAssurance) || 0) * (Number(a.qte) || 1), 0);
+            setMontantClinique(Math.round((currentConsultation.PrixClinique || 0) - addClinique));
+            setMontantAssurance(Math.round((currentConsultation.Prix_Assurance || 0) - addCouvert));
 
             // Remplir les champs d'assurance - Convertir ObjectId en string
             const idAssurance = currentConsultation.IDASSURANCE ? String(currentConsultation.IDASSURANCE) : "";
@@ -252,11 +290,16 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
             surplusCalc = effectiveMontantClinique - montantAssur;
         }
 
-        setSurplus(surplusCalc);
-        setPartAssurance(partAssur);
-        setPartassure(partPat);
-        setTotalPatient(partPat + surplusCalc);
-    }, [montantClinique, montantAssurance, taux, accepteSurplus]);
+        // Contribution des actes supplémentaires (montants intégralement au patient)
+        const addPartAssur = actesSupplementaires.reduce((s, a: any) => s + (Number(a.partAssurance) || 0), 0);
+        const addPartAssure = actesSupplementaires.reduce((s, a: any) => s + (Number(a.partAssure) || 0), 0);
+        const addSurplus = actesSupplementaires.reduce((s, a: any) => s + (Number(a.surplus) || 0), 0);
+
+        setSurplus(surplusCalc + addSurplus);
+        setPartAssurance(partAssur + addPartAssur);
+        setPartassure(partPat + addPartAssure);
+        setTotalPatient(partPat + surplusCalc + addPartAssure + addSurplus);
+    }, [montantClinique, montantAssurance, taux, accepteSurplus, actesSupplementaires]);
 
     // Fonction pour charger une consultation par son CodePrestation
     const loadConsultationByCode = async () => {
@@ -353,6 +396,7 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                     IdPatient: currentConsultation.IdPatient,
                     Code_dossier: currentConsultation.Code_dossier,
                     CodePrestation: currentConsultation.CodePrestation,
+                    actesSupplementaires,
                 }),
             });
 
@@ -412,24 +456,14 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                 <Row>
                     <Col md={5}>
                         <Form.Label className="fw-semibold">Choisir la prestation</Form.Label>
-                        <Form.Select
+                        <SearchableSelect
+                            options={actes.map((a) => ({ value: String(a._id), label: a.designationacte }))}
                             value={selectedActe}
-                            onChange={e => {
-                                console.log("Acte sélectionné:", e.target.value);
-                                setSelectedActe(e.target.value);
-                            }}
+                            onChange={setSelectedActe}
+                            placeholder={actes.length === 0 ? "Chargement des actes..." : "-- Rechercher une prestation --"}
+                            clearLabel="-- Aucune --"
                             size="lg"
-                            className="border-primary"
-                        >
-                            <option value="">-- Sélectionner une prestation --</option>
-                            {actes.length === 0 ? (
-                                <option disabled>Chargement des actes...</option>
-                            ) : (
-                                actes.map((a) => (
-                                    <option key={a._id} value={a._id}>{a.designationacte}</option>
-                                ))
-                            )}
-                        </Form.Select>
+                        />
                     </Col>
                     <Col md={2}>
                         <Form.Label className="fw-semibold">Montant Clinique</Form.Label>
@@ -489,6 +523,15 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
                     </Col>
                 </Row>
             </Card>
+
+            {consultationLoaded && (
+                <BlocActesSupplementaires
+                    key={String(currentConsultation?._id || "")}
+                    actePrincipalId={selectedActe}
+                    initialLignes={actesSuppInitiauxDe(currentConsultation)}
+                    onChange={(lignes) => setActesSupplementaires(lignesVersActesSupp(lignes))}
+                />
+            )}
 
             <BlocAssuranceUpdate
                 assure={assure}

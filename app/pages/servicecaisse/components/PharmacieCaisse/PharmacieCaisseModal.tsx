@@ -89,6 +89,9 @@ export default function PharmacieCaisseModal({
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   // Lignes de prescription écartées pour stock insuffisant (bouton « Intégrer au paiement »)
   const [lignesEcartees, setLignesEcartees] = useState<ILigneMedicament[]>([]);
+  // Mode de gestion pharmacie du tenant : "simple" = vente libre sans
+  // contrôle ni écriture de stock (paramétré dans /dashboard/parametres/pharmacie).
+  const [modeSimple, setModeSimple] = useState(false);
 
   // États pour les données patient/consultation
   const [patient, setPatient] = useState<Patient>({});
@@ -210,7 +213,10 @@ export default function PharmacieCaisseModal({
     } */
 
     // 5. Vérifier qu'il y a des médicaments dans les lignes payées
-    const lignesPayeesAvecMedicaments = lignesPayees.filter(ligne => ligne.medicamentId);
+    // En mode « simple », une ligne libre (sans médicament catalogue) est valide.
+    const lignesPayeesAvecMedicaments = lignesPayees.filter(ligne =>
+      modeSimple ? ligne.designation : ligne.medicamentId
+    );
     if (lignesPayeesAvecMedicaments.length === 0) {
       return {
         isValid: false,
@@ -225,7 +231,7 @@ export default function PharmacieCaisseModal({
       message: `Validation réussie: ${lignesPayees.length} ligne(s) payée(s) pour un total de ${totaux.partAssure + totaux.partAssurance} FCFA`,
       type: 'info'
     };
-  }, [lignesMedicaments, totaux, formData.MotifRemise, modePaiement, montantEncaisse, consultation, patient]);
+  }, [lignesMedicaments, totaux, formData.MotifRemise, modePaiement, montantEncaisse, consultation, patient, modeSimple]);
 
   // Initialiser le code prestation si fourni
   useEffect(() => {
@@ -233,6 +239,15 @@ export default function PharmacieCaisseModal({
       setCodePrestation(initialCodePrestation);
     }
   }, [show, initialCodePrestation]);
+
+  // Charger le mode de gestion pharmacie du tenant à l'ouverture
+  useEffect(() => {
+    if (!show) return;
+    fetch("/api/pharmacie/parametres", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setModeSimple(d?.data?.pharmacieMode === "simple"))
+      .catch(() => setModeSimple(false));
+  }, [show]);
 
   // Mettre à jour le formulaire de paiement quand les totaux changent
   useEffect(() => {
@@ -262,7 +277,9 @@ export default function PharmacieCaisseModal({
     }
   };
 
-  // Garde les lignes de prescription payables : statut < 3 et stock suffisant.
+  // Garde les lignes de prescription payables : statut < 3 et (mode « stock »
+  // uniquement) médicament lié au catalogue + stock suffisant. En mode « simple »,
+  // toutes les lignes non délivrées sont payables, y compris les saisies libres.
   // Les lignes déjà payées sont toujours gardées (leur quantité est déjà sortie du stock).
   const filtrerPrescriptionsEligibles = async (patientPrescriptions: any[]) => {
     const ruptures: string[] = [];
@@ -272,14 +289,16 @@ export default function PharmacieCaisseModal({
       patientPrescriptions.map(async (pp: any) => {
         if (pp.StatutPrescriptionMedecin >= 3) return null;
         const medicamentId = pp.medicament?.toString() || pp.IDMEDICAMENT || "";
-        if (!medicamentId) return null;
+        if (!modeSimple && !medicamentId) return null;
         if (pp.actePayeCaisse === "Payé") return pp;
-        const quantiteRequise = Number(pp.QteP) || 1;
-        const dispo = await stockDisponible(medicamentId);
-        if (dispo < quantiteRequise) {
-          ruptures.push(`${pp.nomMedicament || "médicament"} (demandé ${quantiteRequise}, disponible ${dispo})`);
-          ecartees.push(pp);
-          return null;
+        if (!modeSimple) {
+          const quantiteRequise = Number(pp.QteP) || 1;
+          const dispo = await stockDisponible(medicamentId);
+          if (dispo < quantiteRequise) {
+            ruptures.push(`${pp.nomMedicament || "médicament"} (demandé ${quantiteRequise}, disponible ${dispo})`);
+            ecartees.push(pp);
+            return null;
+          }
         }
         return pp;
       })
@@ -393,7 +412,7 @@ export default function PharmacieCaisseModal({
       setPresetLines([]);
       setResetKey(prev => prev + 1);
     }
-  }, []);
+  }, [modeSimple]);
 
   const handleCodePrestationChange = useCallback((code: string) => {
     setCodePrestation(code);
@@ -503,7 +522,7 @@ export default function PharmacieCaisseModal({
     console.log("📋 Lignes converties:", lignesConverties);
     setPresetLines(lignesConverties);
     setResetKey(prev => prev + 1);
-  }, [setInfoMessage]);
+  }, [setInfoMessage, modeSimple]);
 
   const handleTotauxChange = useCallback((newTotaux: {
     montantTotal: number;
@@ -585,24 +604,27 @@ export default function PharmacieCaisseModal({
       return (parRef || []).filter((s: any) => !s.IDMEDICAMENT);
     };
 
-    // 0) Contrôle du stock AVANT toute écriture : sinon la facture serait créée sans sortie de stock
-    const besoinParMed = new Map<string, { designation: string; besoin: number }>();
-    // Les lignes « intégrées » malgré un stock insuffisant ne sont pas contrôlées (stock négatif autorisé)
-    for (const ligne of (lignesMedicaments || []).filter((l) => l.paye && l.medicamentId && !l.stockInsuffisant)) {
-      const sorties = await getSortiesForLine(ligne, prescription?._id || "");
-      const dejaSorti = Number(sorties?.[0]?.Quantite) || 0;
-      const cur = besoinParMed.get(ligne.medicamentId) || { designation: ligne.designation, besoin: 0 };
-      cur.besoin += enUnites(ligne) - dejaSorti;
-      besoinParMed.set(ligne.medicamentId, cur);
-    }
-    const manquants: string[] = [];
-    for (const [idMed, { designation, besoin }] of besoinParMed) {
-      if (besoin <= 0) continue;
-      const dispo = await stockDisponible(idMed);
-      if (dispo < besoin) manquants.push(`${designation} (disponible ${dispo}, demandé ${besoin})`);
-    }
-    if (manquants.length) {
-      throw new Error(`Stock insuffisant : ${manquants.join(" ; ")}. Aucun paiement n'a été enregistré.`);
+    // 0) Contrôle du stock AVANT toute écriture : sinon la facture serait créée
+    //    sans sortie de stock. Inopérant en mode « simple » (pas de stock géré).
+    if (!modeSimple) {
+      const besoinParMed = new Map<string, { designation: string; besoin: number }>();
+      // Les lignes « intégrées » malgré un stock insuffisant ne sont pas contrôlées (stock négatif autorisé)
+      for (const ligne of (lignesMedicaments || []).filter((l) => l.paye && l.medicamentId && !l.stockInsuffisant)) {
+        const sorties = await getSortiesForLine(ligne, prescription?._id || "");
+        const dejaSorti = Number(sorties?.[0]?.Quantite) || 0;
+        const cur = besoinParMed.get(ligne.medicamentId) || { designation: ligne.designation, besoin: 0 };
+        cur.besoin += enUnites(ligne) - dejaSorti;
+        besoinParMed.set(ligne.medicamentId, cur);
+      }
+      const manquants: string[] = [];
+      for (const [idMed, { designation, besoin }] of besoinParMed) {
+        if (besoin <= 0) continue;
+        const dispo = await stockDisponible(idMed);
+        if (dispo < besoin) manquants.push(`${designation} (disponible ${dispo}, demandé ${besoin})`);
+      }
+      if (manquants.length) {
+        throw new Error(`Stock insuffisant : ${manquants.join(" ; ")}. Aucun paiement n'a été enregistré.`);
+      }
     }
 
     // 1) Ajouter ou modifier la prescription (selon nMonid = 0 ou non)
@@ -749,7 +771,11 @@ export default function PharmacieCaisseModal({
     }
 
     // 4) Appliquer les procédures ligne par ligne (Payé / Non Payé)
-    const lignesValides = (lignesMedicaments || []).filter((l) => l.medicamentId && l.designation);
+    // Mode « stock » : une ligne doit être liée à un médicament du catalogue.
+    // Mode « simple » : une désignation saisie librement suffit (medicament vide).
+    const lignesValides = (lignesMedicaments || []).filter(
+      (l) => l.designation && (modeSimple || l.medicamentId)
+    );
 
     for (const ligne of lignesValides) {
       const lineDate = ligne.DATE ? new Date(ligne.DATE) : now;
@@ -781,8 +807,10 @@ export default function PharmacieCaisseModal({
         IDMEDECIN: consultation.IDMEDECIN || "",
         NomMed: consultation.Medecin || "",
         IDASSURANCE: consultation.IDASSURANCE || "",
-
       };
+
+      // Ligne en saisie libre (mode « simple ») : pas de lien catalogue à envoyer
+      if (!commonPayload.medicament) delete commonPayload.medicament;
 
       const payloadPayee = {
         ...commonPayload,
@@ -827,8 +855,9 @@ export default function PharmacieCaisseModal({
 
     // 5) Stock : le serveur convertit boîte/détail en unités, décrémente le stock de façon
     //    atomique (refus si insuffisant) et remet la quantité en stock quand on annule.
+    //    Toute l'étape est ignorée en mode « simple » (aucune sortie de stock).
     // 5.a) Lignes Payé => création ou mise à jour de la sortie (le serveur applique l'écart)
-    const lignesPayees = lignesValides.filter((l) => l.paye);
+    const lignesPayees = modeSimple ? [] : lignesValides.filter((l) => l.paye);
     for (const ligne of lignesPayees) {
       const sortiesExistantes = await getSortiesForLine(ligne, prescriptionId);
 
@@ -867,7 +896,7 @@ export default function PharmacieCaisseModal({
     }
 
     // 5.b) Lignes Non Payé => si une sortie existe, la supprimer (le serveur remet la quantité en stock)
-    const lignesNonPayees = lignesValides.filter((l) => !l.paye);
+    const lignesNonPayees = modeSimple ? [] : lignesValides.filter((l) => !l.paye);
     for (const ligne of lignesNonPayees) {
       const sortiesExistantes = await getSortiesForLine(ligne, prescriptionId);
       if (!sortiesExistantes || sortiesExistantes.length === 0) continue;
@@ -875,7 +904,7 @@ export default function PharmacieCaisseModal({
     }
 
     return { facturationId, prescriptionId };
-  }, [currentUser, prescription, patient, consultation, totaux, montantEncaisse, formData.MotifRemise, modePaiement, codePrestation, lignesMedicaments]);
+  }, [currentUser, prescription, patient, consultation, totaux, montantEncaisse, formData.MotifRemise, modePaiement, codePrestation, lignesMedicaments, modeSimple]);
 
   const handleValiderPaiement = useCallback(async (): Promise<{ success: boolean; message?: string }> => {
     if (!codePrestation) {
@@ -1012,6 +1041,7 @@ export default function PharmacieCaisseModal({
                         remise={totaux.remise}
                         presetLines={presetLines}
                         externalResetKey={resetKey}
+                        modeSimple={modeSimple}
                       />
                     </div>
                   </Card.Body>

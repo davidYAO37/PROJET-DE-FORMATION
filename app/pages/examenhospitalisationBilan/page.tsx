@@ -9,6 +9,7 @@ import PaiementInfoBilan from "./components/PaiementInfoBilan";
 import ActionsButtonsBilan from "./components/ActionsButtonsBilan";
 import CliniqueInfoBilan from "./components/CliniqueInfoBilan";
 import TablePrestationsBilan from "./components/ActesTableBilan";
+import SearchableSelect from "@/components/SearchableSelect";
 
 export default function HospitalisationPageBilan({ onSuccess }: { onSuccess?: () => void } = {}) {
     const [formData, setFormData] = useState<ExamenHospitalisationForm>(defaultFormData);
@@ -270,10 +271,10 @@ export default function HospitalisationPageBilan({ onSuccess }: { onSuccess?: ()
                                     <Col xs={12} md={6} lg={3}>
                                         <Form.Group>
                                             <Form.Label className="fw-semibold small text-uppercase">Nature Acte</Form.Label>
-                                            <Form.Select
+                                            <SearchableSelect
+                                                options={typesActe.map((type) => ({ value: type.Designation, label: type.Designation }))}
                                                 value={formData.typeacte || ""}
-                                                onChange={async (e) => {
-                                                    const value = e.target.value;
+                                                onChange={async (value) => {
 
                                                     if (!value) {
                                                         setFormData((prev) => ({ ...prev, typeacte: "" }));
@@ -500,14 +501,9 @@ export default function HospitalisationPageBilan({ onSuccess }: { onSuccess?: ()
                                                         }));
                                                     }
                                                 }}
-                                            >
-                                                <option value="">--- Sélectionner ---</option>
-                                                {typesActe.map((type) => (
-                                                    <option key={type._id} value={type.Designation}>
-                                                        {type.Designation}
-                                                    </option>
-                                                ))}
-                                            </Form.Select>
+                                                placeholder="--- Rechercher une nature d'acte ---"
+                                                clearLabel="--- Sélectionner ---"
+                                            />
                                         </Form.Group>
                                     </Col>
                                     <Col xs={12} md={6} lg={3}>

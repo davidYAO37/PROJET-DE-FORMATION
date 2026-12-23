@@ -1,14 +1,14 @@
 "use client";
 import { error } from "console";
 import React, { useEffect, useMemo, useState } from "react";
-import { Card, Row, Col, Table, Spinner, Button, Form, Nav, Tab, Badge, Modal, InputGroup } from "react-bootstrap";
+import { Card, Row, Col, Table, Spinner, Button, Form, Nav, Tab, Badge, Modal, InputGroup, Alert } from "react-bootstrap";
 
 // Import des components de modales
 import FicheConsultationUpdateCaisse from "../components/factureAttenteConsult/FicheConsultationUpdateCaisse";
 import RecuConsultationPrint from "@/app/pages/MesImpressions/recusacte/RecuConsultationPrint";
 import ExamenHospitalisationModalCaisse from "../components/FactureExamHospit/ExamenHospitModalCaisse";
 import PharmacieCaisseModal from "../components/PharmacieCaisse/PharmacieCaisseModal";
-import { FaRegWindowClose } from "react-icons/fa";
+import { FaRegWindowClose, FaSyncAlt, FaCashRegister, FaSearch, FaTimes, FaInbox, FaStethoscope, FaFileInvoiceDollar, FaPills } from "react-icons/fa";
 import BoutonAppel, { SelecteurPoste, posteCourant } from "@/components/salleAttente/BoutonAppel";
 import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtatsAppel";
 
@@ -70,6 +70,8 @@ const PageListeApayer = () => {
     const [loadingPresc, setLoadingPresc] = useState(false);
 
     const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [derniereMaj, setDerniereMaj] = useState<Date | null>(null);
     const [search, setSearch] = useState<string>("");
     const [filterType, setFilterType] = useState<string>("");
     const [filterDossier, setFilterDossier] = useState<string>("");
@@ -262,6 +264,7 @@ const PageListeApayer = () => {
     const refetchData = async () => {
         try {
             setError(null);
+            setDerniereMaj(new Date());
 
             // Recharger Consultations
             const consultRes = await fetch("/api/consultationFacture/consultAttentePaiement");
@@ -337,6 +340,16 @@ const PageListeApayer = () => {
         }
     };
 
+    // Bouton « Actualiser » : recharge les 3 listes et horodate la mise à jour
+    const handleRefresh = async () => {
+        setRefreshing(true);
+        try {
+            await refetchData();
+        } finally {
+            setRefreshing(false);
+        }
+    };
+
     // UI state
     const [showMerged, setShowMerged] = useState<boolean>(true); // default show merged (A). User can switch B via tabs below.
 
@@ -344,6 +357,7 @@ const PageListeApayer = () => {
     useEffect(() => {
         let mounted = true;
         setError(null);
+        setDerniereMaj(new Date());
 
         // Consultations
         (async () => {
@@ -539,29 +553,41 @@ const PageListeApayer = () => {
     );
 
     /* --------- Render table helper --------- */
+    const typeConfig: Record<RowItemBase["type"], { bg: string; icon: React.ReactNode }> = {
+        CONSULTATION: { bg: "info", icon: <FaStethoscope /> },
+        PRESTATION: { bg: "primary", icon: <FaFileInvoiceDollar /> },
+        PRESCRIPTION: { bg: "secondary", icon: <FaPills /> },
+    };
+
     const renderTable = (rows: RowItemBase[]) => {
         return (
             <div className="table-responsive" style={{ maxHeight: "70vh", overflowY: "auto" }}>
-            <Table bordered hover>
-                <thead className="table-light text-center align-middle">
+            <Table hover className="mb-0" style={{ fontSize: "0.9rem" }}>
+                <thead className="text-center align-middle">
                     <tr>
-                        <th className="sticky-top">Type</th>
-                        <th className="sticky-top">N° Prestation</th>
-                        <th className="sticky-top">Dossier</th>
-                        <th className="sticky-top">Patient</th>
-                        <th className="sticky-top">Désignation</th>
-                        <th className="sticky-top">Date de saisie</th>
-                        <th className="sticky-top text-end">Montant (FCFA)</th>
-                        <th className="sticky-top">Médecin</th>
-                        <th className="sticky-top">Assuré</th>
-                        <th className="sticky-top">Actions</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Type</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">N° Prestation</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Dossier</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Patient</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Désignation</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Date de saisie</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold text-end">Montant (FCFA)</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Médecin</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Assuré</th>
+                        <th className="sticky-top bg-light text-secondary text-uppercase small fw-semibold">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.length === 0 ? (
                         <tr>
-                            <td colSpan={10} className="text-center py-4">
-                                Aucun enregistrement.
+                            <td colSpan={10} className="text-center py-5">
+                                <FaInbox className="text-muted d-block mx-auto mb-2" style={{ fontSize: "2rem" }} />
+                                <div className="text-muted fw-semibold">Aucune prestation en attente de paiement</div>
+                                {filtresActifs && (
+                                    <Button variant="link" size="sm" onClick={resetFiltres}>
+                                        Réinitialiser les filtres
+                                    </Button>
+                                )}
                             </td>
                         </tr>
                     ) : (
@@ -574,16 +600,16 @@ const PageListeApayer = () => {
                             return (
                             <tr key={`${r.type}-${r.id}`} className="align-middle text-center">
                                 <td>
-                                    <Badge bg={r.type === "CONSULTATION" ? "info" : r.type === "PRESTATION" ? "primary" : "secondary"}>
-                                        {r.type}
+                                    <Badge bg={typeConfig[r.type].bg} className="rounded-pill">
+                                        <span className="d-inline-flex align-items-center gap-1">{typeConfig[r.type].icon}{r.type}</span>
                                     </Badge>
                                 </td>
-                                <td title={r.codeOrigine ? `Code séjour : ${r.code}` : undefined}>{r.codeOrigine || r.code}</td>
+                                <td className="fw-semibold" title={r.codeOrigine ? `Code séjour : ${r.code}` : undefined}>{r.codeOrigine || r.code}</td>
                                 <td>{r.codeDossier || "-"}</td>
-                                <td className="text-start">{r.patient}</td>
+                                <td className="text-start fw-semibold">{r.patient}</td>
                                 <td className="text-start">{r.designation}</td>
                                 <td>{dateSaisie}</td>
-                                <td className="text-end fw-bold">{Number.isFinite(r.montant) ? r.montant.toLocaleString() : "0"}</td>
+                                <td className="text-end fw-bold text-nowrap">{Number.isFinite(r.montant) ? r.montant.toLocaleString() : "0"}</td>
                                 <td>{r.medecin ?? "-"}</td>
                                 <td>{r.assure ?? "-"}</td>
                                 <td>
@@ -643,113 +669,141 @@ const PageListeApayer = () => {
     const anyLoading = loadingConsult || loadingPrest || loadingPresc;
 
     return (
-        <Card className="p-3">
-            <Row className="mb-3 align-items-center">
-                <Col md={6}>
-                    <h5>Liste des Prestations à Payer</h5>
-                </Col>
-                <Col md={6} className="d-flex justify-content-end align-items-center gap-2">
-                    {appelActif && <SelecteurPoste service="caisse" postes={postesAppel} />}
-                    <div className="text-end me-2">
-                        <div>Total : <strong>{totalCount}</strong></div>
-                        <div className="small text-muted">Cons: {countConsult} • Prest: {countPrest} • Pharm: {countPresc}</div>
-                    </div>
-                </Col>
-            </Row>
+        <div className="p-3" style={{ backgroundColor: "#f4f6f9", minHeight: "100vh" }}>
+            <style>{`.spin-refresh{animation:spin-refresh 0.9s linear infinite}@keyframes spin-refresh{to{transform:rotate(360deg)}}`}</style>
 
-            <Row className="mb-2 g-2">
-                <Col xs={12} md={6} xl={3}>
-                    <Form.Control
-                        size="sm"
-                        placeholder="Rechercher : N° prestation / patient / médecin ..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </Col>
-                <Col xs={6} md={3} xl={2}>
-                    <Form.Select size="sm" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
-                        <option value="">Tous les types</option>
-                        <option value="CONSULTATION">Consultations</option>
-                        <option value="PRESTATION">Prestations</option>
-                        <option value="PRESCRIPTION">Prescriptions</option>
-                    </Form.Select>
-                </Col>
-                <Col xs={6} md={3} xl={2}>
-                    <Form.Control
-                        size="sm"
-                        placeholder="Code dossier"
-                        value={filterDossier}
-                        onChange={(e) => setFilterDossier(e.target.value)}
-                    />
-                </Col>
-                <Col xs={6} md={4} xl={2}>
-                    <Form.Select size="sm" value={filterAssure} onChange={(e) => setFilterAssure(e.target.value)}>
-                        <option value="">Assuré : tous</option>
-                        <option value="ASSURE">Assurés</option>
-                        <option value="NON_ASSURE">Non assurés</option>
-                    </Form.Select>
-                </Col>
-                <Col xs={12} md={8} xl={3}>
-                    <InputGroup size="sm">
-                        <InputGroup.Text>Du</InputGroup.Text>
-                        <Form.Control
-                            type="date"
-                            value={dateDebut}
-                            onChange={(e) => setDateDebut(e.target.value)}
-                            title="Date de saisie : du"
-                        />
-                        <InputGroup.Text>au</InputGroup.Text>
-                        <Form.Control
-                            type="date"
-                            value={dateFin}
-                            onChange={(e) => setDateFin(e.target.value)}
-                            title="Date de saisie : au"
-                        />
-                    </InputGroup>
-                </Col>
-            </Row>
-            {filtresActifs && (
-                <Row className="mb-3">
-                    <Col className="d-flex align-items-center gap-2">
-                        <span className="small text-muted">
-                            {filteredMerged.length} résultat{filteredMerged.length > 1 ? "s" : ""}
-                        </span>
-                        <Button variant="outline-secondary" size="sm" onClick={resetFiltres}>
-                            Réinitialiser les filtres
+            {/* ---------- En-tête ---------- */}
+            <Card className="border-0 shadow-sm mb-3 overflow-hidden">
+                <div className="d-flex flex-wrap align-items-center gap-3 px-4 py-3 text-white" style={{ background: "linear-gradient(135deg, #0f766e 0%, #0f4c5c 100%)" }}>
+                    <span className="d-inline-flex align-items-center justify-content-center rounded-circle bg-white flex-shrink-0" style={{ width: 48, height: 48, color: "#0f766e" }}>
+                        <FaCashRegister style={{ fontSize: "1.4rem" }} />
+                    </span>
+                    <div className="flex-grow-1">
+                        <h5 className="mb-0 fw-bold">Liste des Prestations à Payer</h5>
+                        <small className="opacity-75">Encaissement des consultations, prestations et prescriptions</small>
+                    </div>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                        {appelActif && <SelecteurPoste service="caisse" postes={postesAppel} />}
+                        <Button
+                            variant="light"
+                            size="sm"
+                            className="d-inline-flex align-items-center gap-2 fw-semibold"
+                            onClick={handleRefresh}
+                            disabled={anyLoading || refreshing}
+                            title="Recharger la liste des prestations à payer"
+                        >
+                            <FaSyncAlt className={anyLoading || refreshing ? "spin-refresh" : ""} />
+                            {anyLoading || refreshing ? "Actualisation…" : "Actualiser"}
                         </Button>
-                    </Col>
-                </Row>
-            )}
-
-            {anyLoading && (
-                <div className="text-center py-3">
-                    <Spinner animation="border" /> Chargement...
-                </div>
-            )}
-
-            {/* ----------Tableau fusionné ---------- */}
-            {showMerged && !anyLoading && (
-                <Card className="p-2 mb-3">
-                    {renderTable(filteredMerged)}
-                </Card>
-            )}
-
-            {/* Afficher toujours les données si showMerged est false */}
-            {!showMerged && !anyLoading && (
-                <Card className="p-2 mb-3">
-                    <div className="alert alert-warning">
-                        L'affichage fusionné est désactivé.
-                        <br/>
-                        Consultations={countConsult}, Prestations={countPrest}, Prescriptions={countPresc}
-                        <br/>
-                        <Button onClick={() => setShowMerged(true)}>Activer l'affichage fusionné</Button>
                     </div>
-                    {renderTable(filteredMerged)}
-                </Card>
-            )}
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-2 px-4 py-2 bg-white">
+                    <Badge bg="dark" className="rounded-pill px-3 py-2">Total : {totalCount}</Badge>
+                    <Badge bg="info" className="rounded-pill px-3 py-2">Consultations : {countConsult}</Badge>
+                    <Badge bg="primary" className="rounded-pill px-3 py-2">Prestations : {countPrest}</Badge>
+                    <Badge bg="secondary" className="rounded-pill px-3 py-2">Pharmacie : {countPresc}</Badge>
+                    {derniereMaj && (
+                        <span className="ms-auto small text-muted">
+                            Dernière mise à jour : {derniereMaj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </span>
+                    )}
+                </div>
+            </Card>
 
+            {/* ---------- Filtres ---------- */}
+            <Card className="border-0 shadow-sm mb-3">
+                <Card.Body className="p-3">
+                    <Row className="g-2 align-items-center">
+                        <Col xs={12} md={6} xl={3}>
+                            <InputGroup size="sm">
+                                <InputGroup.Text className="bg-white"><FaSearch className="text-muted" /></InputGroup.Text>
+                                <Form.Control
+                                    placeholder="Rechercher : N° prestation / patient / médecin ..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                />
+                            </InputGroup>
+                        </Col>
+                        <Col xs={6} md={3} xl={2}>
+                            <Form.Select size="sm" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+                                <option value="">Tous les types</option>
+                                <option value="CONSULTATION">Consultations</option>
+                                <option value="PRESTATION">Prestations</option>
+                                <option value="PRESCRIPTION">Prescriptions</option>
+                            </Form.Select>
+                        </Col>
+                        <Col xs={6} md={3} xl={2}>
+                            <Form.Control
+                                size="sm"
+                                placeholder="Code dossier"
+                                value={filterDossier}
+                                onChange={(e) => setFilterDossier(e.target.value)}
+                            />
+                        </Col>
+                        <Col xs={6} md={4} xl={2}>
+                            <Form.Select size="sm" value={filterAssure} onChange={(e) => setFilterAssure(e.target.value)}>
+                                <option value="">Assuré : tous</option>
+                                <option value="ASSURE">Assurés</option>
+                                <option value="NON_ASSURE">Non assurés</option>
+                            </Form.Select>
+                        </Col>
+                        <Col xs={12} md={8} xl={3}>
+                            <InputGroup size="sm">
+                                <InputGroup.Text>Du</InputGroup.Text>
+                                <Form.Control
+                                    type="date"
+                                    value={dateDebut}
+                                    onChange={(e) => setDateDebut(e.target.value)}
+                                    title="Date de saisie : du"
+                                />
+                                <InputGroup.Text>au</InputGroup.Text>
+                                <Form.Control
+                                    type="date"
+                                    value={dateFin}
+                                    onChange={(e) => setDateFin(e.target.value)}
+                                    title="Date de saisie : au"
+                                />
+                            </InputGroup>
+                        </Col>
+                        {filtresActifs && (
+                            <Col xs={12} className="d-flex align-items-center gap-2 mt-1">
+                                <Badge bg="light" text="dark" className="border">
+                                    {filteredMerged.length} résultat{filteredMerged.length > 1 ? "s" : ""}
+                                </Badge>
+                                <Button variant="outline-secondary" size="sm" onClick={resetFiltres} className="d-inline-flex align-items-center gap-1">
+                                    <FaTimes /> Réinitialiser les filtres
+                                </Button>
+                            </Col>
+                        )}
+                    </Row>
+                </Card.Body>
+            </Card>
 
-            {error && <div className="text-danger mt-2">{error}</div>}
+            {error && <Alert variant="danger" className="border-0 shadow-sm">{error}</Alert>}
+
+            {/* ---------- Tableau fusionné ---------- */}
+            <Card className="border-0 shadow-sm overflow-hidden">
+                {anyLoading ? (
+                    <div className="text-center py-5">
+                        <Spinner animation="border" variant="success" />
+                        <div className="text-muted mt-2">Chargement des prestations…</div>
+                    </div>
+                ) : (
+                    <>
+                        {!showMerged && (
+                            <Alert variant="warning" className="mb-0 rounded-0 d-flex align-items-center gap-2">
+                                <span>
+                                    L'affichage fusionné est désactivé — Consultations={countConsult}, Prestations={countPrest}, Prescriptions={countPresc}
+                                </span>
+                                <Button size="sm" variant="warning" className="ms-auto" onClick={() => setShowMerged(true)}>
+                                    Activer l'affichage fusionné
+                                </Button>
+                            </Alert>
+                        )}
+                        {renderTable(filteredMerged)}
+                    </>
+                )}
+            </Card>
 
             {/* Modal pour les consultations */}
             {selectedItem?.type === "CONSULTATION" && (
@@ -815,7 +869,7 @@ const PageListeApayer = () => {
                     codePrestation={selectedRow?.CodePrestation || selectedRow?.code || ""}
                 />
             )}
-        </Card >
+        </div>
     );
 };
 

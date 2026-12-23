@@ -4,6 +4,7 @@ import { Medecin } from "@/types/medecin";
 import { Patient } from "@/types/patient";
 import { libellePraticien } from "@/lib/medecin";
 import { useState } from "react";
+import SearchableSelect from "@/components/SearchableSelect";
 
 type BlocActeProps = {
     actes: { _id: string; designationacte: string; prixClinique?: number; prixMutuel?: number; prixPreferentiel?: number; ActeNonFacturable?: boolean }[];
@@ -41,8 +42,7 @@ export default function BlocActe({
 }: BlocActeProps) {
     const [warning, setWarning] = useState<string | null>(null);
 
-    const handleActeChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const acteId = e.target.value;
+    const handleActeSelect = async (acteId: string) => {
         setWarning(null);
 
         if (!acteId) {
@@ -125,12 +125,13 @@ export default function BlocActe({
 
                 <Col md={5}>
                     <Form.Label>Choisir la prestation</Form.Label>
-                    <Form.Select value={selectedActe} onChange={handleActeChange}>
-                        <option value="">-- Sélectionner --</option>
-                        {actes.map((a) => (
-                            <option key={a._id} value={a._id}>{a.designationacte}</option>
-                        ))}
-                    </Form.Select>
+                    <SearchableSelect
+                        options={actes.map((a) => ({ value: String(a._id), label: a.designationacte }))}
+                        value={selectedActe}
+                        onChange={(id) => { void handleActeSelect(id); }}
+                        placeholder="-- Rechercher une prestation --"
+                        clearLabel="-- Aucune --"
+                    />
                     {warning && (
                         <Alert variant="warning" className="mt-2 py-2 mb-0">
                             <small>{warning}</small>

@@ -22,17 +22,21 @@ type Acte = {
 type BlocActesSupplementairesProps = {
     actePrincipalId: string;
     onChange: (lignes: ActeSupplementaireInput[]) => void;
+    // Actes supplémentaires déjà enregistrés (fiche de modification) :
+    // la case est cochée et les lignes pré-remplies à l'ouverture.
+    initialLignes?: ActeSupplementaireInput[];
 };
 
 export default function BlocActesSupplementaires({
     actePrincipalId,
     onChange,
+    initialLignes,
 }: BlocActesSupplementairesProps) {
-    const [enabled, setEnabled] = useState(false);
+    const [enabled, setEnabled] = useState(() => (initialLignes?.length ?? 0) > 0);
     const [actes, setActes] = useState<Acte[]>([]);
     const [loadingActes, setLoadingActes] = useState(false);
     const [search, setSearch] = useState("");
-    const [lignes, setLignes] = useState<ActeSupplementaireInput[]>([]);
+    const [lignes, setLignes] = useState<ActeSupplementaireInput[]>(initialLignes ?? []);
 
     // Charger les actes additionnels la première fois que la case est cochée
     useEffect(() => {

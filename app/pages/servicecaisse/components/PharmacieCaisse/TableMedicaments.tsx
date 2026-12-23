@@ -45,6 +45,8 @@ export interface ILigneMedicament {
   modeVente?: "DETAIL" | "BOITE";
   /** Ligne intégrée malgré un stock insuffisant : le stock deviendra négatif à l'encaissement. */
   stockInsuffisant?: boolean;
+  /** Ligne en saisie libre (mode « simple ») : désignation et prix tapés à la main, sans lien catalogue. */
+  libre?: boolean;
 }
 
 // Fonction pour déterminer le statut du stock
@@ -259,9 +261,11 @@ type Props = {
   presetLines?: ILigneMedicament[]; // Lignes pré-remplies depuis patientprescription
   externalResetKey?: number; // Clé pour réinitialiser les lignes
   remise?: number;
+  /** Mode tenant « simple » : tout le catalogue + lignes libres, aucun contrôle de stock. */
+  modeSimple?: boolean;
 };
 
-export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0 }: Props) {
+export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0, modeSimple = false }: Props) {
   const [lignes, setLignes] = useState<ILigneMedicament[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentUser] = useState(""); // dans le localStorage
@@ -280,12 +284,20 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     }
   }, [presetLines, externalResetKey]);
 
-  // Charger les médicaments en stock au montage du composant (uniquement ceux qui ont du stock)
+  // Charger les médicaments proposables : uniquement ceux en stock en mode « stock »,
+  // tout le catalogue en mode « simple » (GET /api/medicaments sans paramètre).
   useEffect(() => {
-    fetchMedicamentsEnStock<IMedicament>()
-      .then(setMedicamentsEnStock)
-      .catch((error) => console.error("Erreur lors du chargement des médicaments en stock:", error));
-  }, []);
+    if (modeSimple) {
+      fetch("/api/medicaments")
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => setMedicamentsEnStock(Array.isArray(data) ? data : []))
+        .catch((error) => console.error("Erreur lors du chargement du catalogue médicaments:", error));
+    } else {
+      fetchMedicamentsEnStock<IMedicament>()
+        .then(setMedicamentsEnStock)
+        .catch((error) => console.error("Erreur lors du chargement des médicaments en stock:", error));
+    }
+  }, [modeSimple]);
 
   // Fonction de calcul des totaux selon la logique WLangage
   const calculerTotaux = useCallback(() => {
@@ -380,6 +392,11 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     setLignes(prev => [...prev, emptyLigne()]);
   };
 
+  // Ajouter une ligne en saisie libre (mode « simple ») : désignation + prix tapés à la main
+  const addLigneLibre = () => {
+    setLignes(prev => [...prev, { ...emptyLigne(), libre: true }]);
+  };
+
   // Mettre à jour une ligne
   const updateLigne = (id: string, updates: Partial<ILigneMedicament>) => {
     setLignes(prev =>
@@ -410,7 +427,8 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
       total: toInt(total),
       reference: medicament.Reference || medicament.CodeBarre || "", // Utiliser la référence du médicament (ex: RIV-3)
       modeVente: mode,
-      // Médicament choisi dans la liste « en stock » : la ligne n'est plus marquée stock insuffisant
+      // Médicament choisi dans la liste : la ligne n'est ni en saisie libre ni marquée stock insuffisant
+      libre: false,
       stockInsuffisant: false,
       // Calculer les parts assurance/patient selon le taux
       partAssurance: toInt((total * tauxAssurance) / 100),
@@ -426,8 +444,9 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     const ligne = lignes.find(l => l.id === id);
     if (ligne) {
       // Plafond au stock disponible (hors lignes déjà payées, dont la quantité est déjà sortie du stock)
+      // Pas de plafond en mode « simple » : aucun stock n'est géré.
       const medicament = medicamentsEnStock.find(m => m._id === ligne.medicamentId);
-      if (medicament && !ligne.payeLe && !ligne.stockInsuffisant) {
+      if (!modeSimple && medicament && !ligne.payeLe && !ligne.stockInsuffisant) {
         const qteParCond = ligne.modeVente === "BOITE" ? (medicament.QteParConditionnement || 1) : 1;
         const maxSaisissable = Math.floor((medicament.StockDisponible || 0) / qteParCond);
         if (quantite > maxSaisissable) {
@@ -517,8 +536,8 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     }
   };
 
-  // Lignes avec un médicament mais sans prix (hors lignes refusées)
-  const lignesSansPrix = lignes.filter(l => l.medicamentId && !l.refuse && !(l.prixUnitaire > 0));
+  // Lignes avec une désignation mais sans prix (hors lignes refusées)
+  const lignesSansPrix = lignes.filter(l => (l.medicamentId || l.designation) && !l.refuse && !(l.prixUnitaire > 0));
 
   // Mettre à jour la date
   const handleDateChange = (id: string, date: string) => {
@@ -611,6 +630,11 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     <div>
       <Row className="mb-2">
         <Col className="text-end">
+          {modeSimple && (
+            <Button variant="outline-primary" size="sm" className="me-2" onClick={addLigneLibre}>
+              + Ligne libre
+            </Button>
+          )}
           <Button variant="primary" size="sm" onClick={addLigne}>
             + Ajouter un médicament
           </Button>
@@ -669,12 +693,23 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
                   />
                 </td>
                 <td>
-                  <MedicamentSelect
-                    medicaments={medicamentsEnStock}
-                    selectedId={ligne.medicamentId}
-                    selectedLabel={ligne.designation}
-                    onSelect={(medicament: IMedicament) => handleSelectMedicament(ligne.id, medicament)}
-                  />
+                  {ligne.libre ? (
+                    <Form.Control
+                      size="sm"
+                      type="text"
+                      value={ligne.designation}
+                      onChange={(e) => updateLigne(ligne.id, { designation: e.target.value })}
+                      placeholder="Désignation libre…"
+                      style={{ fontSize: '13px' }}
+                    />
+                  ) : (
+                    <MedicamentSelect
+                      medicaments={medicamentsEnStock}
+                      selectedId={ligne.medicamentId}
+                      selectedLabel={ligne.designation}
+                      onSelect={(medicament: IMedicament) => handleSelectMedicament(ligne.id, medicament)}
+                    />
+                  )}
                   {ligne.stockInsuffisant && (
                     <span
                       className="badge bg-warning text-dark mt-1"
@@ -713,9 +748,9 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
                     onBlur={() => handlePrixBlur(ligne.id)}
                     placeholder="0"
                     size="sm"
-                    className={`text-end ${ligne.medicamentId && !ligne.refuse && !(ligne.prixUnitaire > 0) ? 'border-warning' : ''}`}
-                    disabled={!ligne.medicamentId}
-                    title={!ligne.medicamentId ? "Sélectionnez d'abord un médicament" : ligne.modeVente === "BOITE" ? "Prix de la boîte (FCFA) — appliqué à cette vente uniquement" : "Prix de vente unitaire (FCFA)"}
+                    className={`text-end ${(ligne.medicamentId || ligne.designation) && !ligne.refuse && !(ligne.prixUnitaire > 0) ? 'border-warning' : ''}`}
+                    disabled={!ligne.medicamentId && !ligne.libre}
+                    title={(!ligne.medicamentId && !ligne.libre) ? "Sélectionnez d'abord un médicament" : ligne.modeVente === "BOITE" ? "Prix de la boîte (FCFA) — appliqué à cette vente uniquement" : "Prix de vente unitaire (FCFA)"}
                     aria-label={`Prix unitaire de ${ligne.designation || "la ligne"}`}
                   />
                 </td>

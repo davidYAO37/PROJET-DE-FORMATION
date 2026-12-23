@@ -55,6 +55,13 @@ export interface IEntreprise extends Document {
   // pour l'utilisateur courant (équipes jour/nuit).
   caisseSessions?: boolean;
 
+  // Mode de gestion de la pharmacie, choisi par l'admin du tenant :
+  // "stock"  = la caisse ne vend que les médicaments en stock et chaque
+  //            vente payée écrit une sortie de stock (comportement historique) ;
+  // "simple" = la caisse vend tout médicament du catalogue ou en saisie
+  //            libre, sans contrôle ni mouvement de stock.
+  pharmacieMode?: "stock" | "simple";
+
   // Licence
   licenceType?: LicenceType;
   licencePlan?: string;
@@ -117,6 +124,14 @@ const EntrepriseSchema = new Schema<IEntreprise>(
     },
     // Opt-in : exige une session de caisse ouverte pour tout encaissement
     caisseSessions: { type: Boolean, default: false },
+
+    // Mode pharmacie : "stock" par défaut pour préserver le comportement
+    // des tenants existants.
+    pharmacieMode: {
+      type: String,
+      enum: ["stock", "simple"],
+      default: "stock",
+    },
 
     // Licence
     licenceType: {

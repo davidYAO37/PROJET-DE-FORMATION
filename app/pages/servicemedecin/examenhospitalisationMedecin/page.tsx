@@ -9,6 +9,7 @@ import ActesTableMedecin from "./ActesTableMedecin";
 import CliniqueInfoMedecin from "./CliniqueInfoMedecin";
 import ActionsButtonsMedecin from "./ActionsButtonsMedecin";
 import PaiementInfoMedecin from "./PaiementInfoMedecin";
+import SearchableSelect from "@/components/SearchableSelect";
 
 export default function HospitalisationPageMedecin() {
     const [formData, setFormData] = useState<ExamenHospitalisationForm>(defaultFormData);
@@ -271,10 +272,10 @@ export default function HospitalisationPageMedecin() {
                         <Row className="mb-1">
                             <Col xs={12} md={6} lg={4} className="mb-2">
                                 <Form.Label>Nature Acte</Form.Label>
-                                <Form.Select
+                                <SearchableSelect
+                                    options={typesActe.map((type) => ({ value: type.Designation, label: type.Designation }))}
                                     value={formData.typeacte || ""}
-                                    onChange={async (e) => {
-                                        const value = e.target.value;
+                                    onChange={async (value) => {
 
                                         if (!value) {
                                             setFormData((prev) => ({ ...prev, typeacte: "" }));
@@ -465,14 +466,9 @@ export default function HospitalisationPageMedecin() {
                                             setExamenHospitId(undefined);
                                         }
                                     }}
-                                >
-                                    <option value="">--- Sélectionner ---</option>
-                                    {typesActe.map((type) => (
-                                        <option key={type._id} value={type.Designation}>
-                                            {type.Designation}
-                                        </option>
-                                    ))}
-                                </Form.Select>
+                                    placeholder="--- Rechercher une nature d'acte ---"
+                                    clearLabel="--- Sélectionner ---"
+                                />
                             </Col>
                             <Col xs={12} sm={6} md={4} lg={3} className="mb-2">
                                 <Form.Label>Entrée le</Form.Label>

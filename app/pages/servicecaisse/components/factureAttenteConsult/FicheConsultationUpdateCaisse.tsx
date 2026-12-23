@@ -11,6 +11,36 @@ import InfosPatientUpdateCaisse from "./InfosPatientUpdateCaisse";
 import BlocAssuranceUpdateCaisse from "./BlocAssuranceUpdateCaisse";
 import ResumeMontantsUpdateCaisse from "./ResumeMontantsUpdateCaisse";
 import RecuConsultationPrint from "@/app/pages/MesImpressions/recusacte/RecuConsultationPrint";
+import SearchableSelect from "@/components/SearchableSelect";
+import BlocActesSupplementaires, { ActeSupplementaireInput } from "@/app/pages/serviceaccueil/components/ConsultationAdd/BlocActesSupplementaires";
+
+// Lignes du bloc « actes supplémentaires » → format stocké en consultation
+// (montants intégralement à la charge du patient, comme à la création).
+const lignesVersActesSupp = (lignes: ActeSupplementaireInput[]) =>
+    lignes.map((a) => {
+        const qte = Math.max(1, Math.round(Number(a.qte) || 1));
+        const prixUnit = Math.round(Number(a.prixClinique) || 0);
+        return {
+            idActe: String(a.idActe || ""),
+            designation: String(a.designation || ""),
+            qte,
+            prixClinique: prixUnit,
+            montantAssurance: 0,
+            partAssurance: 0,
+            partAssure: prixUnit * qte,
+            surplus: 0,
+        };
+    }).filter((a) => a.idActe && a.designation);
+
+// Actes supplémentaires enregistrés → format attendu par le bloc.
+const actesSuppInitiauxDe = (consultation: any): ActeSupplementaireInput[] =>
+    (Array.isArray(consultation?.actesSupplementaires) ? consultation.actesSupplementaires : []).map((a: any) => ({
+        idActe: String(a.idActe || ""),
+        designation: String(a.designation || ""),
+        qte: Math.max(1, Math.round(Number(a.qte) || 1)),
+        prixClinique: Math.round(Number(a.prixClinique) || 0),
+        montantAssurance: Math.round(Number(a.montantAssurance) || 0),
+    }));
 
 type FicheConsultationUpdateProps = {
     patient: Patient | null;
@@ -475,6 +505,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                     CodePrestation: currentConsultation.CodePrestation,
                     reduction,
                     MotifRemise: motifRemise,
+                    actesSupplementaires,
                     apporteurId: apporteurActif && actePourApporteur ? selectedApporteur : "",
 
                     // Nouveaux champs facturation
@@ -543,12 +574,14 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                 <Row>
                     <Col md={5}>
                         <Form.Label className="fw-semibold">Choisir la prestation</Form.Label>
-                        <Form.Select value={selectedActe} onChange={e => setSelectedActe(e.target.value)} size="lg" className="border-primary">
-                            <option value="">-- Sélectionner une prestation --</option>
-                            {actes.map((a) => (
-                                <option key={a._id} value={a._id}>{a.designationacte}</option>
-                            ))}
-                        </Form.Select>
+                        <SearchableSelect
+                            options={actes.map((a) => ({ value: String(a._id), label: a.designationacte }))}
+                            value={selectedActe}
+                            onChange={setSelectedActe}
+                            placeholder="-- Rechercher une prestation --"
+                            clearLabel="-- Aucune --"
+                            size="lg"
+                        />
                     </Col>
                     <Col md={2}>
                         <Form.Label className="fw-semibold">Montant Clinique</Form.Label>
@@ -601,34 +634,16 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                         </Col>
                     </Row>
                 )}
-                {actesSupplementaires.length > 0 && (
-                    <div className="mt-3">
-                        <h6 className="text-secondary mb-2">
-                            <i className="bi bi-list-check me-2"></i>Actes supplémentaires ({actesSupplementaires.length})
-                        </h6>
-                        <table className="table table-sm table-bordered mb-0">
-                            <thead className="table-light">
-                                <tr>
-                                    <th>Acte</th>
-                                    <th className="text-center" style={{ width: 70 }}>Qté</th>
-                                    <th className="text-end">Montant</th>
-                                    <th className="text-end">Part patient</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {actesSupplementaires.map((a: any, i: number) => (
-                                    <tr key={a.idActe || i}>
-                                        <td>{a.designation}</td>
-                                        <td className="text-center">{a.qte || 1}</td>
-                                        <td className="text-end">{((a.prixClinique || 0) * (a.qte || 1)).toLocaleString()} FCFA</td>
-                                        <td className="text-end">{((Number(a.partAssure) || 0) + (Number(a.surplus) || 0)).toLocaleString()} FCFA</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
             </Card>
+
+            {consultationLoaded && (
+                <BlocActesSupplementaires
+                    key={String(currentConsultation?._id || "")}
+                    actePrincipalId={selectedActe}
+                    initialLignes={actesSuppInitiauxDe(currentConsultation)}
+                    onChange={(lignes) => setActesSupplementaires(lignesVersActesSupp(lignes))}
+                />
+            )}
 
             <BlocAssuranceUpdateCaisse
                 assure={assure}

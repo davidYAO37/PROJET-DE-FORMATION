@@ -1,5 +1,6 @@
 "use client";
 import { Row, Col, Form, Card } from "react-bootstrap";
+import SearchableSelect from "@/components/SearchableSelect";
 import { Medecin } from "@/types/medecin";
 
 
@@ -43,12 +44,13 @@ export default function BlocActe({
 
                 <Col md={5}>
                     <Form.Label>Choisir la prestation</Form.Label>
-                    <Form.Select value={selectedActe} onChange={e => setSelectedActe(e.target.value)}>
-                        <option value="">-- Sélectionner --</option>
-                        {actes.map((a) => (
-                            <option key={a._id} value={a._id}>{a.designationacte}</option>
-                        ))}
-                    </Form.Select>
+                    <SearchableSelect
+                        options={actes.map((a) => ({ value: String(a._id), label: a.designationacte }))}
+                        value={selectedActe}
+                        onChange={setSelectedActe}
+                        placeholder="-- Rechercher une prestation --"
+                        clearLabel="-- Aucune --"
+                    />
                 </Col>
                 <Col md={2}>
                     <Form.Label>Montant Clinique</Form.Label>

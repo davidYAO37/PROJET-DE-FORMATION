@@ -9,6 +9,7 @@ import TablePrestationsCaisse from "./ActesTableCaisse";
 import CliniqueInfoCaisse from "./CliniqueInfoCaisse";
 import ActionsButtonsCaisse from "./ActionsButtonsCaisse";
 import PaiementInfoCaisse from "./PaiementInfoCaisse";
+import SearchableSelect from "@/components/SearchableSelect";
 import { useEntreprise } from "@/hooks/useEntreprise";
 import { isCautionMode } from "@/hooks/useProvisionPatient";
 
@@ -662,17 +663,13 @@ export default function HospitalisationPageCaisse({
                         <Row className="mb-1">
                             <Col xs={12} md={6} lg={4} className="mb-2">
                                 <Form.Label>Nature Acte</Form.Label>
-                                <Form.Select
+                                <SearchableSelect
+                                    options={typesActe.map((type) => ({ value: type.Designation, label: type.Designation }))}
                                     value={formData.typeacte || formData.Designationtypeacte}
-                                    onChange={(e) => handleNatureActeChange(e.target.value)}
-                                >
-                                    <option value="">--- Sélectionner ---</option>
-                                    {typesActe.map((type) => (
-                                        <option key={type._id} value={type.Designation}>
-                                            {type.Designation}
-                                        </option>
-                                    ))}
-                                </Form.Select>
+                                    onChange={(value) => { void handleNatureActeChange(value); }}
+                                    placeholder="--- Rechercher une nature d'acte ---"
+                                    clearLabel="--- Sélectionner ---"
+                                />
                             </Col>
                             <Col xs={12} sm={6} md={4} lg={3} className="mb-2">
                                 <Form.Label>Entrée le</Form.Label>

@@ -750,6 +750,17 @@ export default function Sidebar() {
                       {hasAction("parametrage_pharmacie") && (
                       <li>
                         <Link
+                          href="/dashboard/parametres/pharmacie"
+                          className="sidebar-link-medical d-flex align-items-center"
+                        >
+                          <i className="bi bi-gear-fill me-2 text-secondary"></i>{" "}
+                          Mode de gestion
+                        </Link>
+                      </li>
+                      )}
+                      {hasAction("parametrage_pharmacie") && (
+                      <li>
+                        <Link
                           href="/dashboard/parametres/medicaments"
                           className="sidebar-link-medical d-flex align-items-center"
                         >

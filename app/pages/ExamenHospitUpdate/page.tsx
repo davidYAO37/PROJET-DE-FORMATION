@@ -9,6 +9,7 @@ import TablePrestationsUpdate from "./component/ActesTableUpdate";
 import CliniqueInfoUpdate from "./component/CliniqueInfoUpdate";
 import PaiementInfoUpdate from "./component/PaiementInfoUpdate";
 import ActionsButtonsUpdate from "./component/ActionsButtonsUpdate";
+import SearchableSelect from "@/components/SearchableSelect";
 
 interface HospitalisationPageProps {
     initialCodePrestation?: string;
@@ -372,10 +373,10 @@ export default function HospitalisationPage({
                         <Row className="mb-1">
                             <Col xs={12} md={6} lg={4} className="mb-2">
                                 <Form.Label>Nature Acte</Form.Label>
-                                <Form.Select
+                                <SearchableSelect
+                                    options={typesActe.map((type) => ({ value: type.Designation, label: type.Designation }))}
                                     value={formData.typeacte || ""}
-                                    onChange={async (e) => {
-                                        const value = e.target.value;
+                                    onChange={async (value) => {
 
                                         if (!value) {
                                             setFormData((prev) => ({ ...prev, typeacte: "" }));
@@ -400,14 +401,9 @@ export default function HospitalisationPage({
                                             resetCreationState(value);
                                         }
                                     }}
-                                >
-                                    <option value="">--- Sélectionner ---</option>
-                                    {typesActe.map((type) => (
-                                        <option key={type._id} value={type.Designation}>
-                                            {type.Designation}
-                                        </option>
-                                    ))}
-                                </Form.Select>
+                                    placeholder="--- Rechercher une nature d'acte ---"
+                                    clearLabel="--- Sélectionner ---"
+                                />
 
                                 {/*  <Form.Select
                                     value={formData.typeacte || ""}

@@ -115,10 +115,24 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         partAssurance = (tauxNum * montantActe) / 100;
         Partassure = montantActe - partAssurance;
 
-        // Actes supplémentaires enregistrés sur la consultation : montants stockés
-        const actesSupp = Array.isArray((consultation as any).actesSupplementaires)
-            ? (consultation as any).actesSupplementaires
-            : [];
+        // Actes supplémentaires : la liste envoyée remplace celle enregistrée
+        // (même normalisation qu'à la création, POST /api/consultation).
+        const actesSupp = (Array.isArray(data.actesSupplementaires) ? data.actesSupplementaires : [])
+            .map((a: any) => {
+                const qte = Math.max(1, Math.round(Number(a.qte) || 1));
+                const prixUnit = Math.round(Number(a.prixClinique) || 0);
+                return {
+                    idActe: String(a.idActe || ""),
+                    designation: String(a.designation || ""),
+                    qte,
+                    prixClinique: prixUnit,
+                    montantAssurance: 0,
+                    partAssurance: 0,
+                    partAssure: prixUnit * qte,
+                    surplus: 0,
+                };
+            })
+            .filter((a: any) => a.idActe && a.designation);
         const addClinique = actesSupp.reduce((s: number, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0);
         const addCouvert = actesSupp.reduce((s: number, a: any) => s + (Number(a.montantAssurance) || 0) * (Number(a.qte) || 1), 0);
         partAssurance += actesSupp.reduce((s: number, a: any) => s + (Number(a.partAssurance) || 0), 0);
@@ -136,6 +150,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         consultation.IdPatient = patient?._id ? new mongoose.Types.ObjectId(String(patient._id)) : undefined;
         consultation.IDMEDECIN = medecin?._id ? new mongoose.Types.ObjectId(String(medecin._id)) : undefined;
 
+        consultation.actesSupplementaires = actesSupp;
         consultation.Prix_Assurance = montantActe + addCouvert;
         consultation.PrixClinique = (data.montantClinique || 0) + addClinique;
         consultation.Restapayer = totalPatient;

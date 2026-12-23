@@ -25,6 +25,7 @@ export interface Entreprise {
   intrantsServices?: string[];
   suiviTempsReel?: boolean;
   caisseSessions?: boolean;
+  pharmacieMode?: "stock" | "simple";
   suiviServices?: string[];
   suiviConsentement?: { par?: string; le?: string };
 
