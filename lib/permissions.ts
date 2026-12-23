@@ -86,7 +86,7 @@ export const PERMISSION_ACTIONS = [
   },
   {
     code: "parametrage_general",
-    label: "Paramétrages divers (chambres, infirmiers, modes de paiement...)",
+    label: "Paramétrages divers (chambres, modes de paiement...)",
     modules: [],
   },
   {

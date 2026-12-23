@@ -686,17 +686,6 @@ export default function Sidebar() {
                         </Link>
                       </li>
                       )}
-                      {hasAction("parametrage_general") && (
-                      <li>
-                        <Link
-                          href="/dashboard/parametres/infirmier"
-                          className="sidebar-link-medical d-flex align-items-center"
-                        >
-                          <i className="bi bi-person-heart me-2 text-info"></i>{" "}
-                          Gestion Infirmiers
-                        </Link>
-                      </li>
-                      )}
                       {hasAction("parametrage_assurances") && (
                       <li>
                         <Link
