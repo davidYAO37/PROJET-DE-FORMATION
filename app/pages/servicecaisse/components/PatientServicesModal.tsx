@@ -72,6 +72,8 @@ export default function PatientServicesModal({ show, onHide, patientId }: Patien
     const [selectedConsult, setSelectedConsult] = useState<Consultation | null>(null);
     const [showRecuModal, setShowRecuModal] = useState(false);
     const [showUpdateModal, setShowUpdateModal] = useState(false);
+    // Reçu affiché après fermeture automatique de la fiche de facturation
+    const [recuValidation, setRecuValidation] = useState<any | null>(null);
 
     // États pour les prescriptions
     const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -761,17 +763,26 @@ export default function PatientServicesModal({ show, onHide, patientId }: Patien
             </Modal.Footer>
 
             {/* Modal pour voir le reçu de consultation - VRAI COMPOSANT */}
-            <Modal show={showRecuModal} onHide={() => setShowRecuModal(false)} size="lg" centered backdrop="static" keyboard={false}>
+            <Modal
+ show={showRecuModal}
+ onHide={() => {
+                    setShowRecuModal(false);
+                    setRecuValidation(null);
+                }}
+ size="lg" centered backdrop="static" keyboard={false}>
                 <Modal.Header closeButton>
                     <Modal.Title>Reçu de consultation</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
-                    {selectedConsult && (
-                        <RecuConsultationPrint consultation={selectedConsult} />
+                    {(recuValidation || selectedConsult) && (
+                        <RecuConsultationPrint consultation={recuValidation || selectedConsult} />
                     )}
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="secondary" onClick={() => setShowRecuModal(false)}>
+                    <Button variant="secondary" onClick={() => {
+                        setShowRecuModal(false);
+                        setRecuValidation(null);
+                    }}>
                         Fermer
                     </Button>
                 </Modal.Footer>
@@ -787,6 +798,10 @@ export default function PatientServicesModal({ show, onHide, patientId }: Patien
                         patient={selectedPatient || null}
                         onClose={handleCloseUpdateModal}
                         consultationId={selectedConsult?._id || ''}
+                        onFactureValidee={(recu) => {
+                            setRecuValidation(recu);
+                            setShowRecuModal(true);
+                        }}
                     />
                 </Modal.Body>
             </Modal>

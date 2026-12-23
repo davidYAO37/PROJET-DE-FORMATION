@@ -6,7 +6,7 @@ import { Button, Row, Col } from "react-bootstrap";
 type Props = {
   disabled?: boolean;
   label?: string;
-  onSubmit?: () => Promise<void> | void; // fonction d’envoi
+  onSubmit?: () => Promise<boolean | void> | boolean | void; // fonction d’envoi (false = échec)
   onSuccess?: () => void; // 👈 callback quand tout s’est bien passé
 };
 
@@ -19,7 +19,8 @@ export default function ActionsButtonsBilan({ disabled = false, label, onSubmit,
 
     try {
       setIsSubmitting(true);
-      await onSubmit?.();
+      const result = await onSubmit?.();
+      if (result === false) return; // validation/sauvegarde échouée : ne pas fermer
 
       // ✅ si tout est bon :
       setLocked(true);

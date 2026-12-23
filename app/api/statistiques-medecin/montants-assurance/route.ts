@@ -5,6 +5,7 @@ import { IConsultation } from '@/models/consultation';
 import { IMedecin } from '@/models/medecin';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable"];
 
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
     const periodEnd = dateFinParam ? endOfDay(new Date(dateFinParam)) : endOfDay(today);
     const medecinObjectId = await resolveMedecinObjectId(searchParams, Medecin);
     const facturationMedecinFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
-    const consultationMedecinFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
+    const consultationMedecinFilter = { ...(medecinObjectId ? { IDMEDECIN: medecinObjectId } : {}), ...FILTRE_HORS_EXAMEN_DIRECT };
 
     const [facturations, consultationsPayees] = await Promise.all([
       Facturation.aggregate([

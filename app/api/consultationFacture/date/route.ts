@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IConsultation } from '@/models/consultation';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier"];
 
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
             Date_consulation: { $gte: today, $lt: tomorrow },
             AttenteAccueil: false, // Ajout de la condition
             StatutC: false, // Consultation non terminée
+            ...FILTRE_HORS_EXAMEN_DIRECT,
         }).lean();
 
         // 🔸 Formater les données

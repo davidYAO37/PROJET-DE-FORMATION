@@ -5,6 +5,7 @@ export interface IMedecin extends Omit<Document, '_id'> {
   nom: string;
   prenoms: string;
   specialite?: string;
+  service?: string; // "medecin" (défaut) | "infirmier" | "sagefemme" — voir lib/medecin.ts
   EmailMed: string;
   TauxHonoraire?: number;
   TauxPrescription?: number;
@@ -20,6 +21,7 @@ const MedecinSchema = new Schema<IMedecin>(
     nom: { type: String, required: true },
     prenoms: { type: String, required: true },
     specialite: { type: String },
+    service: { type: String, default: "medecin" },
     EmailMed: { type: String },
     TauxHonoraire: { type: Number },
     TauxPrescription: { type: Number },

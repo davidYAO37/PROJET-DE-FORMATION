@@ -52,11 +52,13 @@ export default function ExamenHospitalisationModalCaisse({
         onHide();
     };
 
-    // Affichage automatique du reçu après facturation réussie
+    // Validation réussie : la fiche se ferme automatiquement puis le reçu
+    // s'affiche ; sa fermeture termine le flux (closeAndNotify).
     const handleOnSuccess = (factureId?: string) => {
         if (factureId) {
             setRecuFactureId(factureId);
             setShowRecu(true);
+            onHide();
         } else {
             closeAndNotify();
         }

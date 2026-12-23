@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IConsultation } from '@/models/consultation';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 import { IRendezVous } from '@/models/RendezVous';
 import { IMedecin } from '@/models/medecin';
 
@@ -54,7 +55,8 @@ export async function GET(req: NextRequest) {
     const periodeFin = dateFin ? endOfDay(new Date(dateFin)) : endToday;
 
     const baseConsultationQuery: any = {
-      Date_consulation: { $gte: periodeDebut, $lte: periodeFin }
+      Date_consulation: { $gte: periodeDebut, $lte: periodeFin },
+      ...FILTRE_HORS_EXAMEN_DIRECT
     };
 
     const consultations = await Consultation.find(baseConsultationQuery).lean();

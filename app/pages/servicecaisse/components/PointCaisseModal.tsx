@@ -123,11 +123,16 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
           const response = await fetch('/api/utilisateurs');
           if (response.ok) {
             const data = await response.json();
-            setCaissieres(data.data || []);
+            const tous = data.data || [];
+            // Ne garder que les rôles pouvant encaisser à la caisse
+            const caissiereRoles = ['caisse', 'accueil-caisse', 'accueil', 'admin'];
+            const filtres = tous.filter((user: any) => caissiereRoles.includes(user.type));
+            const liste = filtres.length > 0 ? filtres : tous;
+            setCaissieres(liste);
 
             // Sélectionner l'utilisateur actuel par défaut
             if (uidUtilisateur) {
-              const utilisateurActuel = data.data?.find((user: any) =>
+              const utilisateurActuel = liste.find((user: any) =>
                 user.uid === uidUtilisateur
               );
               if (utilisateurActuel) {

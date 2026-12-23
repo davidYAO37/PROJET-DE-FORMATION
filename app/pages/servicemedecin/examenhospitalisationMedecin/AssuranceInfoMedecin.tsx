@@ -54,7 +54,7 @@ export default function AssuranceInfoMedecin({ formData, setFormData, currentLig
         if (!raw) return;
         let v =
             typeof raw === "string"
-                ? raw.trim()
+                ? raw
                 : [raw?.nom, raw?.prenoms].filter(Boolean).join(" ").trim();
         if (/^[0-9a-fA-F]{24}$/.test(v)) {
             const m = medecins.find((x) => x._id === v);

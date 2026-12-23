@@ -36,6 +36,6 @@ export default function HospitalisationWrapper({
     }, [codePrestation, examenHospitId]);
 
     return (
-        <HospitalisationPage />
+        <HospitalisationPage onSuccess={onSuccess} />
     );
 }

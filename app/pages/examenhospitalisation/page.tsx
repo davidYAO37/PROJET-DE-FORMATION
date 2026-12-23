@@ -11,7 +11,7 @@ import ActionsButtons from "./components/ActionsButtons";
 import { defaultFormData, ExamenHospitalisationForm } from "@/types/examenHospitalisation";
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
 
-export default function HospitalisationPage() {
+export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => void } = {}) {
     const [formData, setFormData] = useState<ExamenHospitalisationForm>(defaultFormData);
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -501,21 +501,21 @@ export default function HospitalisationPage() {
                                 // validations principales
                                 if (!CodePrestation) {
                                     alert("Code prestation manquant. Veuillez vérifier la consultation.");
-                                    return;
+                                    return false;
                                 }
                                 if (!formData.typeacte) {
                                     alert("Associer la nature de l'acte SVP");
-                                    return;
+                                    return false;
                                 }
                                 if (!formData.dateEntree || !formData.dateSortie) {
                                     alert("Veuillez saisir la date d'entrée et de sortie SVP");
-                                    return;
+                                    return false;
                                 }
 
                                 // Vérifier qu'il y a des lignes
                                 if (!currentLignes || currentLignes.length === 0) {
                                     alert("Veuillez ajouter au moins une ligne de prestation");
-                                    return;
+                                    return false;
                                 }
 
                                 // Filtrer les lignes vides (celles qui n'ont pas d'acte sélectionné)
@@ -526,7 +526,7 @@ export default function HospitalisationPage() {
 
                                 if (lignesValides.length === 0) {
                                     alert("Aucune ligne de prestation valide. Veuillez sélectionner des actes dans le tableau");
-                                    return;
+                                    return false;
                                 }
 
                                 // Construire le header pour ExamenHospitalisation
@@ -581,14 +581,13 @@ export default function HospitalisationPage() {
                                     } else {
                                         alert(out?.message || out?.error || 'Échec de l\'enregistrement');
                                     }
-                                    return;
+                                    return false;
                                 }
 
                                 alert(out?.message || 'Facture enregistrée avec succès');
+                                return true;
                             }}
-                        /*   onSuccess={() => {
-                               onClose?.(); // 👈 ferme automatiquement le modal
-                          }} */
+                            onSuccess={onSuccess} // 👈 fermeture automatique du modal après validation
                         />
                     </Col>
                 </Row>

@@ -8,6 +8,7 @@ import { IMedecin } from '@/models/medecin';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { accentInsensitiveRegex } from "@/lib/searchText";
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable"];
 
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     const periodStart = dateDebutParam ? startOfDay(new Date(dateDebutParam)) : startOfDay(addDays(today, -29));
     const periodEnd = dateFinParam ? endOfDay(new Date(dateFinParam)) : endOfDay(today);
     const periodDays = Math.max(1, Math.ceil((periodEnd.getTime() - periodStart.getTime()) / (24 * 60 * 60 * 1000)) + 1);
-    const medecinConsultationFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
+    const medecinConsultationFilter = { ...(medecinObjectId ? { IDMEDECIN: medecinObjectId } : {}), ...FILTRE_HORS_EXAMEN_DIRECT };
     const medecinLigneFilter = medecinObjectId ? { idMedecin: medecinObjectId } : {};
     const medecinFacturationFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
     const prestationFilter = typeExamen ? { prestation: accentInsensitiveRegex(typeExamen) } : {};

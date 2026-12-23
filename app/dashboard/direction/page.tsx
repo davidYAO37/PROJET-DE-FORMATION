@@ -1,17 +1,39 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Col, Container, Form, Row, Spinner, Table, Badge } from 'react-bootstrap';
+import { Card, Col, Container, Form, Row, Spinner, Table, Badge, ProgressBar } from 'react-bootstrap';
 import { generatePrintHeader, generatePrintFooter, createPrintWindow } from '@/utils/printRecu';
 import { useEntreprise } from '@/hooks/useEntreprise';
 import {  ResponsiveContainer, PieChart, Pie, Cell, Tooltip as ReTooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid} from 'recharts';
 interface PieItem { label: string; value: number; color?: string }
-interface MoisItem { mois: string; encaisse: number; actes: number }
+interface MoisItem { mois: string; encaisse: number; facture: number; actes: number }
 interface NomItem { nom: string; actes: number; montant: number }
+interface MedecinItem { nom: string; nb: number; montant: number }
+interface BucketItem { label: string; montant: number; nb: number }
 interface StatsData {
   totals: {
     caEncaisse: number;
+    caFacture: number;
+    nbFactures: number;
+    payeSurPeriode: number;
+    tauxRecouvrement: number;
+    panierMoyen: number;
     nbEncaissements: number;
+    caEncaissePrecedent: number;
+    variationEncaissePct: number | null;
+    resteARecouvrer: number;
+    nbCreances: number;
+    remises: number;
+    annulations: number;
+    montantAnnule: number;
+    sessions: number;
+    sessionsAvecEcart: number;
+    ecartCaisse: number;
+    litsTotal: number;
+    litsOccupes: number;
+    tauxOccupation: number;
+    alosJours: number;
+    sorties: number;
     consultations: number;
     nouveauxPatients: number;
     totalPatients: number;
@@ -31,16 +53,28 @@ interface StatsData {
   parModePaiement: PieItem[];
   parService: PieItem[];
   topPrestations: NomItem[];
+  parMedecin: MedecinItem[];
+  encaisseParNature: PieItem[];
+  creances: { total: number; buckets: BucketItem[]; details: any[] };
+  annulationsParType: { label: string; value: number }[];
+  details: { creances: any[]; annulations: any[]; sessions: any[] };
 }
 
 const emptyStats: StatsData = {
   totals: {
-    caEncaisse: 0, nbEncaissements: 0, consultations: 0, nouveauxPatients: 0,
+    caEncaisse: 0, caFacture: 0, nbFactures: 0, payeSurPeriode: 0, tauxRecouvrement: 0,
+    panierMoyen: 0, nbEncaissements: 0, caEncaissePrecedent: 0, variationEncaissePct: null,
+    resteARecouvrer: 0, nbCreances: 0, remises: 0, annulations: 0, montantAnnule: 0,
+    sessions: 0, sessionsAvecEcart: 0, ecartCaisse: 0, litsTotal: 0, litsOccupes: 0,
+    tauxOccupation: 0, alosJours: 0, sorties: 0, consultations: 0, nouveauxPatients: 0,
     totalPatients: 0, rdvAujourdhui: 0, hospitalisationsEnCours: 0,
     actesNonPayes: 0, montantNonEncaisse: 0
   },
   alertesStock: { ruptures: 0, sousSeuil: 0, lotsPerimes: 0, lotsProchesPeremption: 0, details: [] },
-  parMois: [], parModePaiement: [], parService: [], topPrestations: []
+  parMois: [], parModePaiement: [], parService: [], topPrestations: [],
+  parMedecin: [], encaisseParNature: [],
+  creances: { total: 0, buckets: [], details: [] }, annulationsParType: [],
+  details: { creances: [], annulations: [], sessions: [] }
 };
 
 const fmt = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F`;
@@ -93,7 +127,8 @@ export default function DirectionPage() {
       if (dateFin) params.append('dateFin', dateFin);
       const res = await fetch(`/api/direction/statistiques?${params.toString()}`);
       if (!res.ok) throw new Error('Erreur lors du chargement des statistiques');
-      setData(await res.json());
+      const json = await res.json();
+      setData({ ...emptyStats, ...json, totals: { ...emptyStats.totals, ...(json.totals || {}) } });
     } catch (err: any) {
       setError(err.message || 'Erreur');
     } finally {
@@ -109,15 +144,29 @@ export default function DirectionPage() {
   const a = data.alertesStock;
   const nbAlertes = a.ruptures + a.sousSeuil + a.lotsPerimes + a.lotsProchesPeremption;
 
+  const variation = t.variationEncaissePct;
   const kpis = [
-    { label: 'CA encaissé', value: fmt(t.caEncaisse), icon: 'bi-cash-stack', color: 'success' },
-    { label: 'Reste à encaisser', value: fmt(t.montantNonEncaisse), icon: 'bi-hourglass-split', color: 'warning' },
+    {
+      label: 'CA encaissé', value: fmt(t.caEncaisse), icon: 'bi-cash-stack', color: 'success',
+      sub: variation != null
+        ? `${variation >= 0 ? '+' : ''}${variation} % vs période préc. (${fmt(t.caEncaissePrecedent)})`
+        : undefined,
+    },
+    { label: 'CA facturé', value: fmt(t.caFacture), icon: 'bi-file-earmark-text-fill', color: 'primary', sub: `${t.nbFactures} facture(s)` },
+    { label: 'Taux de recouvrement', value: `${t.tauxRecouvrement} %`, icon: 'bi-percent', color: t.tauxRecouvrement >= 95 ? 'success' : t.tauxRecouvrement >= 80 ? 'warning' : 'danger', sub: `Réglé : ${fmt(t.payeSurPeriode)}` },
+    { label: 'Reste à recouvrer', value: fmt(t.resteARecouvrer), icon: 'bi-hourglass-split', color: 'danger', sub: `${t.nbCreances} créance(s)` },
+    { label: 'Panier moyen encaissé', value: fmt(t.panierMoyen), icon: 'bi-basket-fill', color: 'secondary', sub: `${t.nbEncaissements} encaissement(s)` },
+    { label: 'Remises accordées', value: fmt(t.remises), icon: 'bi-tag-fill', color: 'warning' },
+    { label: 'Annulations', value: t.annulations, icon: 'bi-x-octagon-fill', color: 'danger', sub: `${fmt(t.montantAnnule)} annulés` },
+    { label: 'Écart de caisse', value: fmt(t.ecartCaisse), icon: 'bi-scale', color: t.ecartCaisse === 0 ? 'success' : 'danger', sub: `${t.sessionsAvecEcart}/${t.sessions} session(s) avec écart` },
+    { label: 'Occupation lits', value: `${t.tauxOccupation} %`, icon: 'bi-hospital-fill', color: 'info', sub: `${t.litsOccupes}/${t.litsTotal} lits occupés` },
+    { label: 'Durée moy. séjour', value: `${t.alosJours} j`, icon: 'bi-moon-stars-fill', color: 'primary', sub: `${t.sorties} sortie(s) sur la période` },
     { label: 'Consultations', value: t.consultations, icon: 'bi-clipboard2-pulse-fill', color: 'primary' },
     { label: 'Nouveaux patients', value: t.nouveauxPatients, icon: 'bi-person-plus-fill', color: 'info' },
     { label: 'Patients au total', value: t.totalPatients, icon: 'bi-people-fill', color: 'secondary' },
     { label: 'RDV aujourd\'hui', value: t.rdvAujourdhui, icon: 'bi-calendar-event-fill', color: 'primary' },
     { label: 'Hospitalisés en cours', value: t.hospitalisationsEnCours, icon: 'bi-hospital-fill', color: 'danger' },
-    { label: 'Encaissements', value: t.nbEncaissements, icon: 'bi-receipt', color: 'success' },
+    { label: 'Actes non payés', value: t.actesNonPayes, icon: 'bi-exclamation-circle-fill', color: 'warning', sub: `${fmt(t.montantNonEncaisse)} non encaissé` },
   ];
 
   const imprimer = () => {
@@ -205,12 +254,139 @@ export default function DirectionPage() {
                 <div className="flex-grow-1 min-w-0">
                   <h5 className={`fw-bold text-${kpi.color} mb-0 text-truncate`} style={{ fontSize: String(kpi.value).length > 12 ? '0.95rem' : undefined }}>{kpi.value}</h5>
                   <small className="text-muted text-truncate d-block">{kpi.label}</small>
+                  {kpi.sub && <small className="text-muted d-block text-truncate" style={{ fontSize: '0.72rem' }}>{kpi.sub}</small>}
                 </div>
               </Card.Body>
             </Card>
           </Col>
         ))}
       </Row>
+
+      {/* Santé financière : recouvrement + créances */}
+      <Row className="g-4 mb-4">
+        <Col lg={5}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white border-bottom-0 pt-3">
+              <h6 className="fw-bold mb-0">
+                Taux de recouvrement
+                <small className="text-muted fw-normal ms-2">référence : ≥ 95 %</small>
+              </h6>
+            </Card.Header>
+            <Card.Body>
+              <ProgressBar
+                now={Math.min(100, t.tauxRecouvrement)}
+                variant={t.tauxRecouvrement >= 95 ? 'success' : t.tauxRecouvrement >= 80 ? 'warning' : 'danger'}
+                label={`${t.tauxRecouvrement} %`}
+                style={{ height: '28px', fontSize: '0.95rem' }}
+              />
+              <div className="d-flex justify-content-between mt-2">
+                <small className="text-muted">Réglé : {fmt(t.payeSurPeriode)}</small>
+                <small className="text-muted">Facturé : {fmt(t.caFacture)}</small>
+              </div>
+              {variation != null && (
+                <div className="mt-3">
+                  <Badge bg={variation >= 0 ? 'success' : 'danger'}>
+                    <i className={`bi bi-arrow-${variation >= 0 ? 'up' : 'down'}-right me-1`}></i>
+                    {variation >= 0 ? '+' : ''}{variation} % d'encaissements vs période précédente
+                  </Badge>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col lg={7}>
+          <Card className="border-0 shadow-sm h-100 overflow-hidden">
+            <Card.Header className="bg-white border-bottom-0 pt-3">
+              <h6 className="fw-bold mb-0">
+                Créances par ancienneté
+                <Badge bg="danger" className="ms-2">{fmt(t.resteARecouvrer)}</Badge>
+              </h6>
+            </Card.Header>
+            <Card.Body>
+              {data.creances.buckets.every((b) => b.montant === 0) ? (
+                <div className="text-muted text-center py-5">Aucune créance en cours</div>
+              ) : (
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={data.creances.buckets}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" fontSize={11} />
+                    <YAxis fontSize={11} tickFormatter={(v) => fmtCompact(v)} />
+                    <ReTooltip formatter={(v: any, name: any) => (name === 'Montant' ? fmt(Number(v)) : v)} />
+                    <Legend />
+                    <Bar dataKey="montant" name="Montant" fill="#dc3545" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="nb" name="Nb créances" fill="#fd7e14" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Contrôle interne : annulations + écarts de caisse */}
+      {(data.details.annulations.length > 0 || data.details.sessions.length > 0) && (
+        <Row className="g-4 mb-4">
+          <Col lg={6}>
+            <Card className="border-0 shadow-sm h-100">
+              <Card.Header className="bg-white border-bottom-0 pt-3 d-flex justify-content-between align-items-center">
+                <h6 className="fw-bold mb-0">
+                  <i className="bi bi-x-octagon-fill me-2 text-danger"></i>
+                  Annulations de la période
+                </h6>
+                <Badge bg="danger">{t.annulations} · {fmt(t.montantAnnule)}</Badge>
+              </Card.Header>
+              <Card.Body className="p-0" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                {data.details.annulations.length === 0 ? (
+                  <div className="text-muted text-center py-4">Aucune annulation</div>
+                ) : (
+                  <Table hover className="mb-0" size="sm">
+                    <tbody>
+                      {data.details.annulations.slice(0, 15).map((a: any, i: number) => (
+                        <tr key={i}>
+                          <td className="ps-3">{a.patient}</td>
+                          <td className="text-muted">{a.designation}</td>
+                          <td><Badge bg="secondary">{a.type}</Badge></td>
+                          <td className="text-end pe-3 fw-bold text-danger">{fmt(a.montant)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg={6}>
+            <Card className="border-0 shadow-sm h-100">
+              <Card.Header className="bg-white border-bottom-0 pt-3 d-flex justify-content-between align-items-center">
+                <h6 className="fw-bold mb-0">
+                  <i className="bi bi-scale me-2 text-info"></i>
+                  Sessions de caisse — écarts
+                </h6>
+                <Badge bg={t.ecartCaisse === 0 ? 'success' : 'danger'}>{t.sessionsAvecEcart}/{t.sessions} avec écart</Badge>
+              </Card.Header>
+              <Card.Body className="p-0" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                {data.details.sessions.length === 0 ? (
+                  <div className="text-muted text-center py-4">Aucune session sur la période</div>
+                ) : (
+                  <Table hover className="mb-0" size="sm">
+                    <tbody>
+                      {data.details.sessions.slice(0, 15).map((s: any, i: number) => (
+                        <tr key={i}>
+                          <td className="ps-3">{s.caissiere}</td>
+                          <td className="text-muted">{s.ouverture ? new Date(s.ouverture).toLocaleDateString('fr-FR') : '-'}</td>
+                          <td><Badge bg={s.statut === 'ouverte' ? 'info' : 'secondary'}>{s.statut}</Badge></td>
+                          <td className="text-end pe-3 fw-bold">{fmt(s.totalEncaisse)}</td>
+                          <td className={`text-end pe-3 fw-bold ${s.ecart !== 0 ? 'text-danger' : 'text-success'}`}>{fmt(s.ecart)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
+      )}
 
       {/* Alertes stock */}
       <Card className={`border-0 shadow-sm mb-4 ${nbAlertes > 0 ? 'border-start border-4 border-danger' : ''}`}>
@@ -247,7 +423,7 @@ export default function DirectionPage() {
         <Col lg={8}>
           <Card className="border-0 shadow-sm h-100 overflow-hidden">
             <Card.Header className="bg-white border-bottom-0 pt-3">
-              <h6 className="fw-bold mb-0">CA encaissé par mois</h6>
+              <h6 className="fw-bold mb-0">Facturé vs encaissé par mois</h6>
             </Card.Header>
             <Card.Body>
               {data.parMois.length === 0 ? (
@@ -259,7 +435,9 @@ export default function DirectionPage() {
                     <XAxis dataKey="mois" fontSize={11} />
                     <YAxis fontSize={11} tickFormatter={(v) => fmtCompact(v)} />
                     <ReTooltip formatter={(v: any) => fmt(Number(v))} />
-                    <Bar dataKey="encaisse" name="CA encaissé" fill="#20c997" radius={[4, 4, 0, 0]} />
+                    <Legend />
+                    <Bar dataKey="facture" name="Facturé" fill="#0d6efd" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="encaisse" name="Encaissé" fill="#20c997" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -268,6 +446,35 @@ export default function DirectionPage() {
         </Col>
         <Col lg={4}>
           <PieCard titre="CA facturé par service" items={data.parService} height={300} />
+        </Col>
+      </Row>
+
+      {/* Encaissé par nature + CA par médecin */}
+      <Row className="g-4 mb-4">
+        <Col lg={5}>
+          <PieCard titre="Encaissé par nature d'acte" items={data.encaisseParNature} height={280} />
+        </Col>
+        <Col lg={7}>
+          <Card className="border-0 shadow-sm h-100 overflow-hidden">
+            <Card.Header className="bg-white border-bottom-0 pt-3">
+              <h6 className="fw-bold mb-0">CA facturé par médecin</h6>
+            </Card.Header>
+            <Card.Body>
+              {data.parMedecin.length === 0 ? (
+                <div className="text-muted text-center py-5">Aucune donnée sur la période</div>
+              ) : (
+                <ResponsiveContainer width="100%" height={280}>
+                  <BarChart data={data.parMedecin} layout="vertical" margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" fontSize={11} tickFormatter={(v) => fmtCompact(v)} />
+                    <YAxis dataKey="nom" type="category" width={130} tick={{ fontSize: 11 }} tickFormatter={(v: string) => (v.length > 18 ? `${v.substring(0, 18)}…` : v)} />
+                    <ReTooltip formatter={(v: any) => fmt(Number(v))} />
+                    <Bar dataKey="montant" name="CA facturé" fill="#6f42c1" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Card.Body>
+          </Card>
         </Col>
       </Row>
 

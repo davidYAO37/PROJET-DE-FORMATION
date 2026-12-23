@@ -76,7 +76,16 @@ export default function PatientInfoCaisse({ formData, setFormData, onCodePrestat
                     patientId: data.patientId || data.patient || prev.patientId,
                     PatientP: data.patient || "",
                     Assure: data.Assure || data.assure || prev.Assure,
-                    medecinPrescripteur: data.medecinPrescripteur || prev.medecinPrescripteur,
+                    medecinPrescripteur: data.typePassage === "EXAMEN_DIRECT"
+                        ? (data.nomPrescripteur || prev.medecinPrescripteur)
+                        : data.medecinPrescripteur || prev.medecinPrescripteur,
+                    medecinPrescripteurId: data.typePassage === "EXAMEN_DIRECT" && data.idPrescripteurExterne
+                        ? String(data.idPrescripteurExterne)
+                        : prev.medecinPrescripteurId,
+                    medecinPrescripteurExterne: data.typePassage === "EXAMEN_DIRECT"
+                        ? !!data.medecinExterne
+                        : prev.medecinPrescripteurExterne,
+                    apporteurPassageId: data.idApporteurPassage ? String(data.idApporteurPassage) : prev.apporteurPassageId,
                     Rclinique: data.Rclinique || prev.Rclinique,
                     societePatient: data.SOCIETE_PATIENT || data.societe || prev.societePatient,
                     Code_dossier: data.Code_dossier || prev.Code_dossier,

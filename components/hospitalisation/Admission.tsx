@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { normalizeText } from '@/lib/searchText';
 import { Alert, Button, Col, Form, Modal, Row } from 'react-bootstrap';
 import { FaBed, FaCalendarAlt, FaCheckCircle, FaClock, FaDoorOpen, FaHospitalUser, FaIdCard, FaReceipt, FaUserInjured, FaUserMd } from 'react-icons/fa';
 
@@ -262,6 +263,8 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
     setAdmission((prev) => ({ ...prev, typePatient }));
   }, [admission.patientId, avis, patients]);
 
+  // Les séjours portent un code autonome HOSP-<id> : on ne peut pas les
+  // retrouver par CodePrestation. Le contrôle passe par la consultation liée.
   const verifyNatureActeAdmission = async (natureActeId: string, codePrestation: string) => {
     if (!natureActeId || !codePrestation.trim()) {
       setNatureActeError('');
@@ -273,16 +276,22 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
     setCheckingNatureActe(true);
     setNatureActeError('');
     try {
-      const res = await fetch(
-        `/api/examenhospitalisationMedecin?CodePrestation=${encodeURIComponent(codePrestation.trim())}&typeActe=${encodeURIComponent(selectedType.Designation)}`
+      const reponseConsultation = await fetch(`/api/codeconsultation?CodePrestation=${encodeURIComponent(codePrestation.trim())}`);
+      const consultation = reponseConsultation.ok ? await reponseConsultation.json() : null;
+      if (!consultation?._id || !consultation?.patientId) return;
+
+      const reponseSejours = await fetch(`/api/hospitalisations?patientId=${encodeURIComponent(String(consultation.patientId))}`);
+      const sejours = reponseSejours.ok ? await reponseSejours.json() : [];
+      const designation = normalizeText(selectedType.Designation);
+      const dejaAdmis = Array.isArray(sejours) && sejours.some((sejour: any) =>
+        String(sejour.consultationId?._id ?? sejour.consultationId ?? '') === String(consultation._id)
+        && Boolean(sejour.statutHospitalisation)
+        && [sejour.Designationtypeacte, sejour.IDTYPE_ACTE, sejour.service].some((valeur) => normalizeText(valeur) === designation)
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data._id && data.statutHospitalisation) {
-          setNatureActeError(
-            `Une admission de type "${selectedType.Designation}" existe déjà pour le code prestation "${codePrestation.trim()}". Vous ne pouvez pas admettre le même type d'acte pour le même code prestation deux fois.`
-          );
-        }
+      if (dejaAdmis) {
+        setNatureActeError(
+          `Une admission de type "${selectedType.Designation}" existe déjà pour le code prestation "${codePrestation.trim()}". Vous ne pouvez pas admettre le même type d'acte pour le même code prestation deux fois.`
+        );
       }
     } catch {
       // silently ignore network errors for this check
@@ -323,6 +332,7 @@ export default function Admission({ avis, show, onHide, onSuccess }: AdmissionPr
         throw new Error(consultation.error || 'Aucune consultation liée à ce code prestation');
       }
       setAdmission((prev) => ({ ...prev, patientId: String(consultation.patientId) }));
+      verifyNatureActeAdmission(admission.natureActeId, codePrestation);
     } catch (verificationError) {
       setCodePrestationError(verificationError instanceof Error ? verificationError.message : 'Impossible de vérifier le code prestation');
     } finally {

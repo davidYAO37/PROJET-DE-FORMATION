@@ -248,6 +248,7 @@ interface Props {
     presetLines?: ILignePrestation[]; // lignes à charger (optionnel)
     onLinesChange?: (lignes: ILignePrestation[]) => void;
     filtreTypeActe?: FiltreTypeActe | null; // type d'acte sélectionné (filtre le dropdown)
+    masquerColonnePaye?: boolean; // masque la colonne « Payé » (saisie sans encaissement)
 }
 
 function generateLineId(): string {
@@ -309,7 +310,7 @@ const emptyLigne = (): ILignePrestation => ({
     payePar: ""
 });
 
-export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange, filtreTypeActe }: Props) {
+export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange, filtreTypeActe, masquerColonnePaye = false }: Props) {
     const [actes, setActes] = useState<IActeClinique[]>([]);
     const [tarifsAssurance, setTarifsAssurance] = useState<ITarifAssurance[]>([]);
     const [tarifsSocieteAssurance, setTarifsSocieteAssurance] = useState<ITarifAssurance[]>([]);
@@ -1291,6 +1292,7 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
                     <thead className="table-light" style={{ position: "sticky", top: 0, zIndex: 2 }}>
                         <tr>
                             {/* Colonnes visibles */}
+                            {!masquerColonnePaye && (
                             <th style={{ width: '80px', textAlign: 'center' }}>
                                 <div className="d-flex flex-column align-items-center">
                                     <span>Payé</span>
@@ -1302,6 +1304,7 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
                                     />
                                 </div>
                             </th>
+                            )}
                             <th style={{ width: '110px' }}>Date</th>
                             <th style={{ width: '220px' }}>Acte</th>
                             <th style={{ width: '90px' }}>Coeffi</th>
@@ -1327,6 +1330,7 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
                                     {/* Mentionner payé ou pas */}
 
 
+                                    {!masquerColonnePaye && (
                                     <td className="text-center">
                                         <Form.Check
                                             type="checkbox"
@@ -1337,6 +1341,7 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
                                         />
                                        
                                     </td>
+                                    )}
                                     {/* Date */}
                                     <td style={{ padding: '4px' }}>
                                         <Form.Control

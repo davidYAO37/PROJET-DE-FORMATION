@@ -68,6 +68,12 @@ const sections: { titre: string; items: Item[] }[] = [
     ],
   },
   {
+    titre: 'Pilotage',
+    items: [
+      { label: 'Statistiques', path: '/pages/servicecaisse/statistiques', icon: <i className="bi bi-bar-chart-line me-2 text-primary"></i> },
+    ],
+  },
+  {
     titre: 'Outils',
     items: [
       { label: 'Guide d\'utilisation', path: '/pages/servicecaisse/guide', icon: <i className="bi bi-book-half me-2 text-primary"></i> },

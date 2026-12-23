@@ -3,6 +3,7 @@ import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IConsultation } from '@/models/consultation';
 import { accentInsensitiveRegex } from '@/lib/searchText';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ['admin', 'accueil', 'medecin', 'comptable', 'infirmier'];
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get('type'); // recu, salleAttente, transfert, constantes
     const patient = searchParams.get('patient');
 
-    const query: any = {};
+    const query: any = { ...FILTRE_HORS_EXAMEN_DIRECT };
 
     if (dateDebut || dateFin) {
       query.Date_consulation = {};

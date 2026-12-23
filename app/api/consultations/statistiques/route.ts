@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { IConsultation } from '@/models/consultation';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
     // Récupérer toutes les consultations du médecin pour aujourd'hui
     const consultations = await Consultation.find({
       IDMEDECIN: medecinId,
+      ...FILTRE_HORS_EXAMEN_DIRECT,
       Date_consulation: {
         $gte: startOfDay,
         $lte: endOfDay

@@ -1,10 +1,10 @@
 import { IMedecin } from "@/models/medecin";
-import { UserCollection } from "@/models/users.model";
 import { NextRequest, NextResponse } from "next/server";
-import { hashPassword } from "@/utils/auth";
 import { getTenantFilter, withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { corpsCreation } from "@/lib/securiteCorps";
+import { estServicePraticien, servicePraticien } from "@/lib/medecin";
+import { assurerComptePraticien } from "@/lib/praticienService";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier", "facturation", "radiologue", "technicienlabo"];
 const WRITE_ROLES = ["admin"];
@@ -16,7 +16,11 @@ export async function GET(req: NextRequest) {
   if (!context) return response;
   const Medecin = getTenantModel<IMedecin>(context.connection, "Medecin");
   try {
-    const medecins = await Medecin.find(getTenantFilter(context));
+    const { searchParams } = new URL(req.url);
+    const service = searchParams.get("service");
+    const query: any = { ...getTenantFilter(context) };
+    if (service && estServicePraticien(service)) query.service = service;
+    const medecins = await Medecin.find(query);
     return NextResponse.json(medecins);
   } catch (error) {
     console.error('Erreur API médecins:', error);
@@ -40,40 +44,26 @@ export async function POST(req: NextRequest) {
     console.log("📧 Email utilisé comme mot de passe:", body.EmailMed);
 
     body.entrepriseId = entrepriseId;
+    // Service de la fiche : medecin | infirmier | sagefemme (défaut medecin).
+    body.service = servicePraticien(body.service);
 
     const newMedecin = await Medecin.create(corpsCreation(body, context));
 
     if (!body.userId && body.EmailMed) {
       try {
-        const existingUser = await UserCollection.findOne({
-          email: body.EmailMed,
-          entrepriseId: entrepriseId,
+        const resultat = await assurerComptePraticien({
+          medecinId: String(newMedecin._id),
+          nom: newMedecin.nom,
+          prenoms: newMedecin.prenoms,
+          email: newMedecin.EmailMed,
+          service: servicePraticien(newMedecin.service),
+          specialite: newMedecin.specialite,
+          entrepriseId,
         });
-
-        if (!existingUser) {
-          const userType = body.specialite?.toLowerCase().trim() === "radiologie" ? "radiologue" : "medecin";
-          const password = body.EmailMed.toLowerCase().trim();
-          const hashedPassword = await hashPassword(password);
-
-          const newUser = new UserCollection({
-            nom: body.nom,
-            prenom: body.prenoms,
-            email: password,
-            type: userType,
-            entrepriseId: entrepriseId,
-            uid: `medecin_${newMedecin._id}`,
-            password: hashedPassword,
-          });
-
-          await newUser.save();
-          await Medecin.findByIdAndUpdate(newMedecin._id, { userId: newUser._id });
-
-          console.log(`✅ Utilisateur créé automatiquement pour le médecin ${body.EmailMed}`);
-          console.log(`🔐 Mot de passe par défaut: ${body.EmailMed} (email = mot de passe, hashé et sécurisé)`);
-        } else {
-          await Medecin.findByIdAndUpdate(newMedecin._id, { userId: existingUser._id });
-          console.log(`✅ Utilisateur existant lié au médecin ${body.EmailMed}`);
+        if (resultat.userId) {
+          await Medecin.findByIdAndUpdate(newMedecin._id, { userId: resultat.userId });
         }
+        console.log(`✅ ${resultat.message} (${resultat.email || "sans email"})`);
       } catch (userError) {
         console.error("❌ Erreur lors de la création de l'utilisateur associé:", userError);
       }

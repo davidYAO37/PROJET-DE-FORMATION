@@ -11,6 +11,8 @@ export async function GET(req: NextRequest) {
     const ExamenHospitalisation = getTenantModel<IExamenHospitalisation>(context.connection, "ExamenHospitalisation");
     getTenantModel(context.connection, "Patient");
     getTenantModel(context.connection, "Medecin");
+    getTenantModel(context.connection, "AvisHospit");
+    getTenantModel(context.connection, "Consultation");
 
     try {
         const { searchParams } = new URL(req.url);
@@ -38,12 +40,25 @@ export async function GET(req: NextRequest) {
                 select: 'nom',
                 model: 'Medecin'
             })
+            .populate({
+                path: 'avisHospitId',
+                select: 'codePrestation',
+                model: 'AvisHospit'
+            })
+            .populate({
+                path: 'consultationId',
+                select: 'CodePrestation',
+                model: 'Consultation'
+            })
             .sort({ DatePres: -1 })
             .lean();
 
         const result = prestations.map((p: any) => ({
     id: p._id,
     code: p.CodePrestation || "N/A",
+    // Code lisible de la consultation / de l'avis d'origine (les admissions
+    // portent un code séjour autonome HOSP-<id>, sans signification métier).
+    codeOrigine: p.avisHospitId?.codePrestation || p.consultationId?.CodePrestation || "",
     codeDossier: p.Code_dossier || p.IdPatient?.Code_dossier || "",
     patient: p.PatientP || (p.IdPatient ? `${p.IdPatient.Nom || ''} ${p.IdPatient.Prenoms || ''}`.trim() : "Patient inconnu"),
     designation: p.Designationtypeacte || "Prestation sans désignation",

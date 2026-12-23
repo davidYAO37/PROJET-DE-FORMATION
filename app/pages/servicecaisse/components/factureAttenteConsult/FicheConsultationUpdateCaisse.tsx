@@ -16,9 +16,11 @@ type FicheConsultationUpdateProps = {
     patient: Patient | null;
     onClose?: () => void;
     consultationId?: string;
+    // Après validation : la page parente ferme la fiche puis affiche ce reçu.
+    onFactureValidee?: (recu: any) => void;
 };
 
-export default function FicheConsultationUpdateCaisse({ patient, onClose, consultationId }: FicheConsultationUpdateProps) {
+export default function FicheConsultationUpdateCaisse({ patient, onClose, consultationId, onFactureValidee }: FicheConsultationUpdateProps) {
     const [loading, setLoading] = useState(false);
     const [loadingConsultation, setLoadingConsultation] = useState(false);
     const [error, setError] = useState("");
@@ -391,6 +393,39 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
         }
     };
 
+    const buildRecuConsultation = () => ({
+        ...currentConsultation,
+        designationC:
+            actes.find(a => a._id === selectedActe)?.designationacte || "",
+        Medecin: selectedMedecin === "__EXTERNE__"
+            ? medecinExterne
+            : (() => {
+                const m = medecinPrescripteur.find(m => m._id === selectedMedecin);
+                return m ? `${m.nom} ${m.prenoms}` : (currentConsultation?.Medecin || "");
+            })(),
+        Recupar: recuPar,
+        CodePrestation: currentConsultation?.CodePrestation || "",
+        Code_dossier: currentConsultation?.Code_dossier || "",
+        PatientP: currentConsultation?.PatientP || "",
+        assurance: selectedAssurance
+            ? assurances.find(a => a._id === selectedAssurance)
+                ?.designationassurance || "NON ASSURE"
+            : "NON ASSURE",
+        tauxAssurance: Number(taux) || 0,
+        numero_carte: matricule,
+        PrixClinique: montantClinique + actesSupplementaires.reduce((s, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0),
+        montantapayer: totalPatient,
+        reduction,
+        MotifRemise: motifRemise,
+        PartAssurance: partAssurance,
+        Date_consulation:
+            currentConsultation?.Date_consulation || new Date(),
+        Restapayer: Math.max(0, totalPatient - reduction - montantEncaisse),
+        Montantencaisse: montantEncaisse,
+        NumBon: numBon,
+        Modepaiement: modePaiement,
+    });
+
     const handleSave = async () => {
         if (!currentConsultation?._id) {
             setError("Aucune consultation chargée. Veuillez d'abord charger une consultation.");
@@ -458,10 +493,16 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
             setSuccess(`✅ Reçu ${currentConsultation.CodePrestation} enregistré avec succès`);
             setSaved(true);
 
-            // Afficher la modale d'impression après un court délai
-            setTimeout(() => {
-                setShowPrintModal(true);
-            }, 500);
+            if (onFactureValidee) {
+                // Fermeture automatique de la fiche puis affichage du reçu par la page parente
+                onFactureValidee(buildRecuConsultation());
+                onClose?.();
+            } else {
+                // Afficher la modale d'impression après un court délai
+                setTimeout(() => {
+                    setShowPrintModal(true);
+                }, 500);
+            }
         } catch (e: any) {
             setError(e.message || "Erreur inconnue");
         } finally {
@@ -674,38 +715,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                     <div ref={recuRef} className="print-area">
                         {currentConsultation && (
                             <RecuConsultationPrint
-                                consultation={{
-                                    ...currentConsultation,
-                                    designationC:
-                                        actes.find(a => a._id === selectedActe)?.designationacte || "",
-                                    Medecin: selectedMedecin === "__EXTERNE__"
-                                        ? medecinExterne
-                                        : (() => {
-                                            const m = medecinPrescripteur.find(m => m._id === selectedMedecin);
-                                            return m ? `${m.nom} ${m.prenoms}` : (currentConsultation.Medecin || "");
-                                        })(),
-                                    Recupar: recuPar,
-                                    CodePrestation: currentConsultation.CodePrestation || "",
-                                    Code_dossier: currentConsultation.Code_dossier || "",
-                                    PatientP: currentConsultation.PatientP || "",
-                                    assurance: selectedAssurance
-                                        ? assurances.find(a => a._id === selectedAssurance)
-                                            ?.designationassurance || "NON ASSURE"
-                                        : "NON ASSURE",
-                                    tauxAssurance: Number(taux) || 0,
-                                    numero_carte: matricule,
-                                    PrixClinique: montantClinique + actesSupplementaires.reduce((s, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0),
-                                    montantapayer: totalPatient,
-                                    reduction,
-                                    MotifRemise: motifRemise,
-                                    PartAssurance: partAssurance,
-                                    Date_consulation:
-                                        currentConsultation.Date_consulation || new Date(),
-                                    Restapayer: Math.max(0, totalPatient - reduction - montantEncaisse),
-                                    Montantencaisse: montantEncaisse,
-                                    NumBon: numBon,
-                                    Modepaiement: modePaiement,
-                                }}
+                                consultation={buildRecuConsultation()}
                             />
                         )}
                     </div>

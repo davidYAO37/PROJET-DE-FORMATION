@@ -10,12 +10,13 @@ type Props = {
     onCodePrestationChange?: (code: string) => void;
     initialPatientP?: string;
     initialCodeDossier?: string;
+    examenDirect?: boolean;
 };
 
-export default function PatientInfoCaisseManuelle({ formData, setFormData, onCodePrestationChange, initialPatientP, initialCodeDossier }: Props) {
+export default function PatientInfoCaisseManuelle({ formData, setFormData, onCodePrestationChange, initialPatientP, initialCodeDossier, examenDirect = false }: Props) {
     const [CodePrestation, setCodePrestation] = useState(formData.CodePrestation || "");
-    const [patientNom, setPatientNom] = useState(initialPatientP || "");
-    const [codeDossier, setCodeDossier] = useState(initialCodeDossier || "");
+    const [patientNom, setPatientNom] = useState(initialPatientP || formData.PatientP || "");
+    const [codeDossier, setCodeDossier] = useState(initialCodeDossier || formData.Code_dossier || "");
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -37,7 +38,9 @@ export default function PatientInfoCaisseManuelle({ formData, setFormData, onCod
 
     useEffect(() => {
         if (CodePrestation.trim() === "") {
-            resetForm();
+            // Examen direct : le code n'existe pas encore — ne pas vider le
+            // formulaire pré-rempli depuis le patient ni appeler l'API.
+            if (!examenDirect) resetForm();
             return;
         }
 
@@ -76,7 +79,16 @@ export default function PatientInfoCaisseManuelle({ formData, setFormData, onCod
                     patientId: data.patientId || data.patient || prev.patientId,
                     PatientP: data.patient || "",
                     Assure: data.Assure || data.assure || prev.Assure,
-                    medecinPrescripteur: data.medecinPrescripteur || prev.medecinPrescripteur,
+                    medecinPrescripteur: data.typePassage === "EXAMEN_DIRECT"
+                        ? (data.nomPrescripteur || prev.medecinPrescripteur)
+                        : data.medecinPrescripteur || prev.medecinPrescripteur,
+                    medecinPrescripteurId: data.typePassage === "EXAMEN_DIRECT" && data.idPrescripteurExterne
+                        ? String(data.idPrescripteurExterne)
+                        : prev.medecinPrescripteurId,
+                    medecinPrescripteurExterne: data.typePassage === "EXAMEN_DIRECT"
+                        ? !!data.medecinExterne
+                        : prev.medecinPrescripteurExterne,
+                    apporteurPassageId: data.idApporteurPassage ? String(data.idApporteurPassage) : prev.apporteurPassageId,
                     Rclinique: data.Rclinique || prev.Rclinique,
                     societePatient: data.SOCIETE_PATIENT || data.societe || prev.societePatient,
                     Code_dossier: data.Code_dossier || prev.Code_dossier,
@@ -99,14 +111,21 @@ export default function PatientInfoCaisseManuelle({ formData, setFormData, onCod
                 resetForm();
                 setErrorMessage("Impossible de récupérer les informations, veuillez réessayer.");
             });
-    }, [CodePrestation, setFormData]);
+    }, [CodePrestation, setFormData, examenDirect]);
 
 
     return (
         <Card className="mb-1 shadow-sm">
             <Card.Header className="bg-light">Information Patient</Card.Header>
             <Card.Body>
-                {/* N° Prestation */}
+                {/* N° Prestation : saisi en flux classique, généré en examen direct */}
+                {examenDirect ? (
+                    <div className={`alert ${CodePrestation || formData.CodePrestation ? "alert-success" : "alert-info"} mb-1 py-2`}>
+                        {CodePrestation || formData.CodePrestation
+                            ? <>EXAMEN DIRECT — N° Prestation : <b>{CodePrestation || formData.CodePrestation}</b></>
+                            : "EXAMEN DIRECT — le N° Prestation sera généré à l'enregistrement"}
+                    </div>
+                ) : (
                 <Form.Group className="mb-1">
                     <Form.Label>N° Prestation</Form.Label>
                     <Form.Control
@@ -123,6 +142,7 @@ export default function PatientInfoCaisseManuelle({ formData, setFormData, onCod
                     />
                     {errorMessage && <div className="invalid-feedback d-block">{errorMessage}</div>}
                 </Form.Group>
+                )}
 
                 {/* Message info */}
                 {infoMessage && <div className="alert alert-info mt-2">{infoMessage}</div>}

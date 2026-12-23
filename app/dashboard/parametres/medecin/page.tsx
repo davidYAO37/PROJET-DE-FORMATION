@@ -6,6 +6,8 @@ import AjouterMedecin from './AjouterMedecin';
 import ModifierMedecin from './ModifierMedecin';
 import { Medecin } from '@/types/medecin';
 import Sidebar from '@/components/Sidebar';
+import { Badge } from 'react-bootstrap';
+import { SERVICE_PRATICIEN_LABELS, servicePraticien } from '@/lib/medecin';
 
 
 const ITEMS_PER_PAGE = 10;
@@ -51,7 +53,7 @@ export default function Medecins() {
 
   const handleAddMedecin = (medecin: Medecin) => {
     setMedecins((prev) => [...prev, medecin]);
-    showNotification(`✅ Médecin "${medecin.nom}" ajouté.`, 'success');
+    showNotification(`✅ Praticien "${medecin.nom}" ajouté.`, 'success');
   };
 
   const handleEditClick = (medecin: Medecin) => {
@@ -104,7 +106,8 @@ export default function Medecins() {
   const filtered = medecins.filter((m) =>
     m?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     m?.prenoms?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m?.specialite?.toLowerCase().includes(searchTerm.toLowerCase())
+    m?.specialite?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    SERVICE_PRATICIEN_LABELS[servicePraticien(m?.service)].toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
@@ -114,7 +117,7 @@ export default function Medecins() {
     <div className="flex-grow-1 bg-light">
       <Container className="py-4">
         <Row className="mb-3 align-items-center">
-          <Col><h2>Liste des Médecins</h2></Col>
+          <Col><h2>Liste des praticiens</h2></Col>
         </Row>
         <Row className="mb-3">
           <Col md={6}>
@@ -123,7 +126,7 @@ export default function Medecins() {
             </InputGroup>
           </Col>
           <Col md={6} className="text-end">
-            <Button variant="success" onClick={() => setShowAddModal(true)}><FaPlus className="me-2" />Ajouter Médecin</Button>
+            <Button variant="success" onClick={() => setShowAddModal(true)}><FaPlus className="me-2" />Ajouter un praticien</Button>
           </Col>
         </Row>
 
@@ -139,8 +142,9 @@ export default function Medecins() {
                   <th>#</th>
                   <th>Nom</th>
                   <th>Prénoms</th>
+                  <th>Service</th>
                   <th>Spécialité</th>
-                  <th>Email Médecin</th>
+                  <th>Email</th>
                   <th>Taux Honoraire</th>
                   <th>Taux Prescription</th>
                   <th>Taux Execution</th>
@@ -150,8 +154,8 @@ export default function Medecins() {
               <tbody>
                 {paginated.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center">
-                      Aucun médecin trouvé.
+                    <td colSpan={9} className="text-center">
+                      Aucun praticien trouvé.
                     </td>
                   </tr>
                 ) : (
@@ -160,6 +164,16 @@ export default function Medecins() {
                       <td>{idx + 1 + (currentPage - 1) * ITEMS_PER_PAGE}</td>
                       <td>{medecin.nom}</td>
                       <td>{medecin.prenoms}</td>
+                      <td>
+                        {(() => {
+                          const s = servicePraticien(medecin.service);
+                          return (
+                            <Badge bg={s === 'medecin' ? 'primary' : s === 'sagefemme' ? 'danger' : 'info'}>
+                              {SERVICE_PRATICIEN_LABELS[s]}
+                            </Badge>
+                          );
+                        })()}
+                      </td>
                       <td>{medecin.specialite}</td>
                       <td>{medecin.EmailMed || 'N/A'}</td>
                       <td>{medecin.TauxHonoraire || 0}</td>

@@ -13,6 +13,8 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { affecterLitDepuisLignes, LitServiceError } from "@/lib/litService";
 import { checkApporteurActif, extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
 import { requireSessionCaisse } from "@/lib/sessionCaisseService";
+import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect, lierPrescripteurExterneApporteur } from "@/lib/examenDirect";
+import { normalizeText } from "@/lib/searchText";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin", "medecin", "biologiste", "infirmier", "caisse"];
@@ -188,8 +190,9 @@ export async function POST(req: NextRequest) {
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
             // Utiliser les informations patient de la consultation
-            IdPatient: consultationData.IdPatient ?
-                new mongoose.Types.ObjectId(consultationData.IdPatient) : null,
+            IdPatient: consultationData.IdPatient
+                ? new mongoose.Types.ObjectId(consultationData.IdPatient)
+                : (mongoose.isValidObjectId(header.IdPatient) ? new mongoose.Types.ObjectId(header.IdPatient) : null),
             PatientP: consultationData.PatientP || header.PatientP || "",
             Code_dossier: consultationData.Code_dossier || header.Code_dossier || "",
 
@@ -243,6 +246,18 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // Règle 3 : un apporteur qui fait office de prescripteur est enregistré/lié
+        // comme prescripteur externe, sauf si le registre a déjà fixé l'id.
+        if (apporteur && !idPrescripteurExterne && normalizeText(prescripteurNom) === normalizeText(apporteur.nom)) {
+            const idLie = await lierPrescripteurExterneApporteur(context.connection, apporteur, context);
+            if (idLie) {
+                idPrescripteurExterne = idLie;
+                prescripteurExterne = true;
+                examenData.idPrescripteurExterne = idLie;
+                examenData.prescripteurExterne = true;
+            }
+        }
+
         const tauxApporteurLigne = (l: any) => {
             const existante = l.IDLignePrestation ? existanteParId.get(String(l.IDLignePrestation)) : undefined;
             if (existante && String(existante.idApporteur || "") === String(apporteur?._id || "") && existante.tauxApporteur !== undefined && existante.tauxApporteur !== null) {
@@ -267,6 +282,51 @@ export async function POST(req: NextRequest) {
                 }),
             })));
         if (refusApporteur) return refusApporteur;
+
+        // Passage « examen direct » : sans CodePrestation, la visite d'examen
+        // (0 F) est créée au vol ici — après toutes les validations pouvant
+        // retourner une erreur avant écriture — puis supprimée si la suite
+        // de l'enregistrement échoue.
+        let visiteCreee: any = null;
+        if (header.typePassage === TYPE_EXAMEN_DIRECT && !header.CodePrestation && !header._id) {
+            const resultatVisite = await creerPassageExamenDirect(context.connection, context, {
+                IdPatient: header.IdPatient,
+                Recupar,
+                assure: header.Assure === "NON ASSURE" ? "non" : header.Assure === "TARIF MUTUALISTE" ? "mutualiste" : "preferentiel",
+                selectedAssurance: header.IDASSURANCE,
+                taux: header.Taux,
+                matricule: header.Numcarte,
+                NumBon: header.NumBon,
+                idSocieteAssurance: header.societeAssuranceId || header.IDSOCIETEASSURANCE,
+                societePatient: header.SOCIETE_PATIENT,
+                selectedMedecin: header.medecinPrescripteurExterne ? undefined : header.medecinPrescripteurId,
+                prescripteurExterneId: header.medecinPrescripteurExterne ? header.medecinPrescripteurId : undefined,
+                medecinExterne: header.medecinPrescripteurExterne && !header.medecinPrescripteurId ? prescripteurNom : undefined,
+                apporteurPassageId: header.apporteurPassageId || header.apporteurId,
+            });
+            if ("erreur" in resultatVisite) {
+                return NextResponse.json(
+                    { error: resultatVisite.erreur.message },
+                    { status: resultatVisite.erreur.statut }
+                );
+            }
+            visiteCreee = resultatVisite.consultation;
+            header.CodePrestation = visiteCreee.CodePrestation;
+            // La visite fraîchement créée fait office de consultation : IdPatient,
+            // PatientP, Code_dossier, Sexe et IDMEDECIN se propagent à l'examen,
+            // au reçu et aux lignes comme pour une prestation classique.
+            consultationData = await Consultation.findOne({ CodePrestation: header.CodePrestation }).lean() || {};
+            examenData.CodePrestation = header.CodePrestation;
+            examenData.IdPatient = consultationData.IdPatient
+                ? new mongoose.Types.ObjectId(consultationData.IdPatient)
+                : examenData.IdPatient;
+            examenData.PatientP = consultationData.PatientP || examenData.PatientP;
+            examenData.Code_dossier = consultationData.Code_dossier || examenData.Code_dossier;
+            examenData.sexe = consultationData.Sexe || examenData.sexe;
+            examenData.idMedecin = prescripteurNom
+                ? (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null)
+                : null;
+        }
 
         // Un reçu (Facturation) n'est créé que pour un versement réel :
         // montant encaissé > 0, ou nouvelles lignes réglées (y compris 0 F en tiers payant).
@@ -296,14 +356,22 @@ export async function POST(req: NextRequest) {
                     );
                 }
             } else {
-                saved = await ExamenHospitalisation.findOneAndUpdate(
-                    {
-                        CodePrestation: header.CodePrestation,
-                        Designationtypeacte: header.Designationtypeacte,
-                    },
-                    examenData,
-                    { new: true, upsert: true, setDefaultsOnInsert: true }
-                );
+                // Pas d'upsert : un examen existant pour ce couple doit être
+                // modifié via son _id, jamais écrasé par une création.
+                const existant = await ExamenHospitalisation.findOne({
+                    CodePrestation: header.CodePrestation,
+                    Designationtypeacte: header.Designationtypeacte,
+                }).lean();
+                if (existant) {
+                    return NextResponse.json(
+                        {
+                            error: "EXAMEN_EXISTANT",
+                            message: `Un examen ${header.Designationtypeacte} existe déjà pour la prestation ${header.CodePrestation}. Rechargez la fiche pour le modifier.`,
+                        },
+                        { status: 409 }
+                    );
+                }
+                saved = await ExamenHospitalisation.create(examenData);
             }
 
             hospId = saved._id;
@@ -379,6 +447,11 @@ export async function POST(req: NextRequest) {
                 factureSaved = await Facturation.create(factData);
             }
         } catch (err) {
+            // La visite d'examen créée au vol par cette requête ne doit pas
+            // rester orpheline quand l'examen, le lit ou le reçu échoue.
+            if (visiteCreee?._id) {
+                await Consultation.deleteOne({ _id: visiteCreee._id });
+            }
             if (err instanceof LitServiceError) {
                 return NextResponse.json(
                     { error: "Lit", message: err.message },
@@ -559,6 +632,7 @@ export async function POST(req: NextRequest) {
             message: isUpdate ? "Examen mis à jour avec succès" : "Examen créé avec succès",
             id: hospId,
             factureId: factureSaved?._id?.toString() || "",
+            codePrestation: header.CodePrestation || "",
             lignesCount: lignes.length,
         });
     } catch (e: any) {

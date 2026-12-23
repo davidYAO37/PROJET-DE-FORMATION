@@ -6,6 +6,7 @@ import { IEncaissementCaisse } from "@/models/EncaissementCaisse";
 import { IRendezVous } from "@/models/RendezVous";
 import { IExamenHospitalisation } from "@/models/examenHospit";
 import { IConsultation } from "@/models/consultation";
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 import { ISortieStock } from "@/models/SortieStock";
 
 /**
@@ -107,9 +108,9 @@ export async function GET(req: NextRequest) {
       const Consultation = getTenantModel<IConsultation>(context.connection, "Consultation");
       taches.push((async () => {
         const [total, parMedecin] = await Promise.all([
-          Consultation.countDocuments({ ...filter, Date_consulation: jour }),
+          Consultation.countDocuments({ ...filter, ...FILTRE_HORS_EXAMEN_DIRECT, Date_consulation: jour }),
           Consultation.aggregate([
-            { $match: { ...filter, Date_consulation: jour } },
+            { $match: { ...filter, ...FILTRE_HORS_EXAMEN_DIRECT, Date_consulation: jour } },
             { $group: { _id: "$Medecin", nb: { $sum: 1 } } },
             { $sort: { nb: -1 } },
             { $limit: 10 },

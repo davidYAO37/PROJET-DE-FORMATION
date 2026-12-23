@@ -16,6 +16,7 @@ import ExamenHospitalisationModal from '../components/ExamenHospitModal';
 import ExamenHospitalisationModalBilan from '../../serviceaccueil/components/ExamenHospitModalBilan';
 import FicheConsultation from '../components/ConsultationAdd/FicheConsultation';
 import PatientServiceModalLabo from '@/components/PatientServiceModalLabo';
+import CodePrestationModal from '@/components/CodePrestationModal';
 
 
 export default function PageLabo() {
@@ -40,6 +41,8 @@ export default function PageLabo() {
   const [showExamenHospitalisationModalBilan, setShowExamenHospitalisationModalBilan] = useState(false);
   const [showConsultationModal, setShowConsultationModal] = useState(false);
   const [consultationJour, setConsultationJour] = useState<string | null>(null);
+  // N° prestation affiché après fermeture automatique de la fiche validée
+  const [codePrestationGenere, setCodePrestationGenere] = useState<string | null>(null);
 
   // États pour le modal PatientServiceModalAccueil
   const [showPatientServiceModal, setShowPatientServiceModal] = useState(false);
@@ -497,10 +500,21 @@ export default function PageLabo() {
               <p>Code Prestation : <b>{consultationJour}</b></p>
             </div>
           ) : (
-            <FicheConsultation patient={selectedPatient} />
+            <FicheConsultation
+              patient={selectedPatient}
+              onClose={(code) => {
+                setShowConsultationModal(false);
+                if (code) setCodePrestationGenere(code);
+              }}
+            />
           )}
         </Modal.Body>
       </Modal>
+
+      <CodePrestationModal
+        code={codePrestationGenere}
+        onHide={() => setCodePrestationGenere(null)}
+      />
     </Container>
 
   );

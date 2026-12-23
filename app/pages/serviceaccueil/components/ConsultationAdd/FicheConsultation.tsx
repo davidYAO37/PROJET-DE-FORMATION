@@ -13,7 +13,7 @@ import ResumeMontants from "./ResumeMontants";
 
 type FicheConsultationProps = {
     patient: Patient | null;
-    onClose?: () => void; // callback pour fermer le modal
+    onClose?: (codePrestation?: string) => void; // callback pour fermer le modal
 };
 
 export default function FicheConsultation({ patient, onClose }: FicheConsultationProps) {
@@ -279,6 +279,7 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
                     : "Consultation enregistrée avec succès ✅"
             );
             setSaved(true); // ✅ consultation validée
+            onClose?.(CodePrestation); // fermeture automatique du modal
         } catch (e: any) {
             setError(e.message || "Erreur inconnue");
         } finally {
@@ -380,17 +381,6 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
                 >
                     {loading ? "Enregistrement..." : "Va à la caisse"}
                 </Button>
-
-                {saved && onClose && (
-                    <Button
-                        variant="secondary"
-                        size="lg"
-                        className="fw-bold"
-                        onClick={onClose}
-                    >
-                        Fermer
-                    </Button>
-                )}
             </div>
         </Card>
     );

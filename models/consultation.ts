@@ -17,6 +17,9 @@ export interface IConsultation extends Document {
   assurance: string;
   Assure: string;                       // "NON ASSURE" | "TARIF MUTUALISTE" | "TARIF ASSURE"
   IDASSURANCE?: mongoose.Types.ObjectId;
+  typePassage?: "CONSULTATION" | "EXAMEN_DIRECT";
+  idPrescripteurExterne?: mongoose.Types.ObjectId;
+  idApporteurPassage?: mongoose.Types.ObjectId;
 
   Prix_Assurance: number;
   PrixClinique: number;
@@ -116,6 +119,9 @@ const ConsultationSchema: Schema<IConsultation> = new Schema(
     assurance: { type: String, required: true },
     Assure: { type: String, required: true },
     IDASSURANCE: { type: Schema.Types.ObjectId, ref: "Assurance" },
+    typePassage: { type: String, enum: ["CONSULTATION", "EXAMEN_DIRECT"] },
+    idPrescripteurExterne: { type: Schema.Types.ObjectId, ref: "PrescripteurExterne" },
+    idApporteurPassage: { type: Schema.Types.ObjectId, ref: "Apporteur" },
 
     Prix_Assurance: { type: Number, default: 0 },
     PrixClinique: { type: Number, default: 0 },

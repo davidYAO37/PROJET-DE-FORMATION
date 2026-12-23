@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Container, Row, Col, Form } from "react-bootstrap";
 import { defaultFormData, ExamenHospitalisationForm } from "@/types/examenHospitalisation";
+import { Patient } from "@/types/patient";
 import PatientInfoCaisse from "./PatientInfoCaisseManuelle";
 import AssuranceInfoCaisse from "./AssuranceInfoCaisseManuelle";
 import TablePrestationsCaisse from "./ActesTableCaisseManuelle";
@@ -37,12 +38,22 @@ type HospitalisationPageCaisseProps = {
     params: PageProps['params'];
     searchParams: PageProps['searchParams'];
     onSuccess?: (factureId?: string) => void;
+    examenDirect?: boolean;
+    patientDirect?: Patient | null;
+    onCodePrestationGenere?: (code: string) => void;
+    // Saisie sans paiement (accueil) : le bloc de caisse est masqué, l'examen
+    // est enregistré via /api/examenhospitalisation et mis en attente de paiement.
+    sansPaiement?: boolean;
 };
 
 export default function HospitalisationPageCaisse({
     params,
     searchParams,
-    onSuccess
+    onSuccess,
+    examenDirect = false,
+    patientDirect = null,
+    onCodePrestationGenere,
+    sansPaiement = false
 }: HospitalisationPageCaisseProps) {
 
     const { entreprise } = useEntreprise();
@@ -61,11 +72,39 @@ export default function HospitalisationPageCaisse({
         Rclinique = ""
     } = params || {};
 
-    const [formData, setFormData] = useState<ExamenHospitalisationForm>({
-        ...defaultFormData,
-        CodePrestation: CodePrestation || "",
-        typeacte: Designationtypeacte || "",
-        Code_dossier: String(Code_dossier) || ""
+    const [formData, setFormData] = useState<ExamenHospitalisationForm>(() => {
+        const base: ExamenHospitalisationForm = {
+            ...defaultFormData,
+            CodePrestation: CodePrestation || "",
+            typeacte: Designationtypeacte || "",
+            Code_dossier: String(Code_dossier) || ""
+        };
+        // Examen direct sans CodePrestation : la fiche est pré-remplie depuis
+        // le patient choisi ; le passage « VISITE D'EXAMEN » sera créé par le
+        // serveur à l'enregistrement et le N° Prestation généré renvoyé.
+        if (examenDirect && patientDirect && !CodePrestation) {
+            const assureDirect =
+                patientDirect.TarifPatient === "Non Assuré" ? "NON ASSURE"
+                    : patientDirect.TarifPatient === "Mutualiste" ? "TARIF MUTUALISTE"
+                        : "TARIF ASSURE";
+            base.patientId = String(patientDirect._id || "");
+            base.PatientP = `${patientDirect.Nom || ""} ${patientDirect.Prenoms || ""}`.trim();
+            base.Code_dossier = patientDirect.Code_dossier || "";
+            base.Assure = assureDirect;
+            base.societePatient = patientDirect.SOCIETE_PATIENT || "";
+            base.assurance = {
+                ...base.assurance,
+                assuranceId: patientDirect.IDASSURANCE || patientDirect.assurance || "",
+                type: assureDirect,
+                taux: Number(patientDirect.Taux) || 0,
+                matricule: patientDirect.Matricule || "",
+                societe: patientDirect.SOCIETE_PATIENT || "",
+                societeId: patientDirect.IDSOCIETEASSURANCE ? String(patientDirect.IDSOCIETEASSURANCE) : "",
+                numero: patientDirect.IDSOCIETEASSURANCE ? String(patientDirect.IDSOCIETEASSURANCE) : "",
+                adherent: patientDirect.Souscripteur || "",
+            };
+        }
+        return base;
     });
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -422,9 +461,13 @@ export default function HospitalisationPageCaisse({
             resteAPayer: 0,
             TotalapayerPatient: 0,
             Rclinique: "",
-            // Réinitialiser l'assurance par défaut en mode création
-            Assure: defaultFormData.Assure,
-            assurance: defaultFormData.assurance,
+            // Réinitialiser l'assurance par défaut en mode création — sauf en
+            // examen direct où l'assurance pré-remplie/hydratée doit survivre
+            // au choix d'une nouvelle nature d'acte sur le même passage
+            ...(examenDirect ? {} : {
+                Assure: defaultFormData.Assure,
+                assurance: defaultFormData.assurance,
+            }),
         }));
     };
 
@@ -434,7 +477,7 @@ export default function HospitalisationPageCaisse({
             return;
         }
 
-        const res = await fetch(`/api/examenhospitalisationFacture?CodePrestation=${encodeURIComponent(codePrestation)}&typeActe=${encodeURIComponent(typeActeValue)}`);
+        const res = await fetch(`/api/${sansPaiement ? "examenhospitalisation" : "examenhospitalisationFacture"}?CodePrestation=${encodeURIComponent(codePrestation)}&typeActe=${encodeURIComponent(typeActeValue)}`);
 
         if (!res.ok) {
             resetCreationState(typeActeValue);
@@ -624,6 +667,7 @@ export default function HospitalisationPageCaisse({
                         formData={formData}
                         setFormData={setFormData}
                         initialCodeDossier={String(Code_dossier)}
+                        examenDirect={examenDirect}
                         //initialPatientP={initialPatientP}
                         onCodePrestationChange={(code) => {
                             setCodePrestation(code);
@@ -731,6 +775,7 @@ export default function HospitalisationPageCaisse({
                                 setCurrentLignes(lignes);
                             }}
                             filtreTypeActe={typesActe.find((t) => t.Designation === (formData.typeacte || formData.Designationtypeacte)) || null}
+                            masquerColonnePaye={sansPaiement}
                         />
                     </Row>
                     <Row>
@@ -744,6 +789,8 @@ export default function HospitalisationPageCaisse({
                             />
                         </Col>
                     </Row>
+                    {/* Saisie accueil : pas d'encaissement, le paiement se fera à la caisse */}
+                    {!sansPaiement && (
                     <Row className="mt-2">
                         <Col>
                             <PaiementInfoCaisse
@@ -756,6 +803,7 @@ export default function HospitalisationPageCaisse({
                             />
                         </Col>
                     </Row>
+                    )}
 
                     <ActionsButtonsCaisse
                         disabled={!!errorMessage}
@@ -765,7 +813,7 @@ export default function HospitalisationPageCaisse({
                         examenHospitId={examenHospitId}
                         onSubmit={async () => {
                             // validations principales
-                            if (!codePrestation) {
+                            if (!codePrestation && !examenDirect) {
                                 alert("Code prestation manquant. Veuillez vérifier la consultation.");
                                 return;
                             }
@@ -791,7 +839,7 @@ export default function HospitalisationPageCaisse({
                             const modePaiementValue = modePaiement.trim();
                             // Tiers payant intégral : rien à encaisser, le mode de paiement n'est pas requis
                             const tiersPayantIntegral = (formData.TotalapayerPatient || 0) <= 0;
-                            if (!modePaiementValue && !tiersPayantIntegral) {
+                            if (!sansPaiement && !modePaiementValue && !tiersPayantIntegral) {
                                 alert("Veuillez sélectionner le mode paiement SVP");
                                 return;
                             }
@@ -841,8 +889,9 @@ export default function HospitalisationPageCaisse({
                                 return;
                             }
 
+                            // Saisie accueil : les lignes restent « Non Payé », la caisse règlera
                             const lignesPayees = lignesValides.filter((l) => l.AFacturer === "Payé");
-                            if (lignesPayees.length === 0) {
+                            if (!sansPaiement && lignesPayees.length === 0) {
                                 alert("Merci de régler une facture avant cette action ");
                                 return;
                             }
@@ -858,7 +907,11 @@ export default function HospitalisationPageCaisse({
 
                             const header = {
                                 _id: examenHospitId || undefined,
-                                CodePrestation: codePrestation || formData.patientId, // fallback si besoin
+                                ...(examenDirect && { typePassage: "EXAMEN_DIRECT" }),
+                                // En examen direct, un code vide demande au serveur de
+                                // créer le passage « VISITE D'EXAMEN » dans la même requête
+                                CodePrestation: examenDirect ? (codePrestation || "") : (codePrestation || formData.patientId), // fallback si besoin
+                                apporteurPassageId: formData.apporteurPassageId || "",
                                 Rclinique: formData.Rclinique,
                                 IDASSURANCE: formData.assurance.assuranceId || undefined,
                                 Assurance: formData.assurance?.designationassurance || "",
@@ -872,11 +925,11 @@ export default function HospitalisationPageCaisse({
                                 SortieLe: formData.dateSortie || undefined,
                                 nombreDeJours: formData.nombreDeJours || 0,
                                 Designationtypeacte: formData.typeacte || "",
-                                Modepaiement: modePaiementValue || "Prise en charge",
+                                Modepaiement: sansPaiement ? undefined : (modePaiementValue || "Prise en charge"),
                                 Assure: formData.Assure,
                                 societeAssuranceId: formData.assurance.societeId || undefined,
                                 accepteSurplus: formData.assurance.accepteSurplus ?? true,
-                                Payeoupas: (formData.resteAPayer || 0) <= 0,
+                                Payeoupas: sansPaiement ? false : (formData.resteAPayer || 0) <= 0,
                                 Restapayer: formData.resteAPayer || 0,
                                 TotaleTaxe: totaux.totalTaxe || 0,
                                 Montanttotal: formData.factureTotal || 0,
@@ -890,15 +943,16 @@ export default function HospitalisationPageCaisse({
                                 medecinPrescripteur: (formData.medecinPrescripteur || formData.apporteurNom || "").toString().trim(),
                                 medecinPrescripteurId: formData.medecinPrescripteurId || "",
                                 medecinPrescripteurExterne: formData.medecinPrescripteurExterne || false,
-                                MontantRecu: Number.isFinite(montantEncaisse) ? montantEncaisse : 0,
+                                // Saisie accueil : rien n'est encaissé, l'examen attend le paiement caisse
+                                MontantRecu: sansPaiement ? 0 : (Number.isFinite(montantEncaisse) ? montantEncaisse : 0),
                                 reduction: formData.reduction || 0,
                                 MotifRemise: formData.MotifRemise || "",
-                                statutPrescriptionMedecin: 3,
-                                StatutPaiement: (formData.resteAPayer || 0) <= 0 ? "Facture Payée" : "En cours de Paiement",
+                                statutPrescriptionMedecin: sansPaiement ? 2 : 3,
+                                StatutPaiement: sansPaiement ? "Pas facturé" : ((formData.resteAPayer || 0) <= 0 ? "Facture Payée" : "En cours de Paiement"),
                             };
 
                             // Utiliser les lignes actuelles du composant ActesTable
-                            const resp = await fetch('/api/examenhospitalisationFacture', {
+                            const resp = await fetch(sansPaiement ? '/api/examenhospitalisation' : '/api/examenhospitalisationFacture', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ header, lignes: lignesValides, Recupar: recuPar }),
@@ -918,6 +972,13 @@ export default function HospitalisationPageCaisse({
                                 return;
                             }
                             alert(out?.message || 'Facture enregistrée avec succès');
+
+                            // Examen direct : le passage créé au vol renvoie son
+                            // N° Prestation, remonté au modal pour l'enchaînement
+                            if (out?.codePrestation) {
+                                setCodePrestation(out.codePrestation);
+                                onCodePrestationGenere?.(out.codePrestation);
+                            }
 
                             // Appeler le callback onSuccess avec l'ID de la facture pour afficher le reçu
                             onSuccess?.(out?.factureId);

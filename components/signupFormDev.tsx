@@ -4,6 +4,7 @@ import axios from "axios";
 import { Modal, Button } from "react-bootstrap";
 import EntrepriseSelect from "./EntrepriseSelect";
 import PermissionsSelector, { defaultPermissionsForRole } from "@/components/PermissionsSelector";
+import SectionTitre from "@/components/ModalSectionTitre";
 
 const SignupFormDev = () => {
   const [form, setForm] = useState({ nom: "", prenom: "", email: "", type: "", entrepriseId: "" });
@@ -381,120 +382,148 @@ const SignupFormDev = () => {
  onHide={() => setShowNewUserModal(false)}
  centered
  size="lg" backdrop="static" keyboard={false}>
-        <Modal.Header closeButton>
-          <Modal.Title>
-            <i className="bi bi-person-plus me-2"></i>
-            Nouveau compte Administrateur
-          </Modal.Title>
+        <Modal.Header closeButton className="border-0 pb-0">
+          <div>
+            <Modal.Title className="d-flex align-items-center gap-2">
+              Nouveau compte Administrateur
+            </Modal.Title>
+            <div className="text-muted" style={{ fontSize: '0.82rem' }}>
+              Créez un compte, choisissez son entreprise, son rôle et ses accès.
+            </div>
+          </div>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className="pt-3">
           {message && <div className="alert alert-info">{message}</div>}
 
           <form onSubmit={handleSubmit}>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label">Nom</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="nom"
-                  placeholder="Nom"
-                  value={form.nom}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Prénom</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="prenom"
-                  placeholder="Prénom"
-                  value={form.prenom}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Email</label>
-                <input
-                  type="email"
-                  className="form-control"
-                  name="email"
-                  placeholder="Email"
-                  value={form.email}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Mot de passe</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Mot de passe"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Rôle</label>
-                <select
-                  className="form-select"
-                  name="type"
-                  value={form.type}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Sélectionnez un rôle</option>
-                  <option value="admin">Administrateur</option>
-                  <option value="accueil">Service Accueil</option>
-                  <option value="accueil-caisse">Accueil + Caisse</option>
-                  <option value="biologiste">Biologiste</option>
-                  <option value="caisse">Caissière</option>
-                  <option value="comptable">Comptabilité</option>
-                  <option value="infirmier">Infirmier</option>
-                  <option value="sagefemme">Sage-Femme</option>
-                  <option value="medecin">Medecin</option>
-                  <option value="pharmacien">Pharmacie</option>
-                  <option value="radiologue">Radiologie</option>
-                  <option value="technicienlabo">Technicien laboratoire</option>
-                  <option value="facturation">Facturation</option>
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Entreprise</label>
-                <EntrepriseSelect
-                  value={form.entrepriseId}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              {form.type && form.type !== "admin" && form.type !== "adminsuper" && (
-                <div className="col-12">
-                  <PermissionsSelector
-                    services={permServices}
-                    actions={permActions}
-                    role={form.type}
-                    onChange={({ services, actions }) => {
-                      setPermServices(services);
-                      setPermActions(actions);
-                      setPermCustomized(true);
-                    }}
-                    onResetToDefaults={() => {
-                      const defaults = defaultPermissionsForRole(form.type);
-                      setPermServices(defaults.services);
-                      setPermActions(defaults.actions);
-                      setPermCustomized(false);
-                    }}
+            <div className="border rounded-3 p-3 mb-3 bg-white">
+              <SectionTitre icon="bi-person-vcard" titre="Identité" />
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Nom</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    name="nom"
+                    placeholder="Nom"
+                    value={form.nom}
+                    onChange={handleChange}
+                    required
                   />
                 </div>
-              )}
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Prénom</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    name="prenom"
+                    placeholder="Prénom"
+                    value={form.prenom}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="d-flex justify-content-end gap-2 mt-4">
+            <div className="border rounded-3 p-3 mb-3 bg-white">
+              <SectionTitre
+                icon="bi-person-lock"
+                titre="Identifiants de connexion"
+                hint="L'email servira à la connexion du compte."
+              />
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Email</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    name="email"
+                    placeholder="adresse@exemple.com"
+                    value={form.email}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Mot de passe</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    placeholder="Mot de passe initial"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="border rounded-3 p-3 mb-3 bg-white">
+              <SectionTitre
+                icon="bi-briefcase"
+                titre="Rôle et entreprise"
+                hint="Le rôle détermine l'écran d'accueil et les droits par défaut."
+              />
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Rôle</label>
+                  <select
+                    className="form-select"
+                    name="type"
+                    value={form.type}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="">Sélectionnez un rôle</option>
+                    <option value="admin">Administrateur</option>
+                    <option value="accueil">Service Accueil</option>
+                    <option value="accueil-caisse">Accueil + Caisse</option>
+                    <option value="biologiste">Biologiste</option>
+                    <option value="caisse">Caissière</option>
+                    <option value="comptable">Comptabilité</option>
+                    <option value="infirmier">Infirmier</option>
+                    <option value="sagefemme">Sage-Femme</option>
+                    <option value="medecin">Medecin</option>
+                    <option value="pharmacien">Pharmacie</option>
+                    <option value="radiologue">Radiologie</option>
+                    <option value="technicienlabo">Technicien laboratoire</option>
+                    <option value="facturation">Facturation</option>
+                  </select>
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Entreprise</label>
+                  <EntrepriseSelect
+                    value={form.entrepriseId}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            {form.type && form.type !== "admin" && form.type !== "adminsuper" && (
+              <div className="mb-3">
+                <PermissionsSelector
+                  services={permServices}
+                  actions={permActions}
+                  role={form.type}
+                  onChange={({ services, actions }) => {
+                    setPermServices(services);
+                    setPermActions(actions);
+                    setPermCustomized(true);
+                  }}
+                  onResetToDefaults={() => {
+                    const defaults = defaultPermissionsForRole(form.type);
+                    setPermServices(defaults.services);
+                    setPermActions(defaults.actions);
+                    setPermCustomized(false);
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="d-flex justify-content-end gap-2 mt-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -840,13 +869,17 @@ const SignupFormDev = () => {
  onHide={handleCancelEdit}
  centered
  size="lg" backdrop="static" keyboard={false}>
-              <Modal.Header closeButton>
-                <Modal.Title>
-                  <i className="bi bi-pencil-square me-2"></i>
-                  Modifier le rôle de l'utilisateur
-                </Modal.Title>
+              <Modal.Header closeButton className="border-0 pb-0">
+                <div>
+                  <Modal.Title className="d-flex align-items-center gap-2">
+                    Modifier le rôle de l'utilisateur
+                  </Modal.Title>
+                  <div className="text-muted" style={{ fontSize: '0.82rem' }}>
+                    Changez le rôle du compte et ajustez ses droits d'accès.
+                  </div>
+                </div>
               </Modal.Header>
-              <Modal.Body>
+              <Modal.Body className="pt-3">
                 {editMessage && (
                   <div className={`alert ${editMessage.includes('✅') ? 'alert-success' : 'alert-info'} mb-3`}>
                     {editMessage}
@@ -855,25 +888,26 @@ const SignupFormDev = () => {
 
                 {!editMessage.includes('✅') && (
                   <>
-                    <div className="alert alert-info d-flex align-items-center">
-                      <i className="bi bi-info-circle-fill me-2"></i>
+                    <div className="border rounded-3 p-3 mb-3 bg-white d-flex align-items-center gap-3">
+                      <span
+                        className="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary fw-bold"
+                        style={{ width: 44, height: 44, flexShrink: 0 }}
+                      >
+                        {(editingUser?.prenom?.[0] || '')}{(editingUser?.nom?.[0] || '')}
+                      </span>
                       <div>
-                        <strong>Modification du rôle</strong> : Changez le type de l'utilisateur.
+                        <div className="fw-semibold">{editingUser?.nom} {editingUser?.prenom}</div>
+                        <div className="text-muted small">{editingUser?.email}</div>
                       </div>
+                      <span className="badge bg-primary rounded-pill ms-auto">{editingUser?.type}</span>
                     </div>
 
-                    <p className="mb-3">
-                      Sélectionnez le nouveau rôle pour :
-                    </p>
-
-                    <div className="bg-light p-3 rounded mb-3">
-                      <strong>{editingUser?.nom} {editingUser?.prenom}</strong><br />
-                      <small className="text-muted">{editingUser?.email}</small><br />
-                      <span className="badge bg-primary">{editingUser?.type}</span>
-                    </div>
-
-                    <div className="mb-3">
-                      <label className="form-label">Nouveau rôle</label>
+                    <div className="border rounded-3 p-3 mb-3 bg-white">
+                      <SectionTitre
+                        icon="bi-briefcase"
+                        titre="Nouveau rôle"
+                        hint="Les droits sont réinitialisés aux valeurs par défaut du rôle choisi."
+                      />
                       <select
                         className="form-select"
                         value={editType}

@@ -362,6 +362,7 @@ export default function FicheConsultationUpdate({ patient, onClose, consultation
 
             setSuccess(`✅ Consultation ${CodePrestation} modifiée avec succès`);
             setSaved(true);
+            onClose?.(); // fermeture automatique du modal
         } catch (e: any) {
             setError(e.message || "Erreur inconnue");
         } finally {

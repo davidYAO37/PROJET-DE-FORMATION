@@ -3,6 +3,7 @@ export type Medecin = {
   nom?: string;
   prenoms?: string;
   specialite?: string;
+  service?: string; // "medecin" | "infirmier" | "sagefemme"
   EmailMed?: string;
   TauxHonoraire?: number;
   TauxPrescription?: number;

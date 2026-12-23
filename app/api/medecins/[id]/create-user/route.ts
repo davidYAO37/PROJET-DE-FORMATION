@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IMedecin } from '@/models/medecin';
-import { UserCollection } from '@/models/users.model';
-import { hashPassword } from '@/utils/auth';
+import { servicePraticien } from '@/lib/medecin';
+import { assurerComptePraticien } from '@/lib/praticienService';
 
 const WRITE_ROLES = ['admin'];
 const WRITE_OPTIONS = { actions: ["gestion_utilisateurs"] };
@@ -44,55 +44,35 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const email = medecin.EmailMed ? medecin.EmailMed.trim().toLowerCase() : '';
     if (!email) {
-      return NextResponse.json({ error: "Le médecin doit avoir un email pour créer son utilisateur" }, { status: 400 });
+      return NextResponse.json({ error: "Le praticien doit avoir un email pour créer son utilisateur" }, { status: 400 });
     }
 
-    const existingUser = await UserCollection.findOne({
-      email,
-      entrepriseId: effectiveEntrepriseId
-    });
+    try {
+      const resultat = await assurerComptePraticien({
+        medecinId: String(id),
+        nom: medecin.nom,
+        prenoms: medecin.prenoms,
+        email,
+        service: servicePraticien(medecin.service),
+        specialite: medecin.specialite,
+        entrepriseId: effectiveEntrepriseId,
+      });
 
-    if (existingUser) {
-      await Medecin.findByIdAndUpdate(id, { userId: existingUser._id });
+      await Medecin.findByIdAndUpdate(id, { userId: resultat.userId });
+      const cree = !!resultat.defaultPassword;
+
       return NextResponse.json({
-        message: "Utilisateur existant lié au médecin",
-        userId: existingUser._id,
-        email: existingUser.email
-      }, { status: 200 });
+        message: resultat.message,
+        userId: resultat.userId,
+        email: resultat.email,
+        ...(resultat.defaultPassword ? { defaultPassword: resultat.defaultPassword } : {}),
+      }, { status: cree ? 201 : 200 });
+    } catch (e: any) {
+      if (e?.message?.includes("identifiant existe déjà")) {
+        return NextResponse.json({ error: e.message }, { status: 409 });
+      }
+      throw e;
     }
-
-    const existingUid = await UserCollection.findOne({
-      uid: `medecin_${id}`,
-      entrepriseId: effectiveEntrepriseId
-    });
-
-    if (existingUid) {
-      return NextResponse.json({ error: "Un utilisateur avec cet identifiant existe déjà" }, { status: 409 });
-    }
-
-    const userType = medecin.specialite?.toLowerCase().trim() === 'radiologie' ? 'radiologue' : 'medecin';
-    const password = email;
-    const hashedPassword = await hashPassword(password);
-
-    const newUser = new UserCollection({
-      nom: medecin.nom,
-      prenom: medecin.prenoms,
-      email,
-      type: userType,
-      entrepriseId: effectiveEntrepriseId,
-      uid: `medecin_${id}`,
-      password: hashedPassword,
-    });
-
-    await newUser.save();
-    await Medecin.findByIdAndUpdate(id, { userId: newUser._id });
-
-    return NextResponse.json({
-      message: "Utilisateur créé et lié au médecin",
-      userId: newUser._id,
-      email: newUser.email,
-      defaultPassword: password
-    }, { status: 201 });
 
   } catch (error: any) {
     console.error("Erreur création utilisateur médecin:", error);

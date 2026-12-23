@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { corpsSecurise } from "@/lib/securiteCorps";
+import { servicePraticien } from "@/lib/medecin";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "biologiste", "infirmier"];
 const WRITE_ROLES = ["admin"];
@@ -30,6 +31,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   try {
     const body = await req.json();
+    if ("service" in body) body.service = servicePraticien(body.service);
     console.log("Données reçues pour modification médecin:", body);
     const updated = await Medecin.findByIdAndUpdate(id, corpsSecurise(body), { new: true });
     if (!updated) return NextResponse.json({ error: "Médecin non trouvé" }, { status: 404 });

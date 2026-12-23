@@ -13,6 +13,8 @@ import { useRouter } from 'next/navigation';
 import ModifierPatientCaisse from './ModifierPatientCaisse';
 import PatientServicesModal from '../components/PatientServicesModal';
 import FicheConsultationUpdateCaisse from '../components/factureAttenteConsult/FicheConsultationUpdateCaisse';
+import ExamenDirectModal from '@/components/examenDirect/ExamenDirectModal';
+import RecuConsultationPrint from '@/app/pages/MesImpressions/recusacte/RecuConsultationPrint';
 
 
 export default function Page() {
@@ -95,7 +97,10 @@ export default function Page() {
     showNotification(`📝 Patient "${updatedPatient.Nom}" modifié.`, 'info');
   };
   const [showConsultationModal, setShowConsultationModal] = useState(false);
+  const [showExamenDirectModal, setShowExamenDirectModal] = useState(false);
   const [consultationJour, setConsultationJour] = useState<string | null>(null);
+  // Reçu affiché après fermeture automatique de la fiche de facturation
+  const [recuConsultation, setRecuConsultation] = useState<any | null>(null);
 
   // ✅ Supprimer patient avec loader par id
   const [deleteLoadingId, setDeleteLoadingId] = useState<string | null>(null);
@@ -299,6 +304,19 @@ export default function Page() {
                         <FaList className="me-2" />
                         Services Patient
                       </Button>
+                      <Button
+                        variant="outline-info"
+                        title="Examen direct (sans consultation)"
+                        size="sm"
+                        className="ms-2"
+                        onClick={() => {
+                          setSelectedPatient(patient);
+                          setShowExamenDirectModal(true);
+                        }}
+                      >
+                        <FaHospitalUser className="me-1" />
+                        Examen direct
+                      </Button>
                     </td>
 
                     <td className={estDoublon(patient) ? '' : 'bg-primary bg-opacity-10'}>
@@ -416,9 +434,44 @@ export default function Page() {
               <p>Code Prestation : <b>{consultationJour}</b></p>
             </div>
           ) : (
-            <FicheConsultationUpdateCaisse patient={selectedPatient} />
+            <FicheConsultationUpdateCaisse
+              patient={selectedPatient}
+              onClose={() => setShowConsultationModal(false)}
+              onFactureValidee={(recu) => setRecuConsultation(recu)}
+            />
           )}
         </Modal.Body>
+      </Modal>
+
+      <ExamenDirectModal
+        show={showExamenDirectModal}
+        onHide={() => setShowExamenDirectModal(false)}
+        onReopen={() => setShowExamenDirectModal(true)}
+        patient={selectedPatient}
+      />
+
+      {/* Reçu affiché après validation de la fiche de facturation */}
+      <Modal
+        show={!!recuConsultation}
+        onHide={() => setRecuConsultation(null)}
+        size="lg"
+        centered
+        backdrop="static"
+        keyboard={false}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Reçu de consultation</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {recuConsultation && (
+            <RecuConsultationPrint consultation={recuConsultation} />
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setRecuConsultation(null)}>
+            Fermer
+          </Button>
+        </Modal.Footer>
       </Modal>
 
       {/* Modal unifié des services patient */}

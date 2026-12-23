@@ -9,6 +9,7 @@ export interface IApporteur {
     notes?: string;
     taux: number;
     actif: boolean;
+    idPrescripteurExterne?: mongoose.Types.ObjectId;
     entrepriseId?: string;
 }
 
@@ -20,6 +21,7 @@ const ApporteurSchema = new Schema<IApporteur>({
     notes: { type: String, trim: true },
     taux: { type: Number, required: true, min: 0, max: 100 },
     actif: { type: Boolean, default: true },
+    idPrescripteurExterne: { type: Schema.Types.ObjectId, ref: "PrescripteurExterne" },
     entrepriseId: { type: String },
 }, { timestamps: true });
 

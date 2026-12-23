@@ -33,9 +33,10 @@ const sections: { titre: string; items: Item[] }[] = [
   {
     titre: 'Accueil',
     items: [
-      { label: 'Tableau de bord',   path: '/pages/servicesagefemme/tsagefemme',                icon: <i className="bi bi-speedometer2 me-2 text-danger"></i> },
-      { label: 'Salle d\'attente',  path: '#', isModal: true, action: 'salleAttente',          icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
-      { label: 'Appel patients',    path: '/pages/servicesagefemme/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+      { label: 'Tableau de bord',    path: '/pages/servicesagefemme/tsagefemme',                icon: <i className="bi bi-speedometer2 me-2 text-danger"></i> },
+      { label: 'Patients en attente', path: '/pages/servicesagefemme/ListePatientsAttente',      icon: <i className="bi bi-clock-fill me-2 text-warning"></i> },
+      { label: 'Salle d\'attente',   path: '#', isModal: true, action: 'salleAttente',           icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
+      { label: 'Appel patients',     path: '/pages/servicesagefemme/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
     ],
   },
   {

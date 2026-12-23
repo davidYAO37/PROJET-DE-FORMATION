@@ -63,6 +63,19 @@ export default function CliniqueInfoCaisseManuelle({ formData, setFormData, hasA
         }
     }, [apporteurActif, hasActesApporteur, formData.apporteurId, setFormData]);
 
+    // Passage « examen direct » : l'apporteur mémorisé sur le passage pré-remplit
+    // la commission uniquement quand une ligne cochée « pour apporteur » existe.
+    useEffect(() => {
+        if (apporteurActif && hasActesApporteur && !formData.apporteurId && formData.apporteurPassageId) {
+            const apporteur = apporteurs.find(a => String(a._id) === String(formData.apporteurPassageId));
+            setFormData(prev => ({
+                ...prev,
+                apporteurId: String(formData.apporteurPassageId),
+                apporteurNom: apporteur?.nom || prev.apporteurNom || ''
+            }));
+        }
+    }, [apporteurActif, hasActesApporteur, formData.apporteurId, formData.apporteurPassageId, apporteurs, setFormData]);
+
     
     const handleMedecinExecutantChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const medecinId = e.target.value;

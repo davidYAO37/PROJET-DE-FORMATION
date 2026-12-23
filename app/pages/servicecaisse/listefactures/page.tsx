@@ -5,6 +5,7 @@ import { Card, Row, Col, Table, Spinner, Button, Form, Nav, Tab, Badge, Modal, I
 
 // Import des components de modales
 import FicheConsultationUpdateCaisse from "../components/factureAttenteConsult/FicheConsultationUpdateCaisse";
+import RecuConsultationPrint from "@/app/pages/MesImpressions/recusacte/RecuConsultationPrint";
 import ExamenHospitalisationModalCaisse from "../components/FactureExamHospit/ExamenHospitModalCaisse";
 import PharmacieCaisseModal from "../components/PharmacieCaisse/PharmacieCaisseModal";
 import { FaRegWindowClose } from "react-icons/fa";
@@ -42,6 +43,7 @@ import { useEtatsAppel, usePostesAppel } from "@/components/salleAttente/useEtat
 type RowItemBase = {
     id: string;
     code: string;
+    codeOrigine?: string;
     codeDossier?: string;
     patient: string;
     designation: string;
@@ -77,6 +79,8 @@ const PageListeApayer = () => {
 
     // État pour la gestion des modales
     const [showModal, setShowModal] = useState(false);
+    // Reçu affiché après fermeture automatique de la fiche de facturation
+    const [recuConsultation, setRecuConsultation] = useState<any | null>(null);
     const [selectedItem, setSelectedItem] = useState<RowItemBase | null>(null);
     const [selectedRow, setSelectedRow] = useState<any>(null);
 
@@ -286,6 +290,7 @@ const PageListeApayer = () => {
                 ? prestData.map((d: any) => ({
                     id: d.id ?? d._id,
                     code: d.code ?? d.CodePrestation ?? "",
+                    codeOrigine: d.codeOrigine ?? "",
                     codeDossier: d.codeDossier ?? d.Code_dossier ?? "",
                     patient: d.patient ?? d.PatientP ?? "Inconnu",
                     designation: d.designation ?? d.Designationtypeacte ?? "Prestation",
@@ -383,6 +388,7 @@ const PageListeApayer = () => {
                     ? data.map((d: any) => ({
                         id: d.id ?? d._id,
                         code: d.code ?? d.CodePrestation ?? "",
+                        codeOrigine: d.codeOrigine ?? "",
                         codeDossier: d.codeDossier ?? d.Code_dossier ?? "",
                         patient: d.patient ?? d.PatientP ?? "Inconnu",
                         designation: d.designation ?? d.Designationtypeacte ?? "Prestation",
@@ -495,7 +501,7 @@ const PageListeApayer = () => {
                 if (dFin && d > dFin) return false;
             }
             if (!q) return true;
-            return [r.code, r.codeDossier, r.patient, r.designation, r.medecin, r.assure]
+            return [r.code, r.codeOrigine, r.codeDossier, r.patient, r.designation, r.medecin, r.assure]
                 .map((v) => (v ?? "").toString().toLowerCase())
                 .some((s) => s.includes(q));
         });
@@ -572,7 +578,7 @@ const PageListeApayer = () => {
                                         {r.type}
                                     </Badge>
                                 </td>
-                                <td>{r.code}</td>
+                                <td title={r.codeOrigine ? `Code séjour : ${r.code}` : undefined}>{r.codeOrigine || r.code}</td>
                                 <td>{r.codeDossier || "-"}</td>
                                 <td className="text-start">{r.patient}</td>
                                 <td className="text-start">{r.designation}</td>
@@ -613,7 +619,7 @@ const PageListeApayer = () => {
                                                 reference={referenceDe(r)}
                                                 nomComplet={r.patient}
                                                 codeDossier={r.codeDossier}
-                                                codePrestation={r.code}
+                                                codePrestation={r.codeOrigine || r.code}
                                                 medecinNom={r.medecin}
                                                 poste={posteCourant("caisse", postesAppel)}
                                                 etat={etatsAppel[referenceDe(r)]}
@@ -756,26 +762,50 @@ const PageListeApayer = () => {
                             patient={selectedItem.raw?.patient || null}
                             onClose={handleCloseModal}
                             consultationId={selectedItem.id}
+                            onFactureValidee={(recu) => setRecuConsultation(recu)}
                         />
                     </Modal.Body>
                 </Modal>
             )}
 
-            {/* Modal pour les prestations */}
-            {selectedItem?.type === "PRESTATION" && (
-                <ExamenHospitalisationModalCaisse
-                    show={showModal && selectedItem?.type === "PRESTATION"}
-                    onHide={handleCloseModal}
-                    CodePrestation={selectedRow?.CodePrestation || selectedRow?.code || ""}
-                    Designationtypeacte={selectedRow?.Designationtypeacte || selectedRow?.designation || ""}
-                    PatientP={selectedRow?.PatientP || selectedRow?.patient || ""}
-                    examenHospitId={selectedRow?._id || selectedRow?.id || ""}
-                    dateEntree={selectedRow?.dateEntree || selectedRow?.Entrele || null}
-                    dateSortie={selectedRow?.dateSortie || selectedRow?.SortieLe || null}
-                    nombreDeJours={selectedRow?.nombreDeJours || 1}
-                    Rclinique={selectedRow?.Rclinique || selectedRow?.Rclinique || ""}
-                />
-            )}
+            {/* Reçu affiché après validation de la fiche de facturation */}
+            <Modal
+                show={!!recuConsultation}
+                onHide={() => setRecuConsultation(null)}
+                size="lg"
+                centered
+                backdrop="static"
+                keyboard={false}
+            >
+                <Modal.Header closeButton>
+                    <Modal.Title>Reçu de consultation</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    {recuConsultation && (
+                        <RecuConsultationPrint consultation={recuConsultation} />
+                    )}
+                </Modal.Body>
+                <Modal.Footer>
+                    <Button variant="secondary" onClick={() => setRecuConsultation(null)}>
+                        Fermer
+                    </Button>
+                </Modal.Footer>
+            </Modal>
+
+            {/* Modal pour les prestations — toujours montée : le reçu interne
+                doit survivre à la fermeture de la fiche après validation */}
+            <ExamenHospitalisationModalCaisse
+                show={showModal && selectedItem?.type === "PRESTATION"}
+                onHide={handleCloseModal}
+                CodePrestation={selectedRow?.CodePrestation || selectedRow?.code || ""}
+                Designationtypeacte={selectedRow?.Designationtypeacte || selectedRow?.designation || ""}
+                PatientP={selectedRow?.PatientP || selectedRow?.patient || ""}
+                examenHospitId={selectedRow?._id || selectedRow?.id || ""}
+                dateEntree={selectedRow?.dateEntree || selectedRow?.Entrele || null}
+                dateSortie={selectedRow?.dateSortie || selectedRow?.SortieLe || null}
+                nombreDeJours={selectedRow?.nombreDeJours || 1}
+                Rclinique={selectedRow?.Rclinique || selectedRow?.Rclinique || ""}
+            />
 
             {/* Modal pour les prescriptions */}
             {selectedItem?.type === "PRESCRIPTION" && (

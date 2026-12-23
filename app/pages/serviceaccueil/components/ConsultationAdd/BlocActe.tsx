@@ -2,6 +2,7 @@
 import { Row, Col, Form, Card, Alert } from "react-bootstrap";
 import { Medecin } from "@/types/medecin";
 import { Patient } from "@/types/patient";
+import { libellePraticien } from "@/lib/medecin";
 import { useState } from "react";
 
 type BlocActeProps = {
@@ -155,7 +156,7 @@ export default function BlocActe({
                     />
                 </Col>
                 <Col md={3}>
-                    <Form.Label>Médecin Prescripteur</Form.Label>
+                    <Form.Label>Praticien prescripteur</Form.Label>
                     <Form.Select
                         value={selectedMedecin}
                         onChange={e => setSelectedMedecin(e.target.value)}
@@ -163,7 +164,7 @@ export default function BlocActe({
                         <option value="">-- Sélectionner --</option>
                         {medecinPrescripteur.map(m => (
                             <option key={m._id} value={m._id}>
-                                {m.nom} {m.prenoms}
+                                {libellePraticien(m)}
                             </option>
                         ))}
                         <option value="__EXTERNE__">— Médecin externe (saisie libre) —</option>

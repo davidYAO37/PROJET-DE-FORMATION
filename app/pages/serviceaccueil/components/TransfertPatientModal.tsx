@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Col, Form, Modal, Row, Button, Alert, Spinner } from 'react-bootstrap';
 import { Medecin } from '@/types/medecin';
+import { libellePraticien } from '@/lib/medecin';
 
 interface TransfertPatientModalProps {
     show: boolean;
@@ -160,18 +161,18 @@ export default function TransfertPatientModal({ show, onHide }: TransfertPatient
                         <Row className="mb-3">
                             <Col>
                                 <Form.Group controlId="medecinSelect">
-                                    <Form.Label>Médecin</Form.Label>
+                                    <Form.Label>Praticien</Form.Label>
                                     <Form.Select value={selectedMedecinId} onChange={(e) => setSelectedMedecinId(e.target.value)}>
-                                        <option value="">Sélectionner un médecin</option>
+                                        <option value="">Sélectionner un praticien</option>
                                         {medecins.map((medecin) => (
                                             <option key={medecin._id} value={medecin._id}>
-                                                {medecin.nom} {medecin.prenoms} - {medecin.specialite}
+                                                {libellePraticien(medecin)}{medecin.specialite ? ` - ${medecin.specialite}` : ''}
                                             </option>
                                         ))}
                                     </Form.Select>
                                     {consultation.Medecin && (
                                         <Form.Text className="text-muted">
-                                            Médecin actuel: {consultation.Medecin}
+                                            Praticien actuel: {consultation.Medecin}
                                         </Form.Text>
                                     )}
                                 </Form.Group>

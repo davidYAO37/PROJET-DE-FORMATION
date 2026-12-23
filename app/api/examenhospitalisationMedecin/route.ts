@@ -146,8 +146,9 @@ export async function POST(req: NextRequest) {
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
             // Utiliser les informations patient de la consultation
-            IdPatient: consultationData.IdPatient ?
-                new mongoose.Types.ObjectId(consultationData.IdPatient) : null,
+            IdPatient: consultationData.IdPatient
+                ? new mongoose.Types.ObjectId(consultationData.IdPatient)
+                : (mongoose.isValidObjectId(header.IdPatient) ? new mongoose.Types.ObjectId(header.IdPatient) : null),
             PatientP: consultationData.PatientP || header.PatientP || "",
 
             //StatutPrescription

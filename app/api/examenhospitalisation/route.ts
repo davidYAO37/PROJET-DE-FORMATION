@@ -7,9 +7,12 @@ import { IAssurance } from "@/models/assurance";
 import { IConsultation } from "@/models/consultation";
 import { IChambre } from "@/models/chambre";
 import { IPrescripteurExterne } from "@/models/PrescripteurExterne";
+import { IApporteur } from "@/models/Apporteur";
 import "@/models/entreprise";
 import { affecterLitDepuisLignes, LitServiceError } from "@/lib/litService";
 import { checkApporteurActif, extraireChampsProtegesApporteur, verifierModificationsLignesApporteur } from "@/lib/apporteurService";
+import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect, lierPrescripteurExterneApporteur } from "@/lib/examenDirect";
+import { normalizeText } from "@/lib/searchText";
 import mongoose from "mongoose";
 
 const ROLES = ["admin", "medecin", "accueil"];
@@ -63,12 +66,16 @@ export async function POST(req: NextRequest) {
     const { context, response: tenantErrorResponse } = await withTenant(req, ROLES);
     if (!context) return tenantErrorResponse;
     const { connection } = context;
+    // Visite « examen direct » créée au vol par cette requête : visible par le
+    // catch externe pour ne pas laisser de passage orphelin après un échec.
+    let visiteCreee: any = null;
 
     try {
         const ExamenHospitalisation = getTenantModel<IExamenHospitalisation>(connection, "ExamenHospitalisation");
         const LignePrestation = getTenantModel<ILignePrestation>(connection, "LignePrestation");
         const Assurance = getTenantModel<IAssurance>(connection, "Assurance");
         const Consultation = getTenantModel<IConsultation>(connection, "Consultation");
+        const Apporteur = getTenantModel<IApporteur>(connection, "Apporteur");
         const Chambre = getTenantModel<IChambre>(connection, "Chambre"); // enregistre le modèle pour les populations
 
         // Vérifier si l'entreprise travaille avec des apporteurs
@@ -163,8 +170,9 @@ export async function POST(req: NextRequest) {
                 (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null) : null,
 
             // Utiliser les informations patient de la consultation
-            IdPatient: consultationData.IdPatient ?
-                new mongoose.Types.ObjectId(consultationData.IdPatient) : null,
+            IdPatient: consultationData.IdPatient
+                ? new mongoose.Types.ObjectId(consultationData.IdPatient)
+                : (mongoose.isValidObjectId(header.IdPatient) ? new mongoose.Types.ObjectId(header.IdPatient) : null),
             PatientP: consultationData.PatientP || header.PatientP || "",
             Code_dossier: consultationData.Code_dossier || header.Code_dossier || undefined,
 
@@ -196,6 +204,24 @@ export async function POST(req: NextRequest) {
             accepteSurplus: header.accepteSurplus,
         };
 
+        // Apporteur de la fiche ou du passage « examen direct » : il peut
+        // faire office de prescripteur (règle 3 ci-dessous).
+        const apporteur = apporteurActif && (header.apporteurId || header.apporteurPassageId)
+            ? await Apporteur.findById(header.apporteurId || header.apporteurPassageId).lean()
+            : null;
+
+        // Règle 3 : un apporteur qui fait office de prescripteur est enregistré/lié
+        // comme prescripteur externe, sauf si le registre a déjà fixé l'id.
+        if (apporteur && !idPrescripteurExterne && normalizeText(prescripteurNom) === normalizeText(apporteur.nom)) {
+            const idLie = await lierPrescripteurExterneApporteur(connection, apporteur, context);
+            if (idLie) {
+                idPrescripteurExterne = idLie;
+                prescripteurExterne = true;
+                examenData.idPrescripteurExterne = idLie;
+                examenData.prescripteurExterne = true;
+            }
+        }
+
         // Refuse la modification des actes déjà inclus dans un bordereau d'honoraires apporteur
         const refusApporteur = await verifierModificationsLignesApporteur(connection, lignes
             .filter((l: any) => l.IDLignePrestation)
@@ -208,6 +234,50 @@ export async function POST(req: NextRequest) {
                 }),
             })));
         if (refusApporteur) return refusApporteur;
+
+        // Passage « examen direct » : sans CodePrestation, la visite d'examen
+        // (0 F) est créée au vol ici — après toutes les validations pouvant
+        // retourner une erreur avant écriture — puis supprimée si la suite
+        // de l'enregistrement échoue.
+        if (header.typePassage === TYPE_EXAMEN_DIRECT && !header.CodePrestation && !header._id) {
+            const resultatVisite = await creerPassageExamenDirect(connection, context, {
+                IdPatient: header.IdPatient,
+                Recupar,
+                assure: header.Assure === "NON ASSURE" ? "non" : header.Assure === "TARIF MUTUALISTE" ? "mutualiste" : "preferentiel",
+                selectedAssurance: header.IDASSURANCE,
+                taux: header.Taux,
+                matricule: header.Numcarte,
+                NumBon: header.NumBon,
+                idSocieteAssurance: header.societeAssuranceId || header.IDSOCIETEASSURANCE,
+                societePatient: header.SOCIETE_PATIENT,
+                selectedMedecin: header.medecinPrescripteurExterne ? undefined : header.medecinPrescripteurId,
+                prescripteurExterneId: header.medecinPrescripteurExterne ? header.medecinPrescripteurId : undefined,
+                medecinExterne: header.medecinPrescripteurExterne && !header.medecinPrescripteurId ? prescripteurNom : undefined,
+                apporteurPassageId: header.apporteurPassageId || header.apporteurId,
+            });
+            if ("erreur" in resultatVisite) {
+                return NextResponse.json(
+                    { error: resultatVisite.erreur.message },
+                    { status: resultatVisite.erreur.statut }
+                );
+            }
+            visiteCreee = resultatVisite.consultation;
+            header.CodePrestation = visiteCreee.CodePrestation;
+            // La visite fraîchement créée fait office de consultation : IdPatient,
+            // PatientP, Code_dossier, Sexe et IDMEDECIN se propagent à l'examen
+            // et aux lignes comme pour une prestation classique.
+            consultationData = await Consultation.findOne({ CodePrestation: header.CodePrestation }).lean() || {};
+            examenData.CodePrestation = header.CodePrestation;
+            examenData.IdPatient = consultationData.IdPatient
+                ? new mongoose.Types.ObjectId(consultationData.IdPatient)
+                : examenData.IdPatient;
+            examenData.PatientP = consultationData.PatientP || examenData.PatientP;
+            examenData.Code_dossier = consultationData.Code_dossier || examenData.Code_dossier;
+            examenData.sexe = consultationData.Sexe || examenData.sexe;
+            examenData.idMedecin = prescripteurNom
+                ? (consultationData.IDMEDECIN ? new mongoose.Types.ObjectId(consultationData.IDMEDECIN) : null)
+                : null;
+        }
 
         // Création ou mise à jour de l'examen
         const isUpdate = Boolean(header._id);
@@ -222,14 +292,22 @@ export async function POST(req: NextRequest) {
                 );
             }
         } else {
-            saved = await ExamenHospitalisation.findOneAndUpdate(
-                {
-                    CodePrestation: header.CodePrestation,
-                    Designationtypeacte: header.Designationtypeacte,
-                },
-                examenData,
-                { new: true, upsert: true, setDefaultsOnInsert: true }
-            );
+            // Pas d'upsert : un examen existant pour ce couple doit être
+            // modifié via son _id, jamais écrasé par une création.
+            const existant = await ExamenHospitalisation.findOne({
+                CodePrestation: header.CodePrestation,
+                Designationtypeacte: header.Designationtypeacte,
+            }).lean();
+            if (existant) {
+                return NextResponse.json(
+                    {
+                        error: "EXAMEN_EXISTANT",
+                        message: `Un examen ${header.Designationtypeacte} existe déjà pour la prestation ${header.CodePrestation}. Rechargez la fiche pour le modifier.`,
+                    },
+                    { status: 409 }
+                );
+            }
+            saved = await ExamenHospitalisation.create(examenData);
         }
 
         const hospId = saved._id;
@@ -253,6 +331,11 @@ export async function POST(req: NextRequest) {
                 auteurId: context.userObjectId,
             });
         } catch (e) {
+            // La visite d'examen créée au vol par cette requête ne doit pas
+            // rester orpheline quand l'affectation du lit échoue.
+            if (visiteCreee?._id) {
+                await Consultation.deleteOne({ _id: visiteCreee._id });
+            }
             if (e instanceof LitServiceError) {
                 return NextResponse.json({ error: "Lit", message: e.message }, { status: e.status });
             }
@@ -387,9 +470,17 @@ export async function POST(req: NextRequest) {
             success: true,
             message: isUpdate ? "Examen mis à jour avec succès" : "Examen créé avec succès",
             id: hospId,
+            codePrestation: header.CodePrestation || "",
             lignesCount: lignes.length,
         });
     } catch (e: any) {
+        // La visite d'examen créée au vol par cette requête ne doit pas
+        // rester orpheline quand l'enregistrement échoue ensuite.
+        if (visiteCreee?._id) {
+            try {
+                await getTenantModel<IConsultation>(connection, "Consultation").deleteOne({ _id: visiteCreee._id });
+            } catch { }
+        }
         console.error("Erreur POST /api/examenhospitalisation:", e);
         return NextResponse.json(
             {

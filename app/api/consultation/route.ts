@@ -9,6 +9,7 @@ import { IMedecin } from "@/models/medecin";
 import { IApporteur } from "@/models/Apporteur";
 import { IActeClinique } from "@/models/acteclinique";
 import { checkApporteurActif } from "@/lib/apporteurService";
+import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect } from "@/lib/examenDirect";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","technicienlabo","caisse","comptable","facturation"];
 
@@ -61,6 +62,17 @@ export async function POST(req: NextRequest) {
 
     try {
         const data = await req.json();
+
+        // Passage « examen direct » : pas de consultation facturée, seul le
+        // CodePrestation compte. L'envoyeur est médecin interne, prescripteur
+        // externe (registre ou nom libre) ou apporteur.
+        if (data.typePassage === TYPE_EXAMEN_DIRECT) {
+            const resultat = await creerPassageExamenDirect(context.connection, context, data);
+            if ("erreur" in resultat) {
+                return NextResponse.json({ error: resultat.erreur.message }, { status: resultat.erreur.statut });
+            }
+            return NextResponse.json({ success: true, consultation: resultat.consultation });
+        }
 
         // ✅ Validation (selon WLangage)
         if (!data.selectedActe || data.selectedActe === "") {

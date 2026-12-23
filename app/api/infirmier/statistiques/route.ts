@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IConsultation } from '@/models/consultation';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 import { IExamenHospitalisation } from '@/models/examenHospit';
 import { ISoinHospitalisation } from '@/models/hospitalisation/SoinHospitalisation';
 import { IConstanteHospitalisation } from '@/models/hospitalisation/ConstanteHospitalisation';
@@ -74,7 +75,8 @@ export async function GET(req: NextRequest) {
     const designationActes = actesHospitalisation.map((a: any) => a.Designation).filter(Boolean);
 
     const baseConsultationQuery: any = {
-      Date_consulation: { $gte: periodeDebut, $lte: periodeFin }
+      Date_consulation: { $gte: periodeDebut, $lte: periodeFin },
+      ...FILTRE_HORS_EXAMEN_DIRECT
     };
     const consultations = await Consultation.find(baseConsultationQuery).lean();
 

@@ -21,6 +21,7 @@ interface Medecin {
   _id: string;
   nom?: string;
   prenoms?: string;
+  userId?: string;
 }
 
 function nomMedecin(m: Medecin): string {
@@ -57,7 +58,12 @@ export default function FileAttenteMedecin() {
         const profilStr = localStorage.getItem("profil");
         const profil = profilStr ? JSON.parse(profilStr) : null;
         const connecte = profil
-          ? liste.find((m) => String(m._id) === String(profil._id) || (m.nom === profil.nom && m.prenoms === profil.prenom))
+          ? liste.find(
+              (m) =>
+                (m.userId && String(m.userId) === String(profil._id)) ||
+                String(m._id) === String(profil._id) ||
+                (m.nom === profil.nom && m.prenoms === profil.prenom)
+            )
           : null;
         setMedecinChoisi(connecte ? String(connecte._id) : "");
       } catch {

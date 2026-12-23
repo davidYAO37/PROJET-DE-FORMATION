@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IConsultation } from '@/models/consultation';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier"];
 
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
             Date_consulation: { $gte: today, $lt: tomorrow },
             AttenteAccueil: false, // Ajout de la condition
             StatutC: false, // Consultation non terminée
+            ...FILTRE_HORS_EXAMEN_DIRECT,
         }).lean();
 
         // 🔸 Formater les données
@@ -66,6 +68,7 @@ export async function GET(req: NextRequest) {
         // Nombre total de consultations du jour
         const totalConsultations = await Consultation.countDocuments({
             Date_consulation: { $gte: today, $lt: tomorrow },
+            ...FILTRE_HORS_EXAMEN_DIRECT,
         });
 
         // Nombre de patients en salle d'attente
@@ -73,6 +76,7 @@ export async function GET(req: NextRequest) {
             Date_consulation: { $gte: today, $lt: tomorrow },
             AttenteAccueil: false,
             StatutC: false,
+            ...FILTRE_HORS_EXAMEN_DIRECT,
         });
 
         return NextResponse.json({

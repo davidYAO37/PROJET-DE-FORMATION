@@ -15,6 +15,8 @@ import { Modal } from 'react-bootstrap';
 import ExamenHospitalisationModal from '../components/ExamenHospitModal';
 import ModifierPatient from './ModifierPatient';
 import FicheConsultation from '../components/ConsultationAdd/FicheConsultation';
+import ExamenDirectModal from '@/components/examenDirect/ExamenDirectModal';
+import CodePrestationModal from '@/components/CodePrestationModal';
 import PharmacieModalPharmAccueil from '../../PharmacieAccueil/PharmacieModalPharmAccueil';
 import PatientServiceModalAccueil from '../components/PatientServiceModalAccueil';
 import ExamenHospitalisationModalBilan from '../components/ExamenHospitModalBilan';
@@ -41,12 +43,15 @@ export default function Page() {
   const [showPharmacieModalPharmAccueil, setShowPharmacieModalPharmAccueil] = useState(false);
   const [showExamenHospitalisationModal, setShowExamenHospitalisationModal] = useState(false);
   const [showConsultationModal, setShowConsultationModal] = useState(false);
+  const [showExamenDirectModal, setShowExamenDirectModal] = useState(false);
   const [showExamenHospitalisationModalBilan, setShowExamenHospitalisationModalBilan] = useState(false);
   // États pour le modal PatientServiceModalAccueil
   const [showPatientServiceModal, setShowPatientServiceModal] = useState(false);
   const [patientIdServiceModal, setPatientIdServiceModal] = useState<string | null>(null);
   const [showFusionModal, setShowFusionModal] = useState(false);
   const [fusionPatient, setFusionPatient] = useState<Patient | null>(null);
+  // N° prestation affiché après fermeture automatique d'une fiche validée
+  const [codePrestationGenere, setCodePrestationGenere] = useState<string | null>(null);
 
   const showNotification = (message: string, variant: 'success' | 'info' | 'danger') => {
     setToastMessage(message);
@@ -380,6 +385,19 @@ export default function Page() {
                       </Button>
 
                       <Button
+                        variant="outline-info"
+                        title="Examen direct (sans consultation)"
+                        size="sm"
+                        className="me-4"
+                        onClick={() => {
+                          setSelectedPatient(patient);
+                          setShowExamenDirectModal(true);
+                        }}
+                      >
+                        <FaPlusCircle />
+                      </Button>
+
+                      <Button
                         variant="outline-success"
                         title="Voir les consultations- Prestations-Prescriptions du patient"
                         size="sm"
@@ -527,9 +545,30 @@ export default function Page() {
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <FicheConsultation patient={selectedPatient} />
+          <FicheConsultation
+            patient={selectedPatient}
+            onClose={(code) => {
+              setShowConsultationModal(false);
+              if (code) setCodePrestationGenere(code);
+            }}
+          />
         </Modal.Body>
       </Modal>
+
+      <ExamenDirectModal
+        show={showExamenDirectModal}
+        onHide={() => setShowExamenDirectModal(false)}
+        patient={selectedPatient}
+        sansPaiement
+        onSuccess={(code) => {
+          if (code) setCodePrestationGenere(code);
+        }}
+      />
+
+      <CodePrestationModal
+        code={codePrestationGenere}
+        onHide={() => setCodePrestationGenere(null)}
+      />
     </Container>
 
   );

@@ -7,6 +7,7 @@ import { IPatientPrescription } from '@/models/PatientPrescription';
 import { ISessionCaisse } from '@/models/sessionCaisse';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ["admin", "caisse", "comptable", "accueil"];
 
@@ -67,6 +68,7 @@ export async function GET(request: NextRequest) {
     // Logique WinDev: POUR TOUT CONSULTATION
     const consultations = await Consultation.find({
       Date_consulation: { $gte: debutDate, $lte: finDate },
+      ...FILTRE_HORS_EXAMEN_DIRECT,
       ...getTenantFilter(context)
     });
 

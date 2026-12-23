@@ -1,6 +1,7 @@
 "use client";
 import { Row, Col, Form, Card, Button, InputGroup } from "react-bootstrap";
 import type { Medecin } from "@/types/medecin";
+import { libellePraticien } from "@/lib/medecin";
 
 import { FaSearch } from "react-icons/fa";
 
@@ -130,7 +131,7 @@ export default function BlocActeUpdate({
                 <Col md={3}>
                     <Form.Label className="fw-semibold">
                         <i className="bi bi-person-heart me-1"></i>
-                        Médecin Prescripteur
+                        Praticien prescripteur
                     </Form.Label>
                     <Form.Select
                         value={selectedMedecin}
@@ -140,7 +141,7 @@ export default function BlocActeUpdate({
                         <option value="">-- Sélectionner --</option>
                         {medecinPrescripteur.map(m => (
                             <option key={m._id} value={m._id}>
-                                {m.nom} {m.prenoms}
+                                {libellePraticien(m)}
                             </option>
                         ))}
                     </Form.Select>

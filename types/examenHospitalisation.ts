@@ -48,6 +48,7 @@ export type ExamenHospitalisationForm = {
     medecinId: string;
     apporteurId: string;
     apporteurNom: string;
+    apporteurPassageId?: string;
     medecinAnesthesisteId: string;
     dateEntree: string;
     dateSortie: string;

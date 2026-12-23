@@ -30,9 +30,10 @@ const sections: { titre: string; items: Item[] }[] = [
   {
     titre: 'Accueil',
     items: [
-      { label: 'Tableau de bord',  path: '/pages/serviceinfirmier/tinfirmier',               icon: <i className="bi bi-speedometer2 me-2 text-info"></i> },
-      { label: 'Salle d\'attente', path: '#', isModal: true, action: 'salleAttente',         icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
-      { label: 'Appel patients',   path: '/pages/serviceinfirmier/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
+      { label: 'Tableau de bord',      path: '/pages/serviceinfirmier/tinfirmier',               icon: <i className="bi bi-speedometer2 me-2 text-info"></i> },
+      { label: 'Patients en attente',  path: '/pages/serviceinfirmier/ListePatientsAttente',     icon: <i className="bi bi-clock-fill me-2 text-warning"></i> },
+      { label: 'Salle d\'attente',     path: '#', isModal: true, action: 'salleAttente',         icon: <i className="bi bi-people-fill me-2 text-warning"></i> },
+      { label: 'Appel patients',       path: '/pages/serviceinfirmier/salle-attente', cle: 'appelPatients', icon: <i className="bi bi-megaphone-fill me-2 text-warning"></i> },
     ],
   },
   {

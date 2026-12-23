@@ -12,6 +12,7 @@ import { ITypeActe } from '@/models/TypeActe';
 import { withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { accentInsensitiveRegex } from "@/lib/searchText";
+import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
 
 const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable"];
 
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
     const ligneMedecinFilter = medecinObjectId ? { $or: [{ idMedecin: medecinObjectId }, { idMedecin: medecinIdParam }] } : {};
     const facturationMedecinFilter = medecinObjectId ? { IDMEDECIN: medecinObjectId } : {};
     const medecinListFilter = medecinObjectId ? { _id: medecinObjectId } : {};
-    const consultationServiceFilter = service ? { designationC: accentInsensitiveRegex(service) } : {};
+    const consultationServiceFilter = { ...(service ? { designationC: accentInsensitiveRegex(service) } : {}), ...FILTRE_HORS_EXAMEN_DIRECT };
     const prescriptionServiceFilter = service ? { Designation: accentInsensitiveRegex(service) } : {};
     const lignePrestationFilter = typeExamen ? { prestation: accentInsensitiveRegex(typeExamen) } : {};
     const facturationServiceFilter = service ? { Designationtypeacte: accentInsensitiveRegex(service) } : {};
@@ -350,7 +351,7 @@ export async function GET(request: NextRequest) {
     // ══ Détail répartition par médecin (pour état imprimable) ══
     const [consultationsParMedecinDetail, prescriptionsParMedecinDetail, examensParMedecinDetail] = await Promise.all([
       Consultation.aggregate([
-        { $match: { Date_consulation: { $gte: periodStart, $lte: periodEnd } } },
+        { $match: { Date_consulation: { $gte: periodStart, $lte: periodEnd }, ...FILTRE_HORS_EXAMEN_DIRECT } },
         { $group: { _id: { medecin: '$NomMed' }, count: { $sum: 1 } } },
         { $sort: { '_id.medecin': 1 } },
       ]),
@@ -399,7 +400,7 @@ export async function GET(request: NextRequest) {
         const dayEnd = endOfDay(day);
         const [fact, consult] = await Promise.all([
           Facturation.aggregate([{ $match: { DateFacturation: { $gte: day, $lte: dayEnd }, ...facturationMedecinFilter } }, { $group: { _id: null, total: { $sum: { $ifNull: ['$Montanttotal', 0] } } } }]),
-          Consultation.aggregate([{ $match: { Date_consulation: { $gte: day, $lte: dayEnd }, ...medecinFilter } }, { $group: { _id: null, total: { $sum: { $ifNull: ['$PrixClinique', 0] } } } }]),
+          Consultation.aggregate([{ $match: { Date_consulation: { $gte: day, $lte: dayEnd }, ...medecinFilter, ...FILTRE_HORS_EXAMEN_DIRECT } }, { $group: { _id: null, total: { $sum: { $ifNull: ['$PrixClinique', 0] } } } }]),
         ]);
         return {
           jour: day.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }),
