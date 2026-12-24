@@ -4,6 +4,7 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { genererCodeDossierPatient } from "@/lib/codeDossier";
 import { trouverDoublonsPatient } from "@/lib/doublonPatient";
 import { IPatient } from "@/models/patient";
+import { IConsultation } from "@/models/consultation";
 import { ICompteur } from "@/models/compteur";
 import { corpsCreation } from "@/lib/securiteCorps";
 import { normaliserChampObjectId } from "@/lib/objectId";
@@ -18,11 +19,30 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const Code_dossier = searchParams.get("Code_dossier");
+    const duJour = searchParams.get("duJour") === "1";
 
     if (Code_dossier) {
       // Permet de vérifier existence d’un code
       const patient = await Patient.findOne({ Code_dossier, ...tenantFilter });
       return NextResponse.json(patient ? [patient] : []);
+    }
+
+    if (duJour) {
+      // Patients du jour : ayant reçu au moins une consultation aujourd'hui.
+      // Attention : le champ historique du schéma s'écrit « Date_consulation ».
+      const Consultation = getTenantModel<IConsultation>(context.connection, "Consultation");
+      const debutJour = new Date(); debutJour.setHours(0, 0, 0, 0);
+      const finJour = new Date(); finJour.setHours(23, 59, 59, 999);
+      const idsPatients = await Consultation.distinct("IdPatient", {
+        ...tenantFilter,
+        IdPatient: { $ne: null },
+        Date_consulation: { $gte: debutJour, $lte: finJour },
+      });
+      const patients = await Patient.find({
+        ...tenantFilter,
+        _id: { $in: idsPatients },
+      }).sort({ _id: -1 });
+      return NextResponse.json(patients);
     }
 
     const patients = await Patient.find(tenantFilter).sort({ _id: -1 });

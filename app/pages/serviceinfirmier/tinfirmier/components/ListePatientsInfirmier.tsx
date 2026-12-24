@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Button, Table, Container, Form, InputGroup,
-  Row, Col, Pagination, Spinner,
+  Button, Container, Form, InputGroup,
+  Row, Col, Pagination, Alert,
 } from 'react-bootstrap';
 import { FaBed } from 'react-icons/fa';
 import { Patient } from '@/types/patient';
+import TablePatients from '@/components/TablePatients';
+import FiltrePatientsJour from '@/components/FiltrePatientsJour';
 import HospitalisationsPatientModal from './HospitalisationsPatientModal';
 
 const ITEMS_PER_PAGE = 10;
@@ -16,15 +18,19 @@ export default function ListePatientsInfirmier() {
   const [loading, setLoading]                 = useState(true);
   const [error, setError]                     = useState<string | null>(null);
   const [searchTerm, setSearchTerm]           = useState('');
+  // true = n'affiche que les patients ayant reçu au moins une consultation aujourd'hui
+  const [duJour, setDuJour]                   = useState(false);
   const [currentPage, setCurrentPage]         = useState(1);
 
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [showHospitalisations, setShowHospitalisations] = useState(false);
 
+  // (?duJour=1 = uniquement les patients consultés aujourd'hui)
   useEffect(() => {
     const fetchPatients = async () => {
+      setLoading(true);
       try {
-        const res = await fetch('/api/patients');
+        const res = await fetch(duJour ? '/api/patients?duJour=1' : '/api/patients');
         if (!res.ok) throw new Error('Erreur de chargement');
         const data = await res.json();
         setPatients(data);
@@ -35,7 +41,7 @@ export default function ListePatientsInfirmier() {
       }
     };
     fetchPatients();
-  }, []);
+  }, [duJour]);
 
   const handleHospitalisations = (patient: Patient) => {
     setSelectedPatient(patient);
@@ -62,7 +68,7 @@ export default function ListePatientsInfirmier() {
       </Row>
 
       <Row className="mb-3">
-        <Col xs={12} md={6}>
+        <Col xs={12} md={5}>
           <InputGroup>
             <Form.Control
               placeholder="Rechercher par nom, prénoms ou code dossier..."
@@ -71,61 +77,36 @@ export default function ListePatientsInfirmier() {
             />
           </InputGroup>
         </Col>
+        <Col xs={12} md="auto" className="mt-2 mt-md-0">
+          <FiltrePatientsJour
+            duJour={duJour}
+            onChange={(v) => { setDuJour(v); setCurrentPage(1); }}
+            nombre={filteredPatients.length}
+          />
+        </Col>
       </Row>
 
-      {loading ? (
-        <div className="text-center"><Spinner animation="border" /> Chargement...</div>
-      ) : error ? (
-        <div className="text-danger text-center">{error}</div>
+      {error ? (
+        <Alert variant="danger" className="text-center">{error}</Alert>
       ) : (
-        <div className="table-responsive">
-          <Table bordered hover className="text-center">
-            <thead className="table-info">
-              <tr>
-                <th>#</th>
-                <th>Nom</th>
-                <th>Prénoms</th>
-                <th>Âge</th>
-                <th>Sexe</th>
-                <th>Contact</th>
-                <th>Code Dossier</th>
-                <th>Actions Infirmier</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center">Aucun patient trouvé.</td>
-                </tr>
-              ) : (
-                paginated.map((patient, index) => (
-                  <tr key={patient._id}>
-                    <td>{index + 1 + (currentPage - 1) * ITEMS_PER_PAGE}</td>
-                    <td>{patient.Nom}</td>
-                    <td>{patient.Prenoms}</td>
-                    <td>{patient.Age_partient}</td>
-                    <td>{patient.sexe}</td>
-                    <td>{patient.Contact}</td>
-                    <td>{patient.Code_dossier}</td>
-                    <td className="bg-info bg-opacity-10">
-                      <div className="d-flex flex-wrap gap-1">
-                        <Button
-                          variant="outline-info"
-                          size="sm"
-                          title="Hospitalisations"
-                          onClick={() => handleHospitalisations(patient)}
-                        >
-                          <FaBed className="me-1" />
-                          Hospitalisations
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </Table>
-        </div>
+        <TablePatients
+          patients={paginated}
+          loading={loading}
+          messageVide={duJour ? "Aucun patient consulté aujourd'hui." : 'Aucun patient trouvé.'}
+          rendreActions={(patient) => (
+            <div className="d-flex flex-wrap gap-1">
+              <Button
+                variant="outline-info"
+                size="sm"
+                title="Hospitalisations"
+                onClick={() => handleHospitalisations(patient)}
+              >
+                <FaBed className="me-1" />
+                Hospitalisations
+              </Button>
+            </div>
+          )}
+        />
       )}
 
       {totalPages > 1 && (

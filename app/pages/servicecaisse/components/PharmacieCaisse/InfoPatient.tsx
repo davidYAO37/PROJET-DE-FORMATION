@@ -66,6 +66,9 @@ export default function InfoPatient({
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
     
+    // Ref anti-réponse périmée : identifie la dernière recherche lancée
+    const requeteEnCours = useRef(0);
+
     // Ref pour le focus du champ code prestation
     const codeInputRef = useRef<HTMLInputElement>(null);
 
@@ -79,6 +82,8 @@ export default function InfoPatient({
     // comme dans PatientInfoCaisse (FactureExamHospit)
     useEffect(() => {
         if (codePrestation.trim() === "") {
+            // Invalider toute recherche encore en vol avant de vider le formulaire
+            requeteEnCours.current++;
             resetForm();
             return;
         }
@@ -145,6 +150,12 @@ export default function InfoPatient({
     };
 
     const loadConsultationData = async (code: string) => {
+        // Garde anti-réponse périmée : si un autre code est recherché avant la
+        // fin de celle-ci, ses résultats tardifs sont ignorés (sinon l'ancien
+        // code pourrait écraser les données du nouveau).
+        const idRequete = ++requeteEnCours.current;
+        const perimee = () => idRequete !== requeteEnCours.current;
+
         console.log("🔍 Début recherche pour le code:", code);
         setLoading(true);
         setErrorMessage(null);
@@ -157,6 +168,7 @@ export default function InfoPatient({
             const prescriptionPromise = fetch(`/api/prescription?CodePrestation=${encodeURIComponent(code)}`);
             const patientPrescriptionsPromise = fetch(`/api/patientprescriptionFacture?CodePrestation=${encodeURIComponent(code)}`);
             const consultationRes = await consultationPromise;
+            if (perimee()) return;
 
             if (!consultationRes.ok) {
                 // On ne logue plus en erreur pour éviter le stack Next bruyant,
@@ -174,6 +186,7 @@ export default function InfoPatient({
             }
 
             const consultationData = await consultationRes.json();
+            if (perimee()) return;
             console.log("✅ Données consultation reçues:", consultationData);
 
             // 2. Vérifier si la consultation existe
@@ -217,7 +230,7 @@ export default function InfoPatient({
                             const patientPrescriptionsRes = await patientPrescriptionsPromise;
                             if (patientPrescriptionsRes.ok) {
                                 const patientPrescriptions = await patientPrescriptionsRes.json();
-                                if (onPatientPrescriptionsChange) {
+                                if (onPatientPrescriptionsChange && !perimee()) {
                                     onPatientPrescriptionsChange(Array.isArray(patientPrescriptions) ? patientPrescriptions : []);
                                 }
                             }
@@ -238,13 +251,15 @@ export default function InfoPatient({
                 console.log("✅ Données patient reçues:", patientData);
             }
 
+            if (perimee()) return;
+
             // 6. Mettre à jour les états avec toutes les informations
             console.log("🔄 Mise à jour des états:", {
                 patient: patientData,
                 consultation: consultationData,
                 prescription: prescriptionData
             });
-            
+
             setPatient(patientData);
             setConsultation({
                 ...consultationData,
@@ -253,11 +268,13 @@ export default function InfoPatient({
             setPrescription(prescriptionData);
 
         } catch (error: any) {
+            if (perimee()) return;
             console.error("❌ Erreur générale loadConsultationData:", error);
             resetForm();
             setErrorMessage("Une erreur est survenue lors de la recherche. Veuillez réessayer.");
         } finally {
-            setLoading(false);
+            // Seule la dernière recherche pilote l'indicateur de chargement
+            if (!perimee()) setLoading(false);
         }
     };
 

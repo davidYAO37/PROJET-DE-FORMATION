@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Table, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner, Badge } from 'react-bootstrap';
+import { Button, Container, Form, InputGroup, Row, Col, Toast, ToastContainer, Spinner } from 'react-bootstrap';
 import { cleDoublonPatient } from '@/lib/doublonPatient';
 import Pagination from '@/components/Pagination';
+import TablePatients from '@/components/TablePatients';
+import FiltrePatientsJour from '@/components/FiltrePatientsJour';
 import { FaEdit, FaTrash, FaHospitalUser, FaPrescription, FaList, FaLock, FaWallet } from 'react-icons/fa';
 
 import { Patient } from '@/types/patient';
@@ -25,6 +27,8 @@ export default function Page() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  // true = n'affiche que les patients ayant reçu au moins une consultation aujourd'hui
+  const [duJour, setDuJour] = useState(false);
   const [afficherDoublons, setAfficherDoublons] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -69,10 +73,12 @@ export default function Page() {
   }, [patients]);
 
   // ✅ Charger les patients depuis MongoDB via API
+  // (?duJour=1 = uniquement les patients consultés aujourd'hui)
   useEffect(() => {
     const fetchPatients = async () => {
+      setLoading(true);
       try {
-        const res = await fetch('/api/patients');
+        const res = await fetch(duJour ? '/api/patients?duJour=1' : '/api/patients');
         if (!res.ok) throw new Error('Erreur de chargement');
         const data = await res.json();
         setPatients(data);
@@ -83,7 +89,7 @@ export default function Page() {
       }
     };
     fetchPatients();
-  }, []);
+  }, [duJour]);
 
   // ✅ Modifier patient
   const handleEditClick = (patient: Patient) => {
@@ -200,9 +206,9 @@ export default function Page() {
         </Col>
       </Row>
 
-      {/* Barre de recherche et bouton ajout */}
+      {/* Barre de recherche et filtre du jour */}
       <Row className="mb-3 align-items-center">
-        <Col xs={12} md={6}>
+        <Col xs={12} md={5}>
           <InputGroup>
             <Form.Control
               placeholder="Rechercher par nom, prénom ou code dossier..."
@@ -213,6 +219,13 @@ export default function Page() {
               }}
             />
           </InputGroup>
+        </Col>
+        <Col xs={12} md="auto" className="mt-2 mt-md-0">
+          <FiltrePatientsJour
+            duJour={duJour}
+            onChange={(v) => { setDuJour(v); setCurrentPage(1); }}
+            nombre={filteredPatients.length}
+          />
         </Col>
       </Row>
 
@@ -235,141 +248,91 @@ export default function Page() {
       )}
 
       {/* Table */}
-      {loading ? (
-        <div className="text-center">
-          <Spinner animation="border" /> Chargement...
-        </div>
-      ) : error ? (
+      {error ? (
         <div className="text-danger text-center">{error}</div>
       ) : (
-        <div className="table-responsive">
-          <Table bordered hover className="text-center">
-            <thead className="table-primary">
-              <tr>
-                <th>#</th>
-                <th>Nom</th>
-                <th>Prénoms</th>
-                <th>Âge</th>
-                <th>Sexe</th>
-                <th>Contact</th>
-                <th>Code Dossier</th>
-                <th>Montant en cours</th>
-                <th>Liste Prestations</th>
-                <th>Gestion Patient</th>
-                <th>Compte</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedPatients.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="text-center">
-                    Aucun patient trouvé.
-                  </td>
-                </tr>
-              ) : (
-                paginatedPatients.map((patient, index) => (
-                  <tr
-                    key={patient._id}
-                    className={estDoublon(patient) ? 'table-danger fw-semibold' : ''}
-                    style={estDoublon(patient) ? { boxShadow: 'inset 4px 0 0 var(--bs-danger)' } : undefined}
-                  >
-                    <td>{index + 1 + (currentPage - 1) * itemsPerPage}</td>
-                    <td>{patient.Nom}</td>
-                    <td>{patient.Prenoms}</td>
-                    <td>{patient.Age_partient}</td>
-                    <td>{patient.sexe}</td>
-                    <td>{patient.Contact}</td>
-                    <td>
-                      {patient.Code_dossier}
-                      {patient._id && doublonIds.has(String(patient._id)) && (
-                        <Badge bg="danger" className="ms-2" title="Doublon probable : même nom, prénom, contact et date de naissance">
-                          Doublon
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="fw-bold text-primary">
-                      {(patient.ProvisionClient || 0).toLocaleString()} F CFA
-                    </td>
-                    <td className={estDoublon(patient) ? '' : 'bg-secondary bg-opacity-10'}>
-                      <Button
-                        variant="outline-primary"
-                        title="Voir tous les services du patient (consultations, prescriptions, prestations)"
-                        size="sm"
-                        className="me-3"
-                        onClick={() => {
-                          setPatientIdServicesModal(patient._id?.toString() || '');
-                          setShowPatientServicesModal(true);
-                        }}
-                      >
-                        <FaList className="me-2" />
-                        Services Patient
-                      </Button>
-                      <Button
-                        variant="outline-info"
-                        title="Examen direct (sans consultation)"
-                        size="sm"
-                        className="ms-2"
-                        onClick={() => {
-                          setSelectedPatient(patient);
-                          setShowExamenDirectModal(true);
-                        }}
-                      >
-                        <FaHospitalUser className="me-1" />
-                        Examen direct
-                      </Button>
-                    </td>
-
-                    <td className={estDoublon(patient) ? '' : 'bg-primary bg-opacity-10'}>
-                      <Button
-                        variant="outline-primary"
-                        title="Modifier le patient"
-                        size="sm"
-                        className="me-4"
-                        onClick={() => handleEditClick(patient)}
-                      >
-                        <FaEdit />
-                      </Button>
-                      <Button
-                        variant={patient._id && patientsWithConsultations.has(patient._id) ? "outline-secondary" : "outline-danger"}
-                        title={patient._id && patientsWithConsultations.has(patient._id) 
-                          ? "Ce patient a des consultations et ne peut pas être supprimé" 
-                          : "Supprimer le patient"}
-                        size="sm"
-                        onClick={() => handleDeletePatient(patient._id)}
-                        disabled={deleteLoadingId === patient._id || Boolean(patient._id && patientsWithConsultations.has(patient._id))}
-                      >
-                        {deleteLoadingId === patient._id ? (
-                          <Spinner as="span" animation="border" size="sm" />
-                        ) : (
-                          <>
-                            {patient._id && patientsWithConsultations.has(patient._id) ? (
-                              <FaLock />
-                            ) : (
-                              <FaTrash />
-                            )}
-                          </>
-                        )}
-                      </Button>
-                    </td>
-
-                    <td className={estDoublon(patient) ? '' : 'bg-success bg-opacity-10'}>
-                      <Button
-                        variant="outline-success"
-                        size="sm"
-                        title="Gérer le compte patient"
-                        onClick={() => router.push('/pages/servicecaisse/comptePatient')}
-                      >
-                        <FaWallet className="me-1" />
-                        Compte
-                      </Button>
-                    </td>
-
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </Table>
-        </div>
+        <TablePatients
+          patients={paginatedPatients}
+          loading={loading}
+          doublonIds={doublonIds}
+          messageVide={duJour ? "Aucun patient consulté aujourd'hui." : 'Aucun patient trouvé.'}
+          colonnesSupplementaires={[
+            {
+              titre: 'Montant en cours',
+              rendre: (patient) => (
+                <span className="fw-bold text-primary">
+                  {(patient.ProvisionClient || 0).toLocaleString()} F CFA
+                </span>
+              ),
+            },
+          ]}
+          rendreActions={(patient) => (
+            <div className="d-flex flex-wrap gap-1">
+              <Button
+                variant="outline-primary"
+                title="Voir tous les services du patient (consultations, prescriptions, prestations)"
+                size="sm"
+                onClick={() => {
+                  setPatientIdServicesModal(patient._id?.toString() || '');
+                  setShowPatientServicesModal(true);
+                }}
+              >
+                <FaList className="me-1" />
+                Services Patient
+              </Button>
+              <Button
+                variant="outline-info"
+                title="Examen direct (sans consultation)"
+                size="sm"
+                onClick={() => {
+                  setSelectedPatient(patient);
+                  setShowExamenDirectModal(true);
+                }}
+              >
+                <FaHospitalUser className="me-1" />
+                Examen direct
+              </Button>
+              <Button
+                variant="outline-primary"
+                title="Modifier le patient"
+                size="sm"
+                onClick={() => handleEditClick(patient)}
+              >
+                <FaEdit />
+              </Button>
+              <Button
+                variant={patient._id && patientsWithConsultations.has(patient._id) ? "outline-secondary" : "outline-danger"}
+                title={patient._id && patientsWithConsultations.has(patient._id)
+                  ? "Ce patient a des consultations et ne peut pas être supprimé"
+                  : "Supprimer le patient"}
+                size="sm"
+                onClick={() => handleDeletePatient(patient._id)}
+                disabled={deleteLoadingId === patient._id || Boolean(patient._id && patientsWithConsultations.has(patient._id))}
+              >
+                {deleteLoadingId === patient._id ? (
+                  <Spinner as="span" animation="border" size="sm" />
+                ) : (
+                  <>
+                    {patient._id && patientsWithConsultations.has(patient._id) ? (
+                      <FaLock />
+                    ) : (
+                      <FaTrash />
+                    )}
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline-success"
+                size="sm"
+                title="Gérer le compte patient"
+                onClick={() => router.push('/pages/servicecaisse/comptePatient')}
+              >
+                <FaWallet className="me-1" />
+                Compte
+              </Button>
+            </div>
+          )}
+        />
       )}
 
       {/* Pagination */}

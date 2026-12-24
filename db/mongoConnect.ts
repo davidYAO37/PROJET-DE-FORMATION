@@ -21,6 +21,10 @@ export const db = async () => {
   if (!cached.promise) {
     cached.promise = mongoose.connect(MONGO_URI, {
       dbName: "bd_esaymed",
+      // Le défaut (30 s) fige chaque requête quand mongod est injoignable ;
+      // 5 s permet d'échouer vite et de laisser le front afficher
+      // l'écran « indisponible » sans bloquer l'utilisateur.
+      serverSelectionTimeoutMS: 5000,
     }).then((mongooseInstance) => {
       console.log("✅ Connecté à MongoDB");
       return mongooseInstance;

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Table, Container, Form, InputGroup, Row, Col, Pagination, Toast, ToastContainer, Spinner } from 'react-bootstrap';
+import { Container, Form, InputGroup, Row, Col, Pagination, Toast, ToastContainer } from 'react-bootstrap';
 import { Patient } from '@/types/patient';
+import TablePatients from '@/components/TablePatients';
+import FiltrePatientsJour from '@/components/FiltrePatientsJour';
 import DossiersPatientDropdown from './DossiersPatientDropdown';
 import DossierPatient from '@/app/servicemedecin/tmedecin/components/DossierPatient';
 import ArretTravailModal from './ArretTravailModal';
@@ -25,6 +27,8 @@ export default function ListePatientMedecin() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  // true = n'affiche que les patients ayant reçu au moins une consultation aujourd'hui
+  const [duJour, setDuJour] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [toastMessage, setToastMessage] = useState('');
@@ -56,10 +60,12 @@ export default function ListePatientMedecin() {
   };
 
   // ✅ Charger les patients depuis MongoDB via API
+  // (?duJour=1 = uniquement les patients consultés aujourd'hui)
   useEffect(() => {
     const fetchPatients = async () => {
+      setLoading(true);
       try {
-        const res = await fetch('/api/patients');
+        const res = await fetch(duJour ? '/api/patients?duJour=1' : '/api/patients');
         if (!res.ok) throw new Error('Erreur de chargement');
         const data = await res.json();
         setPatients(data);
@@ -70,7 +76,7 @@ export default function ListePatientMedecin() {
       }
     };
     fetchPatients();
-  }, []);
+  }, [duJour]);
 
   // ✅ Modifier patient
   const handleEditClick = (patient: Patient) => {
@@ -163,9 +169,9 @@ export default function ListePatientMedecin() {
         </Col>
       </Row>
 
-      {/* Barre de recherche et bouton ajout */}
+      {/* Barre de recherche et filtre du jour */}
       <Row className="mb-3 align-items-center">
-        <Col xs={12} md={6}>
+        <Col xs={12} md={5}>
           <InputGroup>
             <Form.Control
               placeholder="Rechercher par nom, prénom ou code dossier..."
@@ -177,70 +183,41 @@ export default function ListePatientMedecin() {
             />
           </InputGroup>
         </Col>
+        <Col xs={12} md="auto" className="mt-2 mt-md-0">
+          <FiltrePatientsJour
+            duJour={duJour}
+            onChange={(v) => { setDuJour(v); setCurrentPage(1); }}
+            nombre={filteredPatients.length}
+          />
+        </Col>
       </Row>
 
       {/* Table */}
-      {loading ? (
-        <div className="text-center">
-          <Spinner animation="border" /> Chargement...
-        </div>
-      ) : error ? (
+      {error ? (
         <div className="text-danger text-center">{error}</div>
       ) : (
-        <div className="table-responsive">
-          <Table bordered hover className="text-center">
-            <thead className="table-primary">
-              <tr>
-                <th>#</th>
-                <th>Nom</th>
-                <th>Prénoms</th>
-                <th>Âge</th>
-                <th>Sexe</th>
-                <th>Contact</th>
-                <th>Code Dossier</th>
-                <th>Dossiers Patient</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedPatients.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="text-center">
-                    Aucun patient trouvé.
-                  </td>
-                </tr>
-              ) : (
-                paginatedPatients.map((patient, index) => (
-                  <tr key={patient._id}>
-                    <td>{index + 1 + (currentPage - 1) * ITEMS_PER_PAGE}</td>
-                    <td>{patient.Nom}</td>
-                    <td>{patient.Prenoms}</td>
-                    <td>{patient.Age_partient}</td>
-                    <td>{patient.sexe}</td>
-                    <td>{patient.Contact}</td>
-                    <td>{patient.Code_dossier}</td>
-                    <td className="bg-secondary bg-opacity-10">
-                      <DossiersPatientDropdown
-                        patientId={patient._id?.toString() || ''}
-                        patientNom={patient.Nom}
-                        patientPrenoms={patient.Prenoms}
-                        onDossierPatient={() => handleDossierPatient(patient)}
-                        onAvisHospitalisation={() => handleAvisHospitalisation(patient)}
-                        onArretTravail={() => handleArretTravail(patient)}
-                        onCompteRenduOperatoire={() => handleCompteRenduOperatoire(patient)}
-                        onRapportHospitalisation={() => handleRapportHospitalisation(patient)}
-                        onCertificatDeces={() => { setSelectedPatientForModals(patient); setShowCertificatDecesModal(true); }}
-                        onCertificatMedical={() => { setSelectedPatientForModals(patient); setShowCertificatMedicalModal(true); }}
-                        onCourrierMedical={() => { setSelectedPatientForModals(patient); setShowCourrierMedicalModal(true); }}
-                        onConsentement={() => { setSelectedPatientForModals(patient); setShowConsentementModal(true); }}
-                        onFicheAnesthesie={() => { setSelectedPatientForModals(patient); setShowFicheAnesthesieModal(true); }}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </Table>
-        </div>
+        <TablePatients
+          patients={paginatedPatients}
+          loading={loading}
+          messageVide={duJour ? "Aucun patient consulté aujourd'hui." : 'Aucun patient trouvé.'}
+          rendreActions={(patient) => (
+            <DossiersPatientDropdown
+              patientId={patient._id?.toString() || ''}
+              patientNom={patient.Nom}
+              patientPrenoms={patient.Prenoms}
+              onDossierPatient={() => handleDossierPatient(patient)}
+              onAvisHospitalisation={() => handleAvisHospitalisation(patient)}
+              onArretTravail={() => handleArretTravail(patient)}
+              onCompteRenduOperatoire={() => handleCompteRenduOperatoire(patient)}
+              onRapportHospitalisation={() => handleRapportHospitalisation(patient)}
+              onCertificatDeces={() => { setSelectedPatientForModals(patient); setShowCertificatDecesModal(true); }}
+              onCertificatMedical={() => { setSelectedPatientForModals(patient); setShowCertificatMedicalModal(true); }}
+              onCourrierMedical={() => { setSelectedPatientForModals(patient); setShowCourrierMedicalModal(true); }}
+              onConsentement={() => { setSelectedPatientForModals(patient); setShowConsentementModal(true); }}
+              onFicheAnesthesie={() => { setSelectedPatientForModals(patient); setShowFicheAnesthesieModal(true); }}
+            />
+          )}
+        />
       )}
 
       {/* Pagination */}

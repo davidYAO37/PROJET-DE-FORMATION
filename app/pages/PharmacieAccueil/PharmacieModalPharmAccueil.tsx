@@ -484,6 +484,17 @@ const isGeneratedId = (id: string): boolean => {
     }
   }, [loadPatientPrescriptions]);
 
+  // Fermeture : purger le code et les lignes. Le chemin de validation appelle
+  // onHide directement et court-circuite handleHide — sans ce reset, le code
+  // périmé survivrait et InfoPatientPharmAccueil remonterait avec l'ancien code
+  // à la prochaine ouverture (double chargement ancien/nouveau en concurrence).
+  useEffect(() => {
+    if (show) return;
+    setCodePrestation("");
+    setPresetLines(undefined);
+    setLignesMedicaments([]);
+  }, [show]);
+
   // Initialiser le code prestation si fourni et charger la prescription
   useEffect(() => {
     if (show && initialCodePrestation) {

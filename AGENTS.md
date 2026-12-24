@@ -384,3 +384,11 @@ Le simulateur ne nécessite aucune clé Wave et permet de tester le flux complet
 - `lib/rateLimit.ts` (`autoriseDebit`) : rate-limit mémoire mono-instance appliqué à `/api/login` (60/10 min par IP) et `/api/contact` (5/10 min par IP) ; store partagé à brancher si multi-instance.
 - Headers de sécurité centralisés dans `next.config.ts` (CSP de base, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `poweredByHeader: false`).
 - JWT : `jwt.verify` épinglé à `HS256` (staff et patient) ; le webhook Wave compare la signature en `timingSafeEqual`.
+
+## Session utilisateur / déconnexions
+
+- Pas d'expiration d'inactivité : JWT et cookie `easy_medical_token` durent 7 jours (`lib/auth.ts`). La « déconnexion » front vient de `components/verifconnecion.tsx` qui appelle `GET /api/me` à chaque changement de page : **seul un 401 redirige vers `/connexion`** ; un 5xx ou une erreur réseau déclenche des réessais en boucle puis l'écran « Serveur momentanément indisponible » (la session reste ouverte). Ne jamais réintroduire de redirection sur `!res.ok` ou `catch`.
+- `/api/login` : verrouillage par compte après 4 échecs (30 min, `isLocked`/`lockedUntil`). Le rate-limit par IP est **ignoré quand `clientIp === "unknown"`** : en accès LAN direct (sans reverse proxy) aucun en-tête `x-forwarded-for`/`x-real-ip` n'est présent, tous les postes partageraient un seul compteur de 60/10 min et une vague de reconnexions provoquerait un 429 collectif.
+- La page `/connexion` distingue 429 (délai affiché), 5xx (erreur transitoire) et absence de réponse (« Serveur injoignable ») — ne pas replier ces cas sur un message générique.
+- `db/mongoConnect.ts` : `serverSelectionTimeoutMS: 5000` (le défaut 30 s figeait chaque requête quand `mongod` est coupé). `getCurrentUser` laisse volontairement remonter l'erreur MongoDB en 500 — ne pas la convertir en 401, sinon les coupures base déconnecteraient les utilisateurs.
+- Déploiement PM2 (`ecosystem.config.cjs`) : `max_memory_restart: "1G"` — un redémarrage mémoire coupe toutes les sessions en cours de requête ; surveiller `logs/easy-out.log` (blocs « Ready » répétés = restarts) et `logs/easy-error.log` (`MongooseServerSelectionError` = mongod injoignable).

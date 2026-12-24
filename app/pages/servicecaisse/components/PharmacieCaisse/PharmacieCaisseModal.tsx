@@ -242,6 +242,18 @@ export default function PharmacieCaisseModal({
     }
   }, [show, initialCodePrestation]);
 
+  // Fermeture : purger le code et les lignes. Le chemin de validation appelle
+  // onHide directement et court-circuite handleHide — sans ce reset, le code
+  // périmé survivrait et InfoPatient remonterait avec l'ancien code à la
+  // prochaine ouverture (double chargement ancien/nouveau en concurrence).
+  useEffect(() => {
+    if (show) return;
+    setCodePrestation("");
+    setPresetLines(undefined);
+    setLignesMedicaments([]);
+    setLignesEcartees([]);
+  }, [show]);
+
   // Charger le mode de gestion pharmacie du tenant à l'ouverture
   useEffect(() => {
     if (!show) return;

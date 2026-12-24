@@ -34,12 +34,19 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-real-ip") ||
       "unknown";
 
-    const cleIp = `login:${clientIp}`;
-    if (!autoriseDebit(cleIp, LOGIN_IP_LIMITE, LOGIN_IP_FENETRE_MS)) {
-      return NextResponse.json(
-        { message: `Trop de tentatives depuis cette adresse. Réessayez dans ${delaiRestant(cleIp)} s.` },
-        { status: 429 }
-      );
+    // Sans reverse proxy (accès LAN direct), aucun en-tête d'IP n'est présent :
+    // clientIp vaut "unknown" et tous les postes du site partageraient un seul
+    // compteur — une rafale de reconnexions légitimes déclencherait un 429
+    // collectif. Le verrouillage par compte (failedAttempts) reste la
+    // protection principale dans ce cas.
+    if (clientIp !== "unknown") {
+      const cleIp = `login:${clientIp}`;
+      if (!autoriseDebit(cleIp, LOGIN_IP_LIMITE, LOGIN_IP_FENETRE_MS)) {
+        return NextResponse.json(
+          { message: `Trop de tentatives depuis cette adresse. Réessayez dans ${delaiRestant(cleIp)} s.` },
+          { status: 429 }
+        );
+      }
     }
 
     const user = await User.findOne({ email: email.toLowerCase().trim() }).lean();

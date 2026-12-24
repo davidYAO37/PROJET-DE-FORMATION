@@ -99,9 +99,19 @@ export default function ConnexionPage() {
       } else if (error.response?.status === 400) {
         setMessage(error.response?.data?.message || 'Email et mot de passe requis');
         setMessageType('danger');
+      } else if (error.response?.status === 429) {
+        // Trop de tentatives : le serveur indique le délai avant un nouvel essai
+        setMessage(error.response?.data?.message || 'Trop de tentatives. Réessayez dans quelques instants.');
+        setMessageType('warning');
+      } else if (error.response) {
+        // Le serveur a répondu par une erreur (5xx...) : problème transitoire,
+        // pas un échec d'identifiants.
+        setMessage(error.response?.data?.message || 'Erreur serveur. Réessayez dans un instant.');
+        setMessageType('danger');
       } else {
+        // Aucune réponse : serveur arrêté ou réseau coupé.
         console.error(error);
-        setMessage('Erreur de connexion');
+        setMessage("Serveur injoignable. Vérifiez que l'application est démarrée puis réessayez.");
         setMessageType('danger');
       }
     } finally {

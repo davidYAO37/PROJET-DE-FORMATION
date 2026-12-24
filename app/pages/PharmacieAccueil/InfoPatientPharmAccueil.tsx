@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Form, Card, Alert } from "react-bootstrap";
 
 // Types pour les données
@@ -86,9 +86,21 @@ export default function InfoPatientPharmAccueil({
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
+    // Ref anti-réponse périmée : identifie la dernière recherche lancée
+    const requeteEnCours = useRef(0);
+
+    // Synchroniser le code si la prop change après le montage (ouverture via
+    // le modal « Fiche enregistrée » ou « Service Patient ») — sans cet effet,
+    // useState(initialCodePrestation) ne voit que la valeur à l'instant du montage.
+    useEffect(() => {
+        setCodePrestation(initialCodePrestation);
+    }, [initialCodePrestation]);
+
     // Recherche automatique à chaque changement du code (comme PatientInfo d'examenhospitalisation)
     useEffect(() => {
         if (codePrestation.trim() === "") {
+            // Invalider toute recherche encore en vol avant de vider le formulaire
+            requeteEnCours.current++;
             resetForm();
             return;
         }
@@ -132,22 +144,23 @@ export default function InfoPatientPharmAccueil({
     // TABLE_PARTIENT_PRESCRIPTION.SupprimeTout()
     // POUR TOUT PARTIENT_PRESCRIPTION AVEC CodePrestation=gsCodeconsulte
     // TableAjouteLigne(TABLE_PARTIENT_PRESCRIPTION,PARTIENT_PRESCRIPTION.DatePres,PARTIENT_PRESCRIPTION.nomMedicament,PARTIENT_PRESCRIPTION.QtéP,PARTIENT_PRESCRIPTION.prixunitaire,PARTIENT_PRESCRIPTION.Posologie,PARTIENT_PRESCRIPTION.PrixTotal,PARTIENT_PRESCRIPTION.PartAssurance,PARTIENT_PRESCRIPTION.Partassuré,PARTIENT_PRESCRIPTION.IDMEDICAMENT,PARTIENT_PRESCRIPTION.Reference,PARTIENT_PRESCRIPTION.ExclusionActae,PARTIENT_PRESCRIPTION.IDPATIENTPRESCRIT,PARTIENT_PRESCRIPTION.StatuPrescriptionMedecin)
-    const loadMedicamentsPrescrits = async (codePrestation: string) => {
+    const loadMedicamentsPrescrits = async (codePrestation: string, idRequete: number) => {
         try {
             // TABLE_PARTIENT_PRESCRIPTION.SupprimeTout() - Vider la liste existante
             console.log("🔄 Med_Modif() - Suppression de la table existante");
-            
+
             // POUR TOUT PARTIENT_PRESCRIPTION AVEC CodePrestation=gsCodeconsulte
             const medicamentsUrl = `/api/patientprescription?CodePrestation=${encodeURIComponent(codePrestation)}`;
             console.log("📡 Appel API médicaments prescrits:", medicamentsUrl);
             const medicamentsRes = await fetch(medicamentsUrl);
-            
+
             if (medicamentsRes.ok) {
                 const medicamentsArray: PatientPrescription[] = await medicamentsRes.json();
                 console.log("✅ Médicaments prescrits reçus:", medicamentsArray);
-                
+
                 // TableAjouteLigne(TABLE_PARTIENT_PRESCRIPTION, ...) - Ajouter chaque ligne à la table
-                if (onMedicamentsPrescritsChange) {
+                // Une réponse périmée (autre code recherché entre-temps) ne doit pas remplir la table
+                if (onMedicamentsPrescritsChange && idRequete === requeteEnCours.current) {
                     onMedicamentsPrescritsChange(medicamentsArray);
                     console.log(`📋 Med_Modif() - ${medicamentsArray.length} médicaments ajoutés à la table`);
                 }
@@ -162,6 +175,12 @@ export default function InfoPatientPharmAccueil({
     };
 
     const loadConsultationData = async (code: string) => {
+        // Garde anti-réponse périmée : si un autre code est recherché avant la
+        // fin de celle-ci, ses résultats tardifs sont ignorés (sinon l'ancien
+        // code pourrait écraser les données du nouveau).
+        const idRequete = ++requeteEnCours.current;
+        const perimee = () => idRequete !== requeteEnCours.current;
+
         console.log("🔍 Début recherche pour le code:", code);
         setLoading(true);
         setErrorMessage(null);
@@ -173,7 +192,8 @@ export default function InfoPatientPharmAccueil({
             const consultationUrl = `/api/codeconsultation?CodePrestation=${encodeURIComponent(code)}`;
             console.log("📡 Appel API consultation:", consultationUrl);
             const consultationRes = await fetch(consultationUrl);
-            
+            if (perimee()) return;
+
             if (!consultationRes.ok) {
                 setErrorMessage("Code non valide");
                 resetForm();
@@ -181,6 +201,7 @@ export default function InfoPatientPharmAccueil({
             }
 
             const consultationData = await consultationRes.json();
+            if (perimee()) return;
             console.log("✅ Données consultation reçues:", consultationData);
 
             // SI HTrouve(CONSULTATION)=Vrai ALORS
@@ -295,12 +316,14 @@ export default function InfoPatientPharmAccueil({
                         prescriptionData.Rclinique = presData.Rclinique || "";
                         
                         // On vas ajouté l'historique des prescription de médicament (Med_Modif())
-                        await loadMedicamentsPrescrits(code);
+                        await loadMedicamentsPrescrits(code, idRequete);
                     }
                 }
             } catch (error) {
                 console.error("❌ Erreur lors du chargement de la prescription:", error);
             }
+
+            if (perimee()) return;
 
             // Mettre à jour les états
             setPatient(updatedPatient);
@@ -308,10 +331,12 @@ export default function InfoPatientPharmAccueil({
             setPrescription(prescriptionData);
 
         } catch (error: any) {
+            if (perimee()) return;
             setErrorMessage("Une erreur est survenue lors de la recherche. Veuillez réessayer.");
             resetForm();
         } finally {
-            setLoading(false);
+            // Seule la dernière recherche pilote l'indicateur de chargement
+            if (!perimee()) setLoading(false);
         }
     };
 
