@@ -1,0 +1,56 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "hospitalisationId": 1
+    },
+    "name": "hospitalisationId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "consultationId": 1
+    },
+    "name": "consultationId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "litId": 1
+    },
+    "name": "litId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "avisHospitId": 1
+    },
+    "name": "avisHospitId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "numeroAutomate": 1
+    },
+    "name": "entrepriseId_1_numeroAutomate_1",
+    "background": true,
+    "unique": true,
+    "partialFilterExpression": {
+      "numeroAutomate": {
+        "$type": "string"
+      }
+    }
+  }
+]

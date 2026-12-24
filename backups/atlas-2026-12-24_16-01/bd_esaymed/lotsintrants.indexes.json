@@ -1,0 +1,26 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "intrantId": 1,
+      "etat": 1
+    },
+    "name": "intrantId_1_etat_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "datePeremption": 1
+    },
+    "name": "datePeremption_1",
+    "background": true
+  }
+]

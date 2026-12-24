@@ -72,9 +72,15 @@ export default function InfoPatient({
     // Ref pour le focus du champ code prestation
     const codeInputRef = useRef<HTMLInputElement>(null);
 
+    // Dernière valeur connue du parent : évite que la synchro prop -> état ne
+    // déclenche une notification retour au parent (sinon les deux effets
+    // s'oscilleraient : "" -> "123" -> "" -> ... = boucle infinie).
+    const dernierCodeNotifie = useRef(initialCodePrestation);
+
     // Le modal parent reste monté entre deux facturations : resynchroniser
     // l'état interne quand un nouveau code prestation arrive par la prop.
     useEffect(() => {
+        dernierCodeNotifie.current = initialCodePrestation;
         setCodePrestation(initialCodePrestation);
     }, [initialCodePrestation]);
 
@@ -131,10 +137,11 @@ export default function InfoPatient({
     }, [prescription]); // Retirer onPrescriptionChange des dépendances
 
     useEffect(() => {
-        if (onCodePrestationChange && codePrestation !== initialCodePrestation) {
+        if (onCodePrestationChange && codePrestation !== dernierCodeNotifie.current) {
+            dernierCodeNotifie.current = codePrestation;
             onCodePrestationChange(codePrestation);
         }
-    }, [codePrestation, onCodePrestationChange, initialCodePrestation]);
+    }, [codePrestation]); // Retirer onCodePrestationChange des dépendances
 
     const resetForm = () => {
         setPatient({});

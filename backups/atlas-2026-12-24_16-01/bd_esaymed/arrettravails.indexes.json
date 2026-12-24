@@ -1,0 +1,50 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "numeroDocument": 1
+    },
+    "name": "numeroDocument_1",
+    "background": true,
+    "unique": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "patientId": 1
+    },
+    "name": "patientId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "statut": 1
+    },
+    "name": "statut_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "dateCreation": -1
+    },
+    "name": "dateCreation_-1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1
+    },
+    "name": "entrepriseId_1",
+    "background": true
+  }
+]

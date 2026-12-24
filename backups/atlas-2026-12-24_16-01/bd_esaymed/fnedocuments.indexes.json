@@ -1,0 +1,35 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "statut": 1
+    },
+    "name": "statut_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "cleIdempotence": 1
+    },
+    "name": "cleIdempotence_1",
+    "background": true,
+    "unique": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "factureId": 1,
+      "typeDocument": 1
+    },
+    "name": "factureId_1_typeDocument_1",
+    "background": true
+  }
+]

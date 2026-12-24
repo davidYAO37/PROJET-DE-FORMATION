@@ -1,0 +1,31 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "module": 1,
+      "cle": 1
+    },
+    "name": "entrepriseId_1_module_1_cle_1",
+    "background": true,
+    "unique": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "module": 1,
+      "etat": 1,
+      "createdAt": -1
+    },
+    "name": "entrepriseId_1_module_1_etat_1_createdAt_-1",
+    "background": true
+  }
+]

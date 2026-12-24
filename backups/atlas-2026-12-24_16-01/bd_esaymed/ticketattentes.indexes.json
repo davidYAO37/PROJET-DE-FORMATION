@@ -1,0 +1,75 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "jour": 1,
+      "numero": 1
+    },
+    "name": "entrepriseId_1_jour_1_numero_1",
+    "background": true,
+    "unique": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "jour": 1,
+      "consultationId": 1
+    },
+    "name": "entrepriseId_1_jour_1_consultationId_1",
+    "background": true,
+    "unique": true,
+    "partialFilterExpression": {
+      "consultationId": {
+        "$exists": true,
+        "$type": "string"
+      }
+    }
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "jour": 1,
+      "serviceCourant": 1,
+      "statut": 1
+    },
+    "name": "entrepriseId_1_jour_1_serviceCourant_1_statut_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "jour": 1,
+      "dernierAppel.date": -1
+    },
+    "name": "entrepriseId_1_jour_1_dernierAppel.date_-1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "entrepriseId": 1,
+      "jour": 1,
+      "reference": 1
+    },
+    "name": "entrepriseId_1_jour_1_reference_1",
+    "background": true,
+    "unique": true,
+    "partialFilterExpression": {
+      "reference": {
+        "$exists": true,
+        "$type": "string"
+      }
+    }
+  }
+]

@@ -1,0 +1,19 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "societeAssurance": 1,
+      "acteId": 1
+    },
+    "name": "societeAssurance_1_acteId_1",
+    "background": true,
+    "unique": true
+  }
+]

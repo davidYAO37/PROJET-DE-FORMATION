@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Button, Form, Table } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
+import { dedoublonnerParId } from "@/lib/dedoublonner";
 
 type Prescripteur = { _id: string; nom: string; prenoms?: string; specialite?: string; telephone?: string; actif: boolean };
 const initialForm = { nom: "", prenoms: "", specialite: "", telephone: "", actif: true };
@@ -15,7 +16,8 @@ export default function PrescripteursPage() {
     const [recherche, setRecherche] = useState("");
     const [filtreStatut, setFiltreStatut] = useState<"tous" | "actifs" | "inactifs">("tous");
     const charger = async () => {
-        setPrescripteurs(await fetch("/api/prescripteurs").then(r => r.json()));
+        const data = await fetch("/api/prescripteurs").then(r => r.json());
+        setPrescripteurs(Array.isArray(data) ? dedoublonnerParId(data) : []);
     };
     useEffect(() => { charger(); }, []);
 

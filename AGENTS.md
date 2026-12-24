@@ -392,3 +392,9 @@ Le simulateur ne nécessite aucune clé Wave et permet de tester le flux complet
 - La page `/connexion` distingue 429 (délai affiché), 5xx (erreur transitoire) et absence de réponse (« Serveur injoignable ») — ne pas replier ces cas sur un message générique.
 - `db/mongoConnect.ts` : `serverSelectionTimeoutMS: 5000` (le défaut 30 s figeait chaque requête quand `mongod` est coupé). `getCurrentUser` laisse volontairement remonter l'erreur MongoDB en 500 — ne pas la convertir en 401, sinon les coupures base déconnecteraient les utilisateurs.
 - Déploiement PM2 (`ecosystem.config.cjs`) : `max_memory_restart: "1G"` — un redémarrage mémoire coupe toutes les sessions en cours de requête ; surveiller `logs/easy-out.log` (blocs « Ready » répétés = restarts) et `logs/easy-error.log` (`MongooseServerSelectionError` = mongod injoignable).
+
+## Doublons _id string/ObjectId (héritage d'import)
+
+- Des imports historiques ont créé des documents dont le `_id` existe en **string** ET en **ObjectId** dans la même collection (~168 000 paires recensées dans `bd_esaymed` : `rapport-doublons-id-*.json` via `node scripts/doublons-id.cjs`). Distincts pour MongoDB mais identiques en JSON → clés React dupliquées et entrées visibles en double. **Les contenus des deux documents diffèrent : ce ne sont pas des copies — ne jamais supprimer en masse**, la fusion exige une migration dédiée (version de référence à choisir + repointage des références stockées en string).
+- Listes affichant ces documents : dédupliquer par `dedoublonnerParId` (`lib/dedoublonner.ts`) — appliqué aux selects « Médecin prescripteur » (`AssuranceInfo*`) et à `/dashboard/parametres/prescripteurs`.
+- La collection `medecins` contient aussi ~21 `_id` en string séquentiels (même artefact), sans jumeau ObjectId.

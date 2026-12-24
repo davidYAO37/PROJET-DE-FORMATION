@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import { ExamenHospitalisationForm } from "@/types/examenHospitalisation";
 import { Assurance } from "@/types/assurance";
 import SocietePatientModal from "@/components/SocietePatientModal";
+import { dedoublonnerParId } from "@/lib/dedoublonner";
 
 type Props = {
     formData: ExamenHospitalisationForm;
@@ -39,7 +40,7 @@ export default function AssuranceInfoBilan({ formData, setFormData, currentLigne
             .then((data) => setMedecins(Array.isArray(data) ? data : []));
         fetch("/api/prescripteurs?actifs=true")
             .then((res) => res.json())
-            .then((data) => setPrescripteursExt(Array.isArray(data) ? data : []));
+            .then((data) => setPrescripteursExt(Array.isArray(data) ? dedoublonnerParId(data) : []));
     }, []);
 
     // Normalise le prescripteur rechargé : les anciennes données peuvent stocker

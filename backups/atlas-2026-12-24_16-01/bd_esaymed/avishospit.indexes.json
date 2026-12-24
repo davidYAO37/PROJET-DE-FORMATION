@@ -1,0 +1,57 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "codePrestation": 1
+    },
+    "name": "codePrestation_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "IDPARTIENT": 1
+    },
+    "name": "IDPARTIENT_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "IDCONSULTATION": 1
+    },
+    "name": "IDCONSULTATION_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "DateIntervention": 1
+    },
+    "name": "DateIntervention_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "serviceHospit": 1
+    },
+    "name": "serviceHospit_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "etatPatient": 1
+    },
+    "name": "etatPatient_1",
+    "background": true
+  }
+]

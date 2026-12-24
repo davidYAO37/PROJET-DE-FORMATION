@@ -1,0 +1,43 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "type": 1,
+      "statut": 1
+    },
+    "name": "type_1_statut_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "date": 1
+    },
+    "name": "date_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "lignes.intrantId": 1
+    },
+    "name": "lignes.intrantId_1",
+    "background": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "numero": 1,
+      "entrepriseId": 1
+    },
+    "name": "numero_1_entrepriseId_1",
+    "background": true
+  }
+]

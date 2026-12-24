@@ -1,0 +1,28 @@
+[
+  {
+    "v": 2,
+    "key": {
+      "_id": 1
+    },
+    "name": "_id_"
+  },
+  {
+    "v": 2,
+    "key": {
+      "Code_dossier": 1
+    },
+    "name": "Code_dossier_1",
+    "background": true,
+    "unique": true
+  },
+  {
+    "v": 2,
+    "key": {
+      "Code_dossier": 1,
+      "entrepriseId": 1
+    },
+    "name": "Code_dossier_1_entrepriseId_1",
+    "background": true,
+    "unique": true
+  }
+]
