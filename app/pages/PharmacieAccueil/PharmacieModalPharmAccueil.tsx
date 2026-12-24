@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Modal, Button, Form, Alert, Spinner, Row, Col, Card } from 'react-bootstrap';
 import { PrescriptionForm } from "@/types/Prescription";
 import TableMedicamentsPharmAccueil, { ILigneMedicament } from "./TableMedicamentsPharmAccueil";
 import ModePaiementPharmAccueil from "./ModePaiementPharmAccueil";
 import InfoPatientPharmAccueil from "./InfoPatientPharmAccueil";
 import ValidationPaiementPharmAccueil from "./ValidationPaiementPharmAccueil";
+import FicheChargement from "@/components/FicheChargement";
 
 // Types pour la validation
 type ValidationResult = {
@@ -100,6 +101,21 @@ export default function PharmacieModalPharmAccueil({
   const [modeModification, setModeModification] = useState(false);
   const [prescriptionId, setPrescriptionId] = useState<string | undefined>(undefined);
   const [resetKey, setResetKey] = useState(0); // Clé pour réinitialiser TableMedicamentsPharmAccueil
+  // Skeleton pendant le chargement initial : compte les chargements en cours
+  // (prescription + chaîne consultation/patient de InfoPatientPharmAccueil).
+  const chargementsRestants = useRef(0);
+  const [chargementFiche, setChargementFiche] = useState(false);
+  const debutChargement = useCallback(() => {
+    chargementsRestants.current += 1;
+    setChargementFiche(true);
+  }, []);
+  const finChargement = useCallback(() => {
+    chargementsRestants.current -= 1;
+    if (chargementsRestants.current <= 0) {
+      chargementsRestants.current = 0;
+      setChargementFiche(false);
+    }
+  }, []);
 
   // États pour les médicaments et totaux
   const [lignesMedicaments, setLignesMedicaments] = useState<ILigneMedicament[]>([]);
@@ -472,11 +488,13 @@ const isGeneratedId = (id: string): boolean => {
   useEffect(() => {
     if (show && initialCodePrestation) {
       setCodePrestation(initialCodePrestation);
-      loadPrescription(initialCodePrestation);
+      debutChargement();
+      loadPrescription(initialCodePrestation).finally(finChargement);
     } else if (show && codePrestation) {
-      loadPrescription(codePrestation);
+      debutChargement();
+      loadPrescription(codePrestation).finally(finChargement);
     }
-  }, [show, initialCodePrestation, loadPrescription]);
+  }, [show, initialCodePrestation, loadPrescription, debutChargement, finChargement]);
 
   // Mettre à jour le formulaire de paiement quand les totaux changent
   useEffect(() => {
@@ -502,14 +520,15 @@ const isGeneratedId = (id: string): boolean => {
     });
     // Charger la prescription si elle existe
     if (code) {
-      loadPrescription(code);
+      debutChargement();
+      loadPrescription(code).finally(finChargement);
     } else {
       setModeModification(false);
       setPrescriptionId(undefined);
       setPrescription({});
       setResetKey(prev => prev + 1);
     }
-  }, [loadPrescription]);
+  }, [loadPrescription, debutChargement, finChargement]);
 
   const handlePatientChange = useCallback((patientData: Patient) => {
     setPatient(patientData);
@@ -819,7 +838,10 @@ const isGeneratedId = (id: string): boolean => {
           <Modal.Title>FICHE PHARMACIE</Modal.Title>
         </Modal.Header>
 
-        <Modal.Body>
+        <Modal.Body className="position-relative">
+          {/* Skeleton shimmer pendant le chargement initial (les composants
+              restent montés en dessous et poursuivent leurs requêtes) */}
+          {chargementFiche && <FicheChargement />}
           {errorMessage && (
             <Alert
               variant="danger"
@@ -840,6 +862,7 @@ const isGeneratedId = (id: string): boolean => {
                 onMedicamentsPrescritsChange={handleMedicamentsPrescritsChange}
                 onCodePrestationChange={handleCodePrestationChange}
                 initialCodePrestation={codePrestation}
+                onLoadingChange={(enCours) => (enCours ? debutChargement() : finChargement())}
               />
             </Col>
 

@@ -69,6 +69,12 @@ export default function InfoPatient({
     // Ref pour le focus du champ code prestation
     const codeInputRef = useRef<HTMLInputElement>(null);
 
+    // Le modal parent reste monté entre deux facturations : resynchroniser
+    // l'état interne quand un nouveau code prestation arrive par la prop.
+    useEffect(() => {
+        setCodePrestation(initialCodePrestation);
+    }, [initialCodePrestation]);
+
     // Effet principal : recherche immédiate lors de la saisie du code prestation,
     // comme dans PatientInfoCaisse (FactureExamHospit)
     useEffect(() => {
@@ -131,6 +137,11 @@ export default function InfoPatient({
         setPrescription({});
         setErrorMessage(null);
         setInfoMessage(null);
+        // Notifier le parent : sans lignes, sa chaîne de chargement se termine
+        // ici aussi (fermeture du skeleton, y compris sur code invalide).
+        if (onPatientPrescriptionsChange) {
+            onPatientPrescriptionsChange([]);
+        }
     };
 
     const loadConsultationData = async (code: string) => {
@@ -140,13 +151,13 @@ export default function InfoPatient({
         setInfoMessage(null);
 
         try {
-            // 1. Récupérer une consultation à partir du CodePrestation saisi
-            const consultationUrl = `/api/codeconsultation?CodePrestation=${encodeURIComponent(code)}`;
-            console.log("📡 Appel API consultation:", consultationUrl);
-            const consultationRes = await fetch(consultationUrl);
-            
-            console.log("📡 Réponse consultation:", consultationRes.status, consultationRes.ok);
-            
+            // 1. Consultation, prescription et lignes ne dépendent que du code :
+            //    on lance les trois en parallèle au lieu de les attendre l'une l'autre.
+            const consultationPromise = fetch(`/api/codeconsultation?CodePrestation=${encodeURIComponent(code)}`);
+            const prescriptionPromise = fetch(`/api/prescription?CodePrestation=${encodeURIComponent(code)}`);
+            const patientPrescriptionsPromise = fetch(`/api/patientprescriptionFacture?CodePrestation=${encodeURIComponent(code)}`);
+            const consultationRes = await consultationPromise;
+
             if (!consultationRes.ok) {
                 // On ne logue plus en erreur pour éviter le stack Next bruyant,
                 // on se contente de remettre le formulaire à zéro et d'afficher un message utilisateur.
@@ -164,7 +175,6 @@ export default function InfoPatient({
 
             const consultationData = await consultationRes.json();
             console.log("✅ Données consultation reçues:", consultationData);
-            console.log("📋 Champs disponibles dans consultation:", Object.keys(consultationData));
 
             // 2. Vérifier si la consultation existe
             if (!consultationData) {
@@ -184,93 +194,48 @@ export default function InfoPatient({
 
             }
 
-            // 4. Rechercher le patient lié à la consultation via Code_dossier
-            let patientData = {};
-            if (consultationData.Code_dossier) {
-                try {
-                    // Appel API patient
-                    const patientUrl = `/api/patients?Code_dossier=${encodeURIComponent(consultationData.Code_dossier)}`;
-                    console.log("📡 Appel API patient:", patientUrl);
-                    //Réponse patient
-                    const patientRes = await fetch(patientUrl);
-                    console.log("📡 Réponse patient:", patientRes.status, patientRes.ok);
-                    
-                    if (patientRes.ok) {
-                        const patientArray = await patientRes.json();
-                        if (patientArray && patientArray.length > 0) {
-                            patientData = patientArray[0];
-                            console.log("✅ Données patient reçues:", patientData);
-                        } else {
-                            console.log("ℹ️ Aucun patient trouvé pour ce code dossier");
-                        }
-                    } else {
-                        console.log("ℹ️ Erreur lors de la recherche du patient");
-                    }
-                } catch (error) {
-                    console.error("❌ Erreur lors du chargement du patient:", error);
-                }
-            } else {
-                console.log("ℹ️ Aucun code dossier associé à la consultation");
-            }
+            // 4. Le patient dépend de Code_dossier : on le lance en parallèle du
+            //    traitement de la prescription déjà en vol, sans bloquer l'un l'autre.
+            const patientPromise: Promise<any[]> = consultationData.Code_dossier
+                ? fetch(`/api/patients?Code_dossier=${encodeURIComponent(consultationData.Code_dossier)}`)
+                    .then((r) => (r.ok ? r.json() : []))
+                    .catch((error) => {
+                        console.error("❌ Erreur lors du chargement du patient:", error);
+                        return [];
+                    })
+                : Promise.resolve([]);
 
-            // 5. Charger les informations de prescription liée à la consultation
+            // 5. Prescription et lignes (requêtes déjà en vol depuis l'étape 1)
             let prescriptionData = {};
-            let patientPrescriptionsData = [];
             try {
-                const prescriptionUrl = `/api/prescription?CodePrestation=${encodeURIComponent(code)}`;
-                console.log("📡 Appel API prescription:", prescriptionUrl);
-                const prescriptionRes = await fetch(prescriptionUrl);
-                console.log("📡 Réponse prescription:", prescriptionRes.status, prescriptionRes.ok);
-                
+                const prescriptionRes = await prescriptionPromise;
                 if (prescriptionRes.ok) {
                     const presData = await prescriptionRes.json();
-                    console.log("✅ Données prescription reçues:", presData);
                     if (presData && presData._id) {
                         prescriptionData = presData;
-                        console.log("✅ Prescription trouvée:", presData);
-                        
-                        // 5.1. Rechercher les patientprescriptions liées à la consultation
                         try {
-                            const patientPrescriptionsUrl = `/api/patientprescriptionFacture?CodePrestation=${encodeURIComponent(code)}`;
-                            console.log("📡 Appel API patientprescriptions:", patientPrescriptionsUrl);
-                            const patientPrescriptionsRes = await fetch(patientPrescriptionsUrl);
-                            
+                            const patientPrescriptionsRes = await patientPrescriptionsPromise;
                             if (patientPrescriptionsRes.ok) {
                                 const patientPrescriptions = await patientPrescriptionsRes.json();
-                                console.log("✅ Patientprescriptions reçues:", patientPrescriptions);
-                                
-                                if (Array.isArray(patientPrescriptions) && patientPrescriptions.length > 0) {
-                                    patientPrescriptionsData = patientPrescriptions;
-                                    console.log(`📋 ${patientPrescriptions.length} patientprescriptions trouvées pour cette consultation`);
-                                    
-                                    // Transmettre les patientprescriptions au parent pour traitement
-                                    if (onPatientPrescriptionsChange) {
-                                        onPatientPrescriptionsChange(patientPrescriptions);
-                                    }
-                                } else {
-                                    console.log("ℹ️ Aucune patientprescription trouvée pour cette consultation");
-                                    // Transmettre un tableau vide au parent
-                                    if (onPatientPrescriptionsChange) {
-                                        onPatientPrescriptionsChange([]);
-                                    }
+                                if (onPatientPrescriptionsChange) {
+                                    onPatientPrescriptionsChange(Array.isArray(patientPrescriptions) ? patientPrescriptions : []);
                                 }
-                            } else {
-                                console.log("⚠️ Erreur lors du chargement des patientprescriptions");
                             }
                         } catch (error) {
                             console.error("❌ Erreur lors du chargement des patientprescriptions:", error);
                         }
-                        
-                        // La prescription est trouvée, le parent (PharmacieCaisseModal) chargera les patientprescription
-                        // via handlePrescriptionChange
-                    } else {
-                        console.log("ℹ️ Aucune prescription trouvée pour ce code");
                     }
-                } else {
-                    console.log("ℹ️ Erreur lors de la recherche de la prescription");
                 }
             } catch (error) {
                 console.error("❌ Erreur lors du chargement de la prescription:", error);
+            }
+
+            // 6. Patient (requête déjà en vol depuis l'étape 4)
+            let patientData = {};
+            const patientArray = await patientPromise;
+            if (Array.isArray(patientArray) && patientArray.length > 0) {
+                patientData = patientArray[0];
+                console.log("✅ Données patient reçues:", patientData);
             }
 
             // 6. Mettre à jour les états avec toutes les informations

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Modal, Button, Form, Alert, Spinner, Row, Col, Card } from 'react-bootstrap';
 import InfoPatient from "./InfoPatient";
 import TableMedicaments, { ILigneMedicament } from "./TableMedicaments";
+import FicheChargement from "@/components/FicheChargement";
 import { fetchMedicamentsByIds } from "@/components/MedicamentSearchSelect";
 import ModePaiement from "./ModePaiement";
 import ValidationPaiement from "./ValidationPaiement";
@@ -105,6 +106,7 @@ export default function PharmacieCaisseModal({
   const [lignesMedicaments, setLignesMedicaments] = useState<ILigneMedicament[]>([]);
   const [presetLines, setPresetLines] = useState<ILigneMedicament[] | undefined>(undefined);
   const [resetKey, setResetKey] = useState(0); // Clé pour réinitialiser TableMedicaments
+  const [chargementFiche, setChargementFiche] = useState(false); // Skeleton pendant le chargement initial
   const [totaux, setTotaux] = useState<TotauxPharmacie>({
     montantTotal: 0,
     partAssurance: 0,
@@ -243,6 +245,10 @@ export default function PharmacieCaisseModal({
   // Charger le mode de gestion pharmacie du tenant à l'ouverture
   useEffect(() => {
     if (!show) return;
+    // Skeleton pendant le chargement initial quand la fiche s'ouvre avec un code
+    setChargementFiche(Boolean(initialCodePrestation));
+    // Stock frais à chaque ouverture (le cache est partagé pendant l'ouverture)
+    stockMapRef.current = null;
     fetch("/api/pharmacie/parametres", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setModeSimple(d?.data?.pharmacieMode === "simple"))
@@ -261,20 +267,23 @@ export default function PharmacieCaisseModal({
     }));
   }, [totaux]);
 
-  // Handler pour les changements de code prestation
-  const stockDisponible = async (medicamentId: string): Promise<number> => {
-    try {
-      const response = await fetch(`/api/stock?IDMEDICAMENT=${encodeURIComponent(medicamentId)}`);
-      if (response.ok) {
-        const stocks = await response.json();
-        const stock = Array.isArray(stocks) ? stocks.find((s: any) => String(s.IDMEDICAMENT) === medicamentId) : null;
-        return Number(stock?.QteEnStock) || 0;
-      }
-      return 0;
-    } catch (error) {
-      console.error("Erreur vérification stock:", error);
-      return 0;
+  // Stock du tenant chargé une seule fois par ouverture (Map IDMEDICAMENT → QteEnStock),
+  // partagé entre le filtrage des lignes et le contrôle pré-paiement.
+  const stockMapRef = useRef<Promise<Map<string, number>> | null>(null);
+  const chargerStockMap = (): Promise<Map<string, number>> => {
+    if (!stockMapRef.current) {
+      stockMapRef.current = fetch("/api/stock")
+        .then(async (r) => {
+          const data = r.ok ? await r.json() : [];
+          const map = new Map<string, number>();
+          for (const s of Array.isArray(data) ? data : []) {
+            if (s?.IDMEDICAMENT) map.set(String(s.IDMEDICAMENT), Number(s.QteEnStock) || 0);
+          }
+          return map;
+        })
+        .catch(() => new Map<string, number>());
     }
+    return stockMapRef.current;
   };
 
   // Garde les lignes de prescription payables : statut < 3 et (mode « stock »
@@ -285,15 +294,17 @@ export default function PharmacieCaisseModal({
     const ruptures: string[] = [];
     // Lignes écartées uniquement pour stock insuffisant : elles peuvent être intégrées au paiement
     const ecartees: any[] = [];
+    // Un seul appel /api/stock pour toutes les lignes (au lieu d'un appel par médicament)
+    const stocks = modeSimple ? null : await chargerStockMap();
     const eligibles = (await Promise.all(
       patientPrescriptions.map(async (pp: any) => {
         if (pp.StatutPrescriptionMedecin >= 3) return null;
         const medicamentId = pp.medicament?.toString() || pp.IDMEDICAMENT || "";
         if (!modeSimple && !medicamentId) return null;
         if (pp.actePayeCaisse === "Payé") return pp;
-        if (!modeSimple) {
+        if (stocks) {
           const quantiteRequise = Number(pp.QteP) || 1;
-          const dispo = await stockDisponible(medicamentId);
+          const dispo = stocks.get(medicamentId) || 0;
           if (dispo < quantiteRequise) {
             ruptures.push(`${pp.nomMedicament || "médicament"} (demandé ${quantiteRequise}, disponible ${dispo})`);
             ecartees.push(pp);
@@ -470,9 +481,14 @@ export default function PharmacieCaisseModal({
     [],
   );
 
-  // Handler pour les changements de patientprescriptions venant de InfoPatient
+  // Handler pour les changements de patientprescriptions venant de InfoPatient.
+  // C'est la fin de la chaîne de chargement initiale (code → consultation →
+  // prescription → lignes → filtre stock) : le skeleton se ferme ici, y compris
+  // sur les chemins d'erreur (resetForm notifie aussi un tableau vide).
   const handlePatientPrescriptionsChange = useCallback(async (patientPrescriptions: any[]) => {
     console.log("📋 Patientprescriptions reçues de InfoPatient:", patientPrescriptions);
+
+    try {
 
     if (!Array.isArray(patientPrescriptions) || patientPrescriptions.length === 0) {
       console.log("ℹ️ Aucune patientprescription reçue - table vide");
@@ -522,6 +538,9 @@ export default function PharmacieCaisseModal({
     console.log("📋 Lignes converties:", lignesConverties);
     setPresetLines(lignesConverties);
     setResetKey(prev => prev + 1);
+    } finally {
+      setChargementFiche(false);
+    }
   }, [setInfoMessage, modeSimple]);
 
   const handleTotauxChange = useCallback((newTotaux: {
@@ -607,19 +626,28 @@ export default function PharmacieCaisseModal({
     // 0) Contrôle du stock AVANT toute écriture : sinon la facture serait créée
     //    sans sortie de stock. Inopérant en mode « simple » (pas de stock géré).
     if (!modeSimple) {
+      // Stock potentiellement modifié depuis l'ouverture : on le recharge frais
+      // pour ce contrôle (le serveur reste le garde-fou via STOCK_INSUFFISANT).
+      stockMapRef.current = null;
       const besoinParMed = new Map<string, { designation: string; besoin: number }>();
       // Les lignes « intégrées » malgré un stock insuffisant ne sont pas contrôlées (stock négatif autorisé)
-      for (const ligne of (lignesMedicaments || []).filter((l) => l.paye && l.medicamentId && !l.stockInsuffisant)) {
-        const sorties = await getSortiesForLine(ligne, prescription?._id || "");
-        const dejaSorti = Number(sorties?.[0]?.Quantite) || 0;
-        const cur = besoinParMed.get(ligne.medicamentId) || { designation: ligne.designation, besoin: 0 };
-        cur.besoin += enUnites(ligne) - dejaSorti;
-        besoinParMed.set(ligne.medicamentId, cur);
-      }
+      // Sorties existantes recherchées en parallèle (une requête par ligne)
+      await Promise.all(
+        (lignesMedicaments || [])
+          .filter((l) => l.paye && l.medicamentId && !l.stockInsuffisant)
+          .map(async (ligne) => {
+            const sorties = await getSortiesForLine(ligne, prescription?._id || "");
+            const dejaSorti = Number(sorties?.[0]?.Quantite) || 0;
+            const cur = besoinParMed.get(ligne.medicamentId) || { designation: ligne.designation, besoin: 0 };
+            cur.besoin += enUnites(ligne) - dejaSorti;
+            besoinParMed.set(ligne.medicamentId, cur);
+          })
+      );
+      const stocks = await chargerStockMap();
       const manquants: string[] = [];
       for (const [idMed, { designation, besoin }] of besoinParMed) {
         if (besoin <= 0) continue;
-        const dispo = await stockDisponible(idMed);
+        const dispo = stocks.get(idMed) || 0;
         if (dispo < besoin) manquants.push(`${designation} (disponible ${dispo}, demandé ${besoin})`);
       }
       if (manquants.length) {
@@ -970,7 +998,10 @@ export default function PharmacieCaisseModal({
           </Modal.Title>
         </Modal.Header>
 
-        <Modal.Body className="p-0">
+        <Modal.Body className="p-0 position-relative">
+          {/* Skeleton shimmer pendant le chargement initial (les composants
+              restent montés en dessous et poursuivent leurs requêtes) */}
+          {chargementFiche && <FicheChargement />}
           {errorMessage && (
             <Alert
               variant="danger"

@@ -52,6 +52,9 @@ export default function Page() {
   const [fusionPatient, setFusionPatient] = useState<Patient | null>(null);
   // N° prestation affiché après fermeture automatique d'une fiche validée
   const [codePrestationGenere, setCodePrestationGenere] = useState<string | null>(null);
+  // Code prestation injecté dans les fiches examen / ordonnance ouvertes depuis
+  // le modal de confirmation (vide = ouverture libre sans code pré-rempli)
+  const [codePrestationAction, setCodePrestationAction] = useState<string>('');
 
   const showNotification = (message: string, variant: 'success' | 'info' | 'danger') => {
     setToastMessage(message);
@@ -249,7 +252,7 @@ export default function Page() {
             title="Ajouter examens ou hospitalisation"
             size="sm"
             className="w-100"
-            onClick={() => setShowExamenHospitalisationModal(true)}
+            onClick={() => { setCodePrestationAction(''); setShowExamenHospitalisationModal(true); }}
           >
             Ajouter examens ou hospitalisation
           </Button>
@@ -257,6 +260,7 @@ export default function Page() {
           <ExamenHospitalisationModal
             show={showExamenHospitalisationModal}
             onHide={() => setShowExamenHospitalisationModal(false)}
+            CodePrestation={codePrestationAction}
           />
         </Col>
         {/* Bouton pour ouvrir PharmacieAccueil */}
@@ -266,7 +270,7 @@ export default function Page() {
             title="Ajouter une ordonnance"
             size="sm"
             className="w-100"
-            onClick={() => setShowPharmacieModalPharmAccueil(true)}
+            onClick={() => { setCodePrestationAction(''); setShowPharmacieModalPharmAccueil(true); }}
           >
             Ajouter une ordonnance
           </Button>
@@ -274,6 +278,7 @@ export default function Page() {
           <PharmacieModalPharmAccueil
             show={showPharmacieModalPharmAccueil}
             onHide={() => setShowPharmacieModalPharmAccueil(false)}
+            codePrestation={codePrestationAction}
           />
         </Col>
         {/* Bouton pour ajouter un bilan */}
@@ -568,6 +573,16 @@ export default function Page() {
       <CodePrestationModal
         code={codePrestationGenere}
         onHide={() => setCodePrestationGenere(null)}
+        onExamen={() => {
+          // Le modal de confirmation reste ouvert sous la fiche (pas de fermeture automatique)
+          setCodePrestationAction(codePrestationGenere || '');
+          setShowExamenHospitalisationModal(true);
+        }}
+        onOrdonnance={() => {
+          // Le modal de confirmation reste ouvert sous la fiche (pas de fermeture automatique)
+          setCodePrestationAction(codePrestationGenere || '');
+          setShowPharmacieModalPharmAccueil(true);
+        }}
       />
     </Container>
 

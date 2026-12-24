@@ -8,13 +8,29 @@ type Props = {
     formData: ExamenHospitalisationForm;
     setFormData: React.Dispatch<React.SetStateAction<ExamenHospitalisationForm>>;
     onCodePrestationChange?: (code: string) => void;
+    // Code pré-rempli à l'ouverture (ex. depuis le modal service patient)
+    initialCodePrestation?: string;
+    // Remonte l'état de chargement au parent (skeleton de la fiche)
+    onLoadingChange?: (loading: boolean) => void;
 };
 
-export default function PatientInfo({ formData, setFormData, onCodePrestationChange }: Props) {
+export default function PatientInfo({ formData, setFormData, onCodePrestationChange, initialCodePrestation, onLoadingChange }: Props) {
     const [CodePrestation, setCodePrestation] = useState("");
     const [patientNom, setPatientNom] = useState("");
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [chargement, setChargement] = useState(false);
+
+    // Quand un code arrive par la prop (ouverture avec code pré-rempli), on
+    // l'injecte dans le champ : l'effet de recherche ci-dessous le traite alors
+    // comme une saisie et on notifie le parent (qui initialise dates et resets).
+    useEffect(() => {
+        if (initialCodePrestation && initialCodePrestation !== CodePrestation) {
+            setCodePrestation(initialCodePrestation);
+            if (onCodePrestationChange) onCodePrestationChange(initialCodePrestation);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialCodePrestation]);
 
     // Fonction pour vider complètement le formulaire
     const resetForm = () => {
@@ -24,12 +40,19 @@ export default function PatientInfo({ formData, setFormData, onCodePrestationCha
         setErrorMessage(null);
     };
 
+    // Remonter l'état de chargement au parent (skeleton de la fiche)
+    useEffect(() => {
+        if (onLoadingChange) onLoadingChange(chargement);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chargement]);
+
     useEffect(() => {
         if (CodePrestation.trim() === "") {
             resetForm();
             return;
         }
 
+        setChargement(true);
         fetch(`/api/codeconsultation?CodePrestation=${encodeURIComponent(CodePrestation)}`)
             .then(async (res) => {
                 const data = await res.json();
@@ -91,7 +114,8 @@ export default function PatientInfo({ formData, setFormData, onCodePrestationCha
             .catch(() => {
                 resetForm();
                 setErrorMessage("Impossible de récupérer les informations, veuillez réessayer.");
-            });
+            })
+            .finally(() => setChargement(false));
     }, [CodePrestation, setFormData]);
 
 

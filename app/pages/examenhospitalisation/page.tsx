@@ -11,8 +11,9 @@ import ActionsButtons from "./components/ActionsButtons";
 import { defaultFormData, ExamenHospitalisationForm } from "@/types/examenHospitalisation";
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
 import SearchableSelect from "@/components/SearchableSelect";
+import FicheChargement from "@/components/FicheChargement";
 
-export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => void } = {}) {
+export default function HospitalisationPage({ onSuccess, initialCodePrestation }: { onSuccess?: () => void; initialCodePrestation?: string } = {}) {
     const [formData, setFormData] = useState<ExamenHospitalisationForm>(defaultFormData);
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,6 +29,8 @@ export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => v
     });
     const [resetKey, setResetKey] = useState(0);
     const [CodePrestation, setCodePrestation] = useState("");
+    // Skeleton pendant le chargement initial (recherche du code dans PatientInfo)
+    const [chargementFiche, setChargementFiche] = useState(Boolean(initialCodePrestation));
     const [presetLines, setPresetLines] = useState<any[] | undefined>(undefined);
     const [currentLignes, setCurrentLignes] = useState<any[]>([]);
     const [triggerRecalculation, setTriggerRecalculation] = useState(0);
@@ -185,7 +188,10 @@ export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => v
 
     return (
         <LicenceModuleGuard module="hospitalisation">
-            <Container fluid className="p-3">
+            <Container fluid className="p-3 position-relative">
+                {/* Skeleton shimmer pendant le chargement initial de la fiche
+                    — les composants restent montés en dessous */}
+                {chargementFiche && <FicheChargement />}
                 <h3 className={`text-center mb-3 ${modeModification ? 'text-warning' : 'text-primary'}`}>
                     {modeModification ? 'FICHE DE MODIFICATION' : 'FICHE DE SAISIE'} {formData.typeacte ? `---> ${formData.typeacte}` : ''}
                 </h3>
@@ -195,6 +201,8 @@ export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => v
                         <PatientInfo
                             formData={formData}
                             setFormData={setFormData}
+                            initialCodePrestation={initialCodePrestation}
+                            onLoadingChange={setChargementFiche}
                             onCodePrestationChange={(code) => {
                                 setCodePrestation(code);
 
@@ -492,7 +500,7 @@ export default function HospitalisationPage({ onSuccess }: { onSuccess?: () => v
                         </Row>
 
                         <ActionsButtons
-                            disabled={!!errorMessage}
+                            disabled={!!errorMessage || chargementFiche}
                             onSubmit={async () => {
                                 // validations principales
                                 if (!CodePrestation) {

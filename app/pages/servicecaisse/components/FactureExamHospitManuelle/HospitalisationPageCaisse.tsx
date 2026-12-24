@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Container, Row, Col, Form } from "react-bootstrap";
 import { defaultFormData, ExamenHospitalisationForm } from "@/types/examenHospitalisation";
 import { Patient } from "@/types/patient";
@@ -11,6 +11,7 @@ import CliniqueInfoCaisse from "./CliniqueInfoCaisseManuelle";
 import ActionsButtonsCaisse from "./ActionsButtonsCaisseManuelle";
 import PaiementInfoCaisse from "./PaiementInfoCaisseManuelle";
 import SearchableSelect from "@/components/SearchableSelect";
+import FicheChargement from "@/components/FicheChargement";
 import { useEntreprise } from "@/hooks/useEntreprise";
 import { isCautionMode } from "@/hooks/useProvisionPatient";
 
@@ -131,6 +132,19 @@ export default function HospitalisationPageCaisse({
     const [recuPar, setRecuPar] = useState("");
     const [initialPatientP, setInitialPatientP] = useState(PatientP || "");
     const [initialHydrated, setInitialHydrated] = useState(false);
+    // Skeleton pendant le chargement initial : compte les chargements en cours
+    // (lignes de la prestation + hydratation de l'examen existant), le skeleton
+    // se ferme quand tous sont terminés.
+    const chargementsRestants = useRef(0);
+    const [chargementInitial, setChargementInitial] = useState(Boolean(CodePrestation));
+    const debutChargement = () => { chargementsRestants.current += 1; };
+    const finChargement = () => {
+        chargementsRestants.current -= 1;
+        if (chargementsRestants.current <= 0) {
+            chargementsRestants.current = 0;
+            setChargementInitial(false);
+        }
+    };
 
     useEffect(() => {
         const nom = localStorage.getItem("nom_utilisateur");
@@ -142,10 +156,12 @@ export default function HospitalisationPageCaisse({
         setModePaiement("");
         setMontantEncaisse(0);
         if (CodePrestation) {
-            loadLignesFromPrestation(CodePrestation, propExamenHospitId);
+            debutChargement();
+            loadLignesFromPrestation(CodePrestation, propExamenHospitId).finally(finChargement);
         } else {
             setPresetLines(undefined);
             setModeModification(false);
+            setChargementInitial(false);
         }
         setInitialHydrated(false);
     }, [CodePrestation, propExamenHospitId]);
@@ -162,7 +178,10 @@ export default function HospitalisationPageCaisse({
         }
     }, [CodePrestation, propExamenHospitId]);*/
 
-    //initialisation 
+    //initialisation — ne PAS recharger les lignes ici : l'effet ci-dessus le
+    // fait déjà au changement de code/examen, et hydrateFromExistingExamen
+    // recharge lui-même les lignes quand il crée ou retrouve un examen.
+    // Doubler l'appel provoquait deux cascades de requêtes identiques à l'ouverture.
     useEffect(() => {
         const today = new Date().toISOString().split('T')[0];
 
@@ -173,14 +192,7 @@ export default function HospitalisationPageCaisse({
             nombreDeJours: Number(nombreDeJours) > 0 ? Number(nombreDeJours) : 1,
             Rclinique: Rclinique || prev.Rclinique || ''
         }));
-
-        if (CodePrestation) {
-            loadLignesFromPrestation(CodePrestation, examenHospitId);
-        } else {
-            setPresetLines(undefined);
-            setModeModification(false);
-        }
-    }, [CodePrestation, examenHospitId, dateEntree, dateSortie, nombreDeJours, Rclinique]);
+    }, [dateEntree, dateSortie, nombreDeJours, Rclinique]);
 
     useEffect(() => {
         const reduction = formData.reduction || 0;
@@ -651,13 +663,20 @@ export default function HospitalisationPageCaisse({
     useEffect(() => {
         const typeActeValue = formData.typeacte || Designationtypeacte;
         if (!initialHydrated && codePrestation && typeActeValue) {
-            hydrateFromExistingExamen(typeActeValue).finally(() => setInitialHydrated(true));
+            debutChargement();
+            hydrateFromExistingExamen(typeActeValue).finally(() => {
+                setInitialHydrated(true);
+                finChargement();
+            });
         }
     }, [initialHydrated, codePrestation, Designationtypeacte, formData.typeacte]);
 
 
     return (
-        <Container fluid className="p-3">
+        <Container fluid className="p-3 position-relative">
+            {/* Skeleton shimmer pendant le chargement initial de la fiche
+                (lignes + examen existant) — les composants restent montés dessous */}
+            {chargementInitial && <FicheChargement />}
             <h3 className={`text-center mb-3 ${modeModification ? 'text-warning' : 'text-primary'}`}>
                 {modeModification ? 'FICHE DE MODIFICATION' : 'FICHE DE SAISIE'} {formData.typeacte ? `---> ${formData.typeacte}` : ''}
             </h3>
@@ -803,7 +822,7 @@ export default function HospitalisationPageCaisse({
                     )}
 
                     <ActionsButtonsCaisse
-                        disabled={!!errorMessage}
+                        disabled={!!errorMessage || chargementInitial}
                         formData={formData}
                         lignes={currentLignes}
                         modeModification={modeModification}

@@ -65,14 +65,17 @@ interface Props {
     onMedicamentsPrescritsChange?: (medicaments: PatientPrescription[]) => void;
     onCodePrestationChange?: (code: string) => void;
     initialCodePrestation?: string;
+    // Remonte l'état de chargement au parent (skeleton de la fiche)
+    onLoadingChange?: (loading: boolean) => void;
 }
 
-export default function InfoPatientPharmAccueil({ 
-    onPatientChange, 
-    onConsultationChange, 
+export default function InfoPatientPharmAccueil({
+    onPatientChange,
+    onConsultationChange,
     onPrescriptionChange,
     onMedicamentsPrescritsChange,
     onCodePrestationChange,
+    onLoadingChange,
     initialCodePrestation = ""
 }: Props) {
     const [codePrestation, setCodePrestation] = useState(initialCodePrestation);
@@ -92,6 +95,11 @@ export default function InfoPatientPharmAccueil({
         loadConsultationData(codePrestation);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [codePrestation]);
+
+    // Remonter l'état de chargement au parent (skeleton de la fiche)
+    useEffect(() => {
+        if (onLoadingChange) onLoadingChange(loading);
+    }, [loading]);
 
     // Effet pour notifier le parent des changements
     useEffect(() => {

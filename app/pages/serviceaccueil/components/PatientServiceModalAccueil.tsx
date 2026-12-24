@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Tabs, Tab, Button, Spinner, Alert, Table, Badge } from 'react-bootstrap';
-import { FaEdit } from 'react-icons/fa';
+import {
+    FaEdit, FaSyncAlt, FaUserInjured, FaProcedures, FaPills,
+    FaFilePrescription, FaHospitalAlt, FaStethoscope,
+} from 'react-icons/fa';
 import type { Patient } from '@/types/patient';
 import FicheConsultationUpdate from './ConsultationUpdate/FicheConsultationUpdate';
+import ExamenHospitalisationModal from './ExamenHospitModal';
+import PharmacieModalPharmAccueil from '../../PharmacieAccueil/PharmacieModalPharmAccueil';
 
 interface PatientServiceModalAccueilProps {
     show: boolean;
@@ -44,6 +49,23 @@ interface Examen {
     NomMed?: string;
 }
 
+const GRADIENT_HEADER: React.CSSProperties = {
+    background: 'linear-gradient(135deg, #0f766e 0%, #0f4c5c 100%)',
+    color: '#fff',
+    border: 'none',
+};
+
+const THEAD_STYLE: React.CSSProperties = {
+    backgroundColor: '#f1f5f4',
+    fontSize: '0.78rem',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+    color: '#475569',
+    position: 'sticky',
+    top: 0,
+    zIndex: 1,
+};
+
 export default function PatientServiceModalAccueil({ show, onHide, patientId }: PatientServiceModalAccueilProps) {
     const [activeTab, setActiveTab] = useState('consultations');
     const [patientName, setPatientName] = useState('');
@@ -63,6 +85,11 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
     const [examens, setExamens] = useState<Examen[]>([]);
     const [examensLoading, setExamensLoading] = useState(false);
     const [examensError, setExamensError] = useState('');
+
+    // Actions rapides sur une consultation : examen/hospitalisation, ordonnance
+    const [consultAction, setConsultAction] = useState<Consultation | null>(null);
+    const [showExamenModal, setShowExamenModal] = useState(false);
+    const [showOrdonnanceModal, setShowOrdonnanceModal] = useState(false);
 
     useEffect(() => {
         if (!show || !patientId) return;
@@ -174,113 +201,211 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
         loadConsultations();
     };
 
+    const handleOpenExamen = (consultation: Consultation) => {
+        setConsultAction(consultation);
+        setShowExamenModal(true);
+    };
+
+    const handleOpenOrdonnance = (consultation: Consultation) => {
+        setConsultAction(consultation);
+        setShowOrdonnanceModal(true);
+    };
+
+    const handleActualiser = () => {
+        switch (activeTab) {
+            case 'consultations':
+                loadConsultations();
+                break;
+            case 'prescriptions':
+                loadPrescriptions();
+                break;
+            case 'examens':
+                loadExamens();
+                break;
+        }
+    };
+
+    const initials = patientName
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase())
+        .join('') || '?';
+
+    const renderStatutConsultation = (consult: Consultation) => {
+        const statut = consult.statutPrescriptionMedecin ?? 1;
+        if (statut >= 3) {
+            return <Badge bg="success" className="px-2">Facturé</Badge>;
+        }
+        if (statut === 2) {
+            return consult.StatutC
+                ? <Badge bg="secondary" className="px-2">Pas Facturé</Badge>
+                : <Badge bg="warning" text="dark" className="px-2">En attente</Badge>;
+        }
+        return <Badge bg="secondary" className="px-2">Pas Facturé</Badge>;
+    };
+
+    const renderLoading = (label: string) => (
+        <div className="text-center py-5 text-muted">
+            <Spinner animation="border" variant="success" className="mb-2" />
+            <div>{label}</div>
+        </div>
+    );
+
+    const renderEmpty = (icon: React.ReactNode, message: string) => (
+        <div className="text-center py-5 text-muted">
+            <div className="mb-2 opacity-50" style={{ fontSize: '2rem' }}>{icon}</div>
+            <div>{message}</div>
+        </div>
+    );
+
     return (
         <>
         <Modal show={show} onHide={onHide} size="xl" centered scrollable backdrop="static" keyboard={false}>
-            <Modal.Header closeButton className="bg-primary text-white">
-                <Modal.Title>Service Patient : {patientName || 'Chargement...'}</Modal.Title>
+            <Modal.Header closeButton closeVariant="white" style={GRADIENT_HEADER}>
+                <Modal.Title className="d-flex align-items-center gap-3 w-100">
+                    <div
+                        className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                        style={{ width: 46, height: 46, background: 'rgba(255,255,255,0.15)', fontWeight: 700, fontSize: '1.1rem' }}
+                    >
+                        {patientName ? initials : <FaUserInjured />}
+                    </div>
+                    <div className="flex-grow-1">
+                        <div className="fs-5 fw-bold lh-1">{patientName || 'Chargement…'}</div>
+                        <div className="small mt-1" style={{ opacity: 0.8 }}>
+                            Service Patient
+                            {patientData?.Code_dossier && (
+                                <Badge bg="light" text="dark" className="ms-2 fw-normal">
+                                    {patientData.Code_dossier}
+                                </Badge>
+                            )}
+                        </div>
+                    </div>
+                </Modal.Title>
             </Modal.Header>
-            <Modal.Body>
-                <Tabs activeKey={activeTab} onSelect={handleTabSelect} className="mb-4">
-                    <Tab eventKey="consultations" title="Consultations">
+            <Modal.Body className="bg-light">
+                <Tabs activeKey={activeTab} onSelect={handleTabSelect} variant="pills" className="mb-3">
+                    <Tab
+                        eventKey="consultations"
+                        title={
+                            <span className="d-inline-flex align-items-center gap-2">
+                                <FaStethoscope /> Consultations
+                            </span>
+                        }
+                    >
                         {consultationsLoading ? (
-                            <div className="text-center py-4">
-                                <Spinner animation="border" /> Chargement des consultations...
-                            </div>
+                            renderLoading('Chargement des consultations…')
                         ) : consultationsError ? (
                             <Alert variant="danger">{consultationsError}</Alert>
                         ) : consultations.length === 0 ? (
-                            <Alert variant="info">Aucune consultation trouvée pour ce patient.</Alert>
+                            renderEmpty(<FaStethoscope />, 'Aucune consultation trouvée pour ce patient.')
                         ) : (
-                            <div className="table-responsive">
-                                <Table striped bordered hover>
+                            <div className="table-responsive bg-white rounded shadow-sm">
+                                <Table hover className="align-middle mb-0">
                                     <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Code</th>
-                                            <th>Désignation</th>
-                                            <th>Montant</th>
-                                            <th>Médecin</th>
-                                            <th>Statut</th>
-                                            <th>Action</th>
+                                        <tr style={THEAD_STYLE}>
+                                            <th style={THEAD_STYLE}>Date</th>
+                                            <th style={THEAD_STYLE}>Code</th>
+                                            <th style={THEAD_STYLE}>Désignation</th>
+                                            <th style={THEAD_STYLE}>Montant</th>
+                                            <th style={THEAD_STYLE}>Médecin</th>
+                                            <th style={THEAD_STYLE}>Statut</th>
+                                            <th style={{ ...THEAD_STYLE, textAlign: 'center' }}>Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {consultations.map((consult) => (
+                                        {consultations.map((consult) => {
+                                            const facturee = (consult.statutPrescriptionMedecin ?? 2) >= 3;
+                                            return (
                                             <tr key={consult._id}>
-                                                <td>{new Date(consult.Date_consulation).toLocaleDateString()}</td>
-                                                <td><code>{consult.CodePrestation}</code></td>
+                                                <td className="text-nowrap">{new Date(consult.Date_consulation).toLocaleDateString()}</td>
+                                                <td><code className="fw-semibold">{consult.CodePrestation}</code></td>
                                                 <td>{consult.designationC}</td>
-                                                <td>{(consult.montantapayer ?? consult.PrixClinique ?? 0).toLocaleString()} FCFA</td>
+                                                <td className="text-nowrap">{(consult.montantapayer ?? consult.PrixClinique ?? 0).toLocaleString()} FCFA</td>
                                                 <td>{consult.Medecin || '-'}</td>
+                                                <td>{renderStatutConsultation(consult)}</td>
                                                 <td>
-                                                    {(() => {
-                                                        const statut = consult.statutPrescriptionMedecin ?? 1;
-                                                        if (statut >= 3) {
-                                                            return <Badge bg="success">Facturé</Badge>;
-                                                        }
-                                                        if (statut === 2) {
-                                                            return consult.StatutC
-                                                                ? <Badge bg="secondary">Pas Facturé</Badge>
-                                                                : <Badge bg="warning">En attente</Badge>;
-                                                        }
-                                                        return <Badge bg="secondary">Pas Facturé</Badge>;
-                                                    })()}
-                                                </td>
-                                                <td>
-                                                    <Button
-                                                        variant="outline-primary"
-                                                        size="sm"
-                                                        disabled={(consult.statutPrescriptionMedecin ?? 2) >= 3}
-                                                        onClick={() => handleModifierConsultation(consult)}
-                                                        title={(consult.statutPrescriptionMedecin ?? 2) >= 3 ? "Consultation déjà facturée" : "Modifier la consultation"}
-                                                    >
-                                                        <span>Modifier</span> <FaEdit />
-                                                    </Button>
+                                                    <div className="d-flex gap-1 justify-content-center flex-nowrap">
+                                                        <Button
+                                                            variant="outline-primary"
+                                                            size="sm"
+                                                            className="rounded-pill px-2"
+                                                            disabled={facturee}
+                                                            onClick={() => handleModifierConsultation(consult)}
+                                                            title={facturee ? "Consultation déjà facturée" : "Modifier la consultation"}
+                                                        >
+                                                            <FaEdit />
+                                                        </Button>
+                                                        <Button
+                                                            variant="outline-info"
+                                                            size="sm"
+                                                            className="rounded-pill px-2"
+                                                            disabled={!consult.CodePrestation}
+                                                            onClick={() => handleOpenExamen(consult)}
+                                                            title="Examen / Hospitalisation"
+                                                        >
+                                                            <FaProcedures />
+                                                        </Button>
+                                                        <Button
+                                                            variant="outline-success"
+                                                            size="sm"
+                                                            className="rounded-pill px-2"
+                                                            disabled={!consult.CodePrestation}
+                                                            onClick={() => handleOpenOrdonnance(consult)}
+                                                            title="Ordonnance (pharmacie)"
+                                                        >
+                                                            <FaPills />
+                                                        </Button>
+                                                    </div>
                                                 </td>
                                             </tr>
-                                        ))}
+                                            );
+                                        })}
                                     </tbody>
                                 </Table>
                             </div>
                         )}
                     </Tab>
-                    <Tab eventKey="prescriptions" title="Prescriptions">
+                    <Tab
+                        eventKey="prescriptions"
+                        title={
+                            <span className="d-inline-flex align-items-center gap-2">
+                                <FaFilePrescription /> Prescriptions
+                            </span>
+                        }
+                    >
                         {prescriptionsLoading ? (
-                            <div className="text-center py-4">
-                                <Spinner animation="border" /> Chargement des prescriptions...
-                            </div>
+                            renderLoading('Chargement des prescriptions…')
                         ) : prescriptionsError ? (
                             <Alert variant="danger">{prescriptionsError}</Alert>
                         ) : prescriptions.length === 0 ? (
-                            <Alert variant="info">Aucune prescription trouvée pour ce patient.</Alert>
+                            renderEmpty(<FaFilePrescription />, 'Aucune prescription trouvée pour ce patient.')
                         ) : (
-                            <div className="table-responsive">
-                                <Table striped bordered hover>
+                            <div className="table-responsive bg-white rounded shadow-sm">
+                                <Table hover className="align-middle mb-0">
                                     <thead>
                                         <tr>
-                                            <th>Date</th>
-                                            <th>Code</th>
-                                            <th>Désignation</th>
-                                            <th>Montant</th>
-                                            <th>Medecin Prescripteur</th>
-                                            <th>Statut</th>
+                                            <th style={THEAD_STYLE}>Date</th>
+                                            <th style={THEAD_STYLE}>Code</th>
+                                            <th style={THEAD_STYLE}>Désignation</th>
+                                            <th style={THEAD_STYLE}>Montant</th>
+                                            <th style={THEAD_STYLE}>Médecin prescripteur</th>
+                                            <th style={THEAD_STYLE}>Statut</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {prescriptions.map((presc) => (
                                             <tr key={presc._id}>
-                                                <td>{new Date(presc.date).toLocaleDateString()}</td>
-                                                <td><code>{presc.codePrestation}</code></td>
+                                                <td className="text-nowrap">{new Date(presc.date).toLocaleDateString()}</td>
+                                                <td><code className="fw-semibold">{presc.codePrestation}</code></td>
                                                 <td>{presc.designation}</td>
-                                                <td>{presc.montant.toLocaleString()} FCFA</td>
+                                                <td className="text-nowrap">{presc.montant.toLocaleString()} FCFA</td>
                                                 <td>{presc.NomMed || '-'}</td>
                                                 <td>
-                                                    <Badge bg={presc.statut ? 'success' : 'warning'}>
+                                                    <Badge bg={presc.statut ? 'success' : 'warning'} text={presc.statut ? undefined : 'dark'} className="px-2">
                                                         {presc.statut ? 'Validée' : 'En attente'}
                                                     </Badge>
                                                 </td>
-                                                
                                             </tr>
                                         ))}
                                     </tbody>
@@ -288,38 +413,43 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
                             </div>
                         )}
                     </Tab>
-                    <Tab eventKey="examens" title="Examens / Hospitalisations">
+                    <Tab
+                        eventKey="examens"
+                        title={
+                            <span className="d-inline-flex align-items-center gap-2">
+                                <FaHospitalAlt /> Examens / Hospitalisations
+                            </span>
+                        }
+                    >
                         {examensLoading ? (
-                            <div className="text-center py-4">
-                                <Spinner animation="border" /> Chargement des examens...
-                            </div>
+                            renderLoading('Chargement des examens…')
                         ) : examensError ? (
                             <Alert variant="danger">{examensError}</Alert>
                         ) : examens.length === 0 ? (
-                            <Alert variant="info">Aucun examen d'hospitalisation trouvé pour ce patient.</Alert>
+                            renderEmpty(<FaHospitalAlt />, "Aucun examen d'hospitalisation trouvé pour ce patient.")
                         ) : (
-                            <div className="table-responsive">
-                                <Table striped bordered hover>
+                            <div className="table-responsive bg-white rounded shadow-sm">
+                                <Table hover className="align-middle mb-0">
                                     <thead>
                                         <tr>
-                                            <th>Date</th>
-                                            <th>Code</th>
-                                            <th>Désignation</th>
-                                            <th>Montant</th>
-                                            <th>Medecin Prescripteur</th>
-                                            <th>Statut</th>
+                                            <th style={THEAD_STYLE}>Date</th>
+                                            <th style={THEAD_STYLE}>Code</th>
+                                            <th style={THEAD_STYLE}>Désignation</th>
+                                            <th style={THEAD_STYLE}>Montant</th>
+                                            <th style={THEAD_STYLE}>Médecin prescripteur</th>
+                                            <th style={THEAD_STYLE}>Statut</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {examens.map((examen) => (
                                             <tr key={examen._id}>
-                                                <td>{new Date(examen.date).toLocaleDateString()}</td>
-                                                <td><code>{examen.codePrestation}</code></td>
+                                                <td className="text-nowrap">{new Date(examen.date).toLocaleDateString()}</td>
+                                                <td><code className="fw-semibold">{examen.codePrestation}</code></td>
                                                 <td>{examen.designationTypeActe}</td>
-                                                <td>{examen.montant.toLocaleString()} FCFA</td>
+                                                <td className="text-nowrap">{examen.montant.toLocaleString()} FCFA</td>
                                                 <td>{examen.NomMed || '-'}</td>
                                                 <td>
-                                                    <Badge bg={examen.statut ? 'success' : 'warning'}>
+                                                    <Badge bg={examen.statut ? 'success' : 'warning'} text={examen.statut ? undefined : 'dark'} className="px-2">
                                                         {examen.statut ? 'Validé' : 'En attente'}
                                                     </Badge>
                                                 </td>
@@ -332,22 +462,10 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
                     </Tab>
                 </Tabs>
             </Modal.Body>
-            <Modal.Footer>
-                <Button variant="secondary" onClick={onHide}>Fermer</Button>
-                <Button variant="primary" onClick={() => {
-                    switch (activeTab) {
-                        case 'consultations':
-                            loadConsultations();
-                            break;
-                        case 'prescriptions':
-                            loadPrescriptions();
-                            break;
-                        case 'examens':
-                            loadExamens();
-                            break;
-                    }
-                }}>
-                    Actualiser
+            <Modal.Footer className="bg-white border-top-0 pt-2">
+                <Button variant="outline-secondary" onClick={onHide}>Fermer</Button>
+                <Button variant="outline-success" onClick={handleActualiser}>
+                    <FaSyncAlt className="me-2" /> Actualiser
                 </Button>
             </Modal.Footer>
         </Modal>
@@ -369,6 +487,27 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
                 )}
             </Modal.Body>
         </Modal>
+
+        {/* Examen / Hospitalisation pré-rempli avec le code de la consultation */}
+        <ExamenHospitalisationModal
+            show={showExamenModal}
+            onHide={() => setShowExamenModal(false)}
+            CodePrestation={consultAction?.CodePrestation || ''}
+            onSuccess={() => {
+                setShowExamenModal(false);
+                loadExamens();
+            }}
+        />
+
+        {/* Ordonnance (pharmacie accueil) pré-remplie avec le code de la consultation */}
+        <PharmacieModalPharmAccueil
+            show={showOrdonnanceModal}
+            onHide={() => {
+                setShowOrdonnanceModal(false);
+                loadPrescriptions();
+            }}
+            codePrestation={consultAction?.CodePrestation || ''}
+        />
         </>
     );
 }

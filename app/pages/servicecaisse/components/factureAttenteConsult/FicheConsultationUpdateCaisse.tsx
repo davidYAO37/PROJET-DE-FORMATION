@@ -12,6 +12,7 @@ import BlocAssuranceUpdateCaisse from "./BlocAssuranceUpdateCaisse";
 import ResumeMontantsUpdateCaisse from "./ResumeMontantsUpdateCaisse";
 import RecuConsultationPrint from "@/app/pages/MesImpressions/recusacte/RecuConsultationPrint";
 import SearchableSelect from "@/components/SearchableSelect";
+import FicheChargement from "@/components/FicheChargement";
 import BlocActesSupplementaires, { ActeSupplementaireInput } from "@/app/pages/serviceaccueil/components/ConsultationAdd/BlocActesSupplementaires";
 
 // Lignes du bloc « actes supplémentaires » → format stocké en consultation
@@ -542,17 +543,13 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
     };
 
     return (
-        <Card className="p-3 shadow-lg">
+        <Card className="p-3 shadow-lg position-relative">
             <h3 className="text-center text-white p-2 mb-3" style={{ background: "#FF6B35" }}>
                 FICHE  FACTURATION CONSULTATION-VISITE
             </h3>
 
-            {loadingConsultation && (
-                <Alert variant="info" className="d-flex align-items-center gap-2">
-                    <Spinner animation="border" size="sm" />
-                    Chargement de la consultation...
-                </Alert>
-            )}
+            {/* Skeleton shimmer pendant le chargement de la consultation */}
+            {loadingConsultation && <FicheChargement />}
 
             <InfosPatientUpdateCaisse assure={assure} setAssure={setAssure} />
 
