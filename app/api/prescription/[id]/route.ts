@@ -98,7 +98,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             Caissiere: nomServeur
         };
 
-        console.log("📋 prescriptionData.StatuPrescriptionMedecin:", prescriptionData.StatuPrescriptionMedecin);
+       // console.log("📋 prescriptionData.StatuPrescriptionMedecin:", prescriptionData.StatuPrescriptionMedecin);
 
         // Gérer les champs ObjectId - ne les inclure que s'ils sont valides
         if (body.IdPatient && body.IdPatient.trim() !== "") {
@@ -131,7 +131,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             }, { status: 404 });
         }
 
-        console.log("✅ Prescription mise à jour - StatuPrescriptionMedecin:", updated.StatuPrescriptionMedecin);
+        //console.log("✅ Prescription mise à jour - StatuPrescriptionMedecin:", updated.StatuPrescriptionMedecin);
 
         return NextResponse.json({
             success: true,

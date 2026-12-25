@@ -786,6 +786,9 @@ export const createPrintWindow80mm = (
              reste visible pour une découpe manuelle. */
           .thermal-cut { border-top: 1px dashed #000; margin: 5mm 0 3mm; padding-bottom: 3mm; text-align: center; height: 1px; page-break-after: always; break-after: page; }
           .thermal-cut span { position: relative; top: -6px; padding: 0 2mm; background: #fff; font-size: 8px; }
+          /* Sécurité : la copie qui suit la ligne de coupe démarre toujours
+             une nouvelle page, même si le pilote ignore break-after. */
+          .thermal-cut + .thermal-copy { page-break-before: always; break-before: page; }
           .thermal-footer { margin-top: 3mm; text-align: center; font-size: 8px; page-break-inside: avoid; break-inside: avoid; }
           .thermal-footer .footer, .thermal-footer .footer-static { margin-top: 2mm !important; padding-top: 2mm !important; font-size: 8px !important; }
         </style>

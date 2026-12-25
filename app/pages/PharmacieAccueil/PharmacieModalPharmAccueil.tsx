@@ -690,6 +690,10 @@ const isGeneratedId = (id: string): boolean => {
     console.log("💊 Début traitement des lignes médicaments");
 
     try {
+      // Ids en base des lignes traitées pendant ce cycle : sert à ne
+      // supprimer en fin de parcours que les lignes retirées de la table.
+      const idsTraites = new Set<string>();
+
       // on ajoute ou on modifie les détails médicaments*********************
       // POUR TOUTE LIGNE DE TABLE_PARTIENT_PRESCRIPTION
       for (const ligne of lignesMedicaments) {
@@ -734,6 +738,9 @@ const isGeneratedId = (id: string): boolean => {
             throw new Error(errorData.error || errorData.details || 'Erreur lors de la création de la ligne médicament');
           }
 
+          const creee = await createResponse.json();
+          if (creee?.data?._id) idsTraites.add(String(creee.data._id));
+
           console.log("✅ Nouvelle ligne médicament créée");
 
         } else {
@@ -767,6 +774,7 @@ const isGeneratedId = (id: string): boolean => {
                 throw new Error(errorData.error || 'Erreur lors de la mise à jour de la ligne médicament');
               }
 
+              idsTraites.add(String(existingLigne._id));
               console.log("✅ Ligne médicament mise à jour");
 
             } else {
@@ -788,6 +796,8 @@ const isGeneratedId = (id: string): boolean => {
                 throw new Error(errorData.error || 'Erreur lors de la création de la ligne médicament');
               }
 
+              const recree = await createResponse.json();
+              if (recree?.data?._id) idsTraites.add(String(recree.data._id));
               console.log("✅ Ligne recréée avec NOUVEL ID et succès");
             }
           } else {
@@ -804,14 +814,9 @@ const isGeneratedId = (id: string): boolean => {
       );
       if (lignesEnBaseRes.ok) {
         const existantes: any[] = await lignesEnBaseRes.json();
-        const idsConserves = new Set(
-          lignesMedicaments
-            .map((l) => String(l.id))
-            .filter((id) => !isGeneratedId(id))
-        );
         for (const ex of Array.isArray(existantes) ? existantes : []) {
           if (!ex?._id) continue;
-          if (idsConserves.has(String(ex._id))) continue;
+          if (idsTraites.has(String(ex._id))) continue;
           if (ex.actePayeCaisse === "Payé") continue;
           await fetch(`/api/patientprescription/${ex._id}`, { method: "DELETE" });
         }
