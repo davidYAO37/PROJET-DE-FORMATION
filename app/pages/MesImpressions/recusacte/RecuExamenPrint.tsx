@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Spinner, Table, Button } from "react-bootstrap";
 import { useEntreprise } from "@/hooks/useEntreprise";
-import { generatePrintHeader, generatePrintFooter, createPrintWindowA4, createPrintWindowA4WithoutHeader } from "@/utils/printRecu";
+import { generatePrintHeader, generatePrintFooter, createPrintWindowA4, createPrintWindowA4WithoutHeader, createPrintWindow80mm } from "@/utils/printRecu";
 
 interface LignePrestation {
   _id: string;
@@ -153,6 +153,17 @@ if (params.id) {
     createPrintWindowA4WithoutHeader('Reçu Examens (sans entête)', restContent, footerHTML);
   };
 
+  const handleThermalPrint = () => {
+    const thermalContent = document.getElementById('thermal-print-content-examen');
+    if (!thermalContent) return;
+    createPrintWindow80mm(
+      'Reçu Examens - Ticket 80 mm',
+      generatePrintHeader(entreprise),
+      thermalContent.innerHTML,
+      getFooterHTML()
+    );
+  };
+
   if (loading) {
     return (
       <div className="text-center p-5">
@@ -202,6 +213,53 @@ if (params.id) {
     </div>
   );
 
+  const renderThermalCopy = (copyLabel: 'Patient' | 'Caisse') => (
+    <section className="thermal-copy">
+      <div className="thermal-title">{(facturation.Designationtypeacte || 'REÇU').toUpperCase()}</div>
+      <div className="thermal-label">N° {facturation.CodePrestation || ''} — Exemplaire {copyLabel}</div>
+      <div className="thermal-separator"></div>
+      <div className="thermal-row"><span>Patient</span><span>{`${patient.Nom} ${patient.Prenoms}`}</span></div>
+      <div className="thermal-row"><span>Dossier N°</span><span>{patient.Code_dossier || '-'}</span></div>
+      <div className="thermal-row"><span>Date</span><span>{formatDate(facturation.DateFacturation)}</span></div>
+      <div className="thermal-row"><span>Sexe / Âge</span><span>{patient.sexe || '-'} / {patient.Age_partient ? `${patient.Age_partient} ans` : '-'}</span></div>
+      <div className="thermal-row"><span>Contact</span><span>{patient.Contact || '-'}</span></div>
+      <div className="thermal-row"><span>Médecin</span><span>{facturation.NomMed || '-'}</span></div>
+      <div className="thermal-row"><span>Assurance</span><span>{facturation.Assurance || '-'}</span></div>
+      <div className="thermal-row"><span>Matricule</span><span>{facturation.Numcarte || '-'}</span></div>
+      {facturation.nombreDeJours ? (
+        <div className="thermal-row"><span>Séjour</span><span>{formatDate(facturation.Entrele)} → {formatDate(facturation.SortieLe)} ({facturation.nombreDeJours} j)</span></div>
+      ) : null}
+      <div className="thermal-separator"></div>
+      {patientPrescriptions.length > 0 ? (
+        patientPrescriptions.map((pp, i) => (
+          <div className="thermal-row" key={pp._id || i}>
+            <span>{pp.nomMedicament || pp.medicament?.Designation || '-'}{pp.QteP > 1 ? ` x${pp.QteP}` : ''}</span>
+            <span>{Number(pp.prixTotal || 0).toLocaleString()}</span>
+          </div>
+        ))
+      ) : (
+        lignes.map((l, i) => (
+          <div className="thermal-row" key={l._id || i}>
+            <span>{l.Prestation || '-'}{l.Qte > 1 ? ` x${l.Qte}` : ''}</span>
+            <span>{Number(l.PrixTotal || 0).toLocaleString()}</span>
+          </div>
+        ))
+      )}
+      <div className="thermal-row"><span>Total</span><span>{totalPrix.toLocaleString()}</span></div>
+      <div className="thermal-row"><span>Part assurance</span><span>{Number(facturation.PartAssuranceP || 0).toLocaleString()}</span></div>
+      <div className="thermal-row"><span>Part patient</span><span>{Number(facturation.Partassure || 0).toLocaleString()}</span></div>
+      <div className="thermal-row"><span>Surplus</span><span>{Number(facturation.TotalReliquatPatient || totalSurplus || 0).toLocaleString()}</span></div>
+      <div className="thermal-row"><span>Remise</span><span>{Number(facturation.reduction || 0).toLocaleString()}</span></div>
+      <div className="thermal-total">
+        <div className="thermal-row"><span>Total à payer</span><span>{Number(facturation.TotalapayerPatient || 0).toLocaleString()}</span></div>
+        <div className="thermal-row"><span>Total payé</span><span>{Number(facturation.MontantRecu || 0).toLocaleString()}</span></div>
+        <div className="thermal-row"><span>Reste à payer</span><span>{Number(facturation.Restapayer || 0).toLocaleString()}</span></div>
+      </div>
+      <div className="thermal-row"><span>Paiement</span><span>{facturation.Modepaiement || 'Espèce'}</span></div>
+      <div className="thermal-row"><span>Facturé(e) par</span><span>{facturation.SaisiPar || '-'}</span></div>
+    </section>
+  );
+
   return (
     <>
       {/* ===== BOUTONS (non imprimés) ===== */}
@@ -209,8 +267,11 @@ if (params.id) {
         <Button variant="primary" onClick={handlePrint} className="me-2">
           🖨️ Imprimer le reçu avec entête
         </Button>
-        <Button variant="secondary" onClick={handlePrintWithoutHeader}>
+        <Button variant="secondary" onClick={handlePrintWithoutHeader} className="me-2">
           📄 Imprimer le reçu sans entête
+        </Button>
+        <Button variant="success" onClick={handleThermalPrint}>
+          Imprimer ticket 80 mm
         </Button>
       </div>
 
@@ -355,6 +416,12 @@ if (params.id) {
             {renderInfoBox('Reste a payer', facturation.Restapayer)}
           </div>
         </div>
+      </div>
+
+      <div id="thermal-print-content-examen" style={{ display: 'none' }}>
+        {renderThermalCopy('Patient')}
+        <div className="thermal-cut"><span>À découper</span></div>
+        {renderThermalCopy('Caisse')}
       </div>
 
       {/* ===== STYLE IMPRESSION ===== */}

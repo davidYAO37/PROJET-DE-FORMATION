@@ -179,6 +179,7 @@ export const ROLE_ACTIONS: Record<string, string[]> = {
   caisse: ["consultation_ajout", "fne_lecture"],
   comptable: ["consultation_ajout", "fne_lecture", "fne_gestion"],
   facturation: ["consultation_ajout", "fne_lecture", "fne_gestion"],
+  pharmacien: ["parametrage_pharmacie"],
   // Accès intrants par défaut (lecture + gestion) : ajustable utilisateur par
   // utilisateur via les permissions personnalisées. Reste soumis au flag
   // tenant gestionIntrants et aux services activés par l'admin

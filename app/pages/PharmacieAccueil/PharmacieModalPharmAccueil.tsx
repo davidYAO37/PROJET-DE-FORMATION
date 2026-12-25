@@ -442,18 +442,7 @@ const isGeneratedId = (id: string): boolean => {
         if (presData && presData._id) {
           // Prescription trouvée - Mode modification
           console.log("✅ Prescription trouvée - Mode MODIFICATION", presData._id);
-          
-          // Vérifier que la consultation est payée (StatutPrescriptionMedecin <3 et ticket_moderateur>0)
-          if (presData.StatutPrescriptionMedecin < 3 && (presData.ticket_moderateur || 0) > 0) {
-            console.error("❌ ATTENTION: La consultation n'est pas encore payée à la caisse");
-            setErrorMessage("ATTENTION: La consultation n'est pas encore payée à la caisse");
-            setModeModification(false);
-            setPrescriptionId(undefined);
-            setPrescription({});
-            setPresetLines(undefined);
-            return;
-          }
-          
+
           setModeModification(true);
           setPrescriptionId(presData._id);
           setPrescription(presData);
@@ -490,6 +479,11 @@ const isGeneratedId = (id: string): boolean => {
   // à la prochaine ouverture (double chargement ancien/nouveau en concurrence).
   useEffect(() => {
     if (show) return;
+    // Annuler aussi une recherche anti-rebond encore en attente
+    if (debouncePrescription.current) {
+      clearTimeout(debouncePrescription.current);
+      debouncePrescription.current = null;
+    }
     setCodePrestation("");
     setPresetLines(undefined);
     setLignesMedicaments([]);
@@ -518,6 +512,10 @@ const isGeneratedId = (id: string): boolean => {
 
 
 
+  // Timer anti-rebond : loadPrescription part 500 ms après la dernière frappe
+  // (sinon chaque caractère saisi déclenche 2 requêtes prescription).
+  const debouncePrescription = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleCodePrestationChange = useCallback((code: string) => {
     setCodePrestation(code);
     // Réinitialiser les lignes de médicaments quand le code change
@@ -529,10 +527,16 @@ const isGeneratedId = (id: string): boolean => {
       partAssure: 0,
       remise: 0, // Ajout du champ remise
     });
+    if (debouncePrescription.current) {
+      clearTimeout(debouncePrescription.current);
+      debouncePrescription.current = null;
+    }
     // Charger la prescription si elle existe
     if (code) {
-      debutChargement();
-      loadPrescription(code).finally(finChargement);
+      debouncePrescription.current = setTimeout(() => {
+        debutChargement();
+        loadPrescription(code).finally(finChargement);
+      }, 500);
     } else {
       setModeModification(false);
       setPrescriptionId(undefined);
@@ -792,13 +796,34 @@ const isGeneratedId = (id: string): boolean => {
         }
       }
 
+      // Supprimer les lignes retirées de la table : une ligne enlevée ici ne
+      // doit plus être proposée au paiement en caisse. Les lignes déjà payées
+      // (actePayeCaisse = "Payé") ne sont jamais supprimées.
+      const lignesEnBaseRes = await fetch(
+        `/api/patientprescription?IDPRESCRIPTION=${encodeURIComponent(prescriptionId)}&CodePrestation=${encodeURIComponent(codePrestation)}`
+      );
+      if (lignesEnBaseRes.ok) {
+        const existantes: any[] = await lignesEnBaseRes.json();
+        const idsConserves = new Set(
+          lignesMedicaments
+            .map((l) => String(l.id))
+            .filter((id) => !isGeneratedId(id))
+        );
+        for (const ex of Array.isArray(existantes) ? existantes : []) {
+          if (!ex?._id) continue;
+          if (idsConserves.has(String(ex._id))) continue;
+          if (ex.actePayeCaisse === "Payé") continue;
+          await fetch(`/api/patientprescription/${ex._id}`, { method: "DELETE" });
+        }
+      }
+
       console.log("🎉 Procédure WLangage terminée avec succès!");
 
     } catch (error: any) {
       console.error("❌ Erreur lors de la procédure WLangage:", error);
       throw error;
     }
-  }, [lignesMedicaments, modifieLigneMedicament]);
+  }, [lignesMedicaments, modifieLigneMedicament, codePrestation]);
 
   const handleValiderPaiement = useCallback(async () => {
     if (!codePrestation) {

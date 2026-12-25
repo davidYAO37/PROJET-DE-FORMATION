@@ -5,6 +5,7 @@ import { IFournisseur } from "@/models/Fournisseur";
 import { corpsCreation } from "@/lib/securiteCorps";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
+const WRITE_ROLES = ["admin", "pharmacien"];
 
 export async function GET(req: NextRequest) {
     const { context, response } = await withTenant(req, ROLES);
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-    const { context, response } = await withTenant(req, ROLES, { actions: ["parametrage_pharmacie"] });
+    const { context, response } = await withTenant(req, WRITE_ROLES, { actions: ["parametrage_pharmacie"] });
     if (!context) return response;
     const Fournisseur = getTenantModel<IFournisseur>(context.connection, "Fournisseur");
     try {

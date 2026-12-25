@@ -6,7 +6,7 @@ import { IPharmacie } from "@/models/Pharmacie";
 
 // Rôles qui saisissent un prix de vente lors d'une prescription ou d'une vente.
 // Contrairement à PUT /api/medicaments/[id], seule la valeur PrixVente peut être modifiée ici.
-const ROLES = ["admin", "medecin", "pharmacien", "caisse", "accueil", "infirmier"];
+const ROLES = ["admin", "pharmacien", "caisse", "accueil"];
 
 // -------------------- MISE À JOUR DU PRIX DE VENTE --------------------
 // Body : { PrixVente: number }  (entier FCFA, > 0)

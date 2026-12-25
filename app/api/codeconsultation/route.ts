@@ -4,7 +4,8 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IConsultation } from "@/models/consultation";
 
-const ROLES = ["admin", "medecin", "accueil", "infirmier", "caisse", "comptable"];
+// "pharmacien" : la fiche pharmacie du service pharmacie recherche le code prestation.
+const ROLES = ["admin", "medecin", "accueil", "infirmier", "caisse", "comptable", "pharmacien"];
 
 export async function GET(request: NextRequest) {
     const { context, response: tenantErrorResponse } = await withTenant(request, ROLES);

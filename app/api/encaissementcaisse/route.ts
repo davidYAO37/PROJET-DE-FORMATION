@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     // Logique WinDev : vérifier le type et actualiser en conséquence
     let nMoncompteur = 1;
     let gnDejapaye = 0;
+    let encaissementCree: IEncaissementCaisse | null = null;
 
     if (body.type === "consultation") {
       // CAS "consultation"
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
         });
 
         await nouvelEncaissement.save();
+        encaissementCree = nouvelEncaissement;
 
         // Gestion de la caution du patient : déduire directement le montant encaissé du compte provision
         if (body.Modepaiement === "Caution" && consultation.IdPatient) {
@@ -141,6 +143,7 @@ export async function POST(req: NextRequest) {
         });
 
         await nouvelEncaissement.save();
+        encaissementCree = nouvelEncaissement;
 
         // Gestion de la caution du patient : déduire directement le montant encaissé du compte provision
         if (body.Modepaiement === "Caution" && facturation.IdPatient) {
@@ -160,7 +163,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         message: 'Encaissement enregistré avec succès selon la logique WinDev',
-        data: { nMoncompteur, gnDejapaye }
+        data: { nMoncompteur, gnDejapaye, encaissement: encaissementCree ? encaissementCree.toJSON() : null }
       },
       { status: 201 }
     );

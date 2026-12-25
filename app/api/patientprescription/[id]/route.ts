@@ -4,7 +4,8 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { IPatientPrescription } from "@/models/PatientPrescription";
 import { corpsSecurise } from "@/lib/securiteCorps";
 
-const ROLES = ["admin", "medecin", "accueil", "infirmier"];
+// "pharmacien" : la fiche pharmacie du service pharmacie écrit aussi ces lignes.
+const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
 
 // PUT /api/patientprescription/[id] - Mettre à jour une prescription patient
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

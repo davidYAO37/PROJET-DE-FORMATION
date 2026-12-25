@@ -97,6 +97,8 @@ export default function InfoPatientPharmAccueil({
     }, [initialCodePrestation]);
 
     // Recherche automatique à chaque changement du code (comme PatientInfo d'examenhospitalisation)
+    // Anti-rebond : la recherche part 500 ms après la dernière frappe pour
+    // éviter une rafale de requêtes à chaque caractère saisi.
     useEffect(() => {
         if (codePrestation.trim() === "") {
             // Invalider toute recherche encore en vol avant de vider le formulaire
@@ -104,7 +106,10 @@ export default function InfoPatientPharmAccueil({
             resetForm();
             return;
         }
-        loadConsultationData(codePrestation);
+        const timer = setTimeout(() => {
+            loadConsultationData(codePrestation);
+        }, 500);
+        return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [codePrestation]);
 
@@ -253,10 +258,9 @@ export default function InfoPatientPharmAccueil({
                 return;
             }
 
-            // SI CONSULTATION.StatutC=Vrai ALORS (vérifier si la consultation est payée)
-            // Dans votre code WLangage: SI CONSULTATION.StatutC=Vrai ALORS
-            // Mais selon votre logique, on vérifie si StatutPrescriptionMedecin >= 3 OU ticket_moderateur = 0
-            if (consultationData.StatutPrescriptionMedecin < 3 && (consultationData.ticket_moderateur || 0) > 0) {
+            // Consultation à ticket modérateur non soldée à la caisse : blocage
+            // (même règle que l'avertissement de /api/codeconsultation).
+            if (Number(consultationData.tiket_moderateur || 0) > 0 && consultationData.StatutC !== true) {
                 setErrorMessage("Consultation pas encore payée à la caisse");
                 resetForm();
                 return;

@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { Modal, Button, Table, Badge, Spinner, Form } from 'react-bootstrap';
 import { FaMoneyBillWave, FaUser, FaCalendarAlt, FaFileInvoice } from 'react-icons/fa';
 import { useProvisionPatient, isCautionMode, isCautionAvailable } from '@/hooks/useProvisionPatient';
+import RecuEncaissementModal from './RecuEncaissementModal';
 
 interface FactureNonSoldee {
   id: string;
@@ -53,6 +54,7 @@ export default function FacturesNonSoldesModal({ show, onHide, onPaiementSuccess
   const [modesPaiement, setModesPaiement] = useState<any[]>([]);
   const [modePaiement, setModePaiement] = useState('');
   const [loadingPaiement, setLoadingPaiement] = useState(false);
+  const [encaissementRecu, setEncaissementRecu] = useState<any | null>(null);
   const provision = useProvisionPatient(selectedFacture?.idPatient);
   const cautionDisponible = isCautionAvailable(provision, selectedFacture?.montantRestant || 0);
 
@@ -240,11 +242,35 @@ export default function FacturesNonSoldesModal({ show, onHide, onPaiementSuccess
 
       if (response.ok) {
         const countAvantRefresh = factures.length;
-        alert('Paiement enregistré avec succès');
+        const resData = await response.json().catch(() => null);
+        let encaissementCree = resData?.data?.encaissement || null;
+
+        // Repli : si l'API ne renvoie pas l'encaissement, on recharge le dernier lié
+        if (!encaissementCree) {
+          try {
+            const param = selectedFacture.type === 'consultation'
+              ? `idConsultation=${encodeURIComponent(selectedFacture.id)}`
+              : `idFacturation=${encodeURIComponent(selectedFacture.id)}`;
+            const resEnc = await fetch(`/api/encaissementcaisse?${param}`, fetchOptsNoCache);
+            if (resEnc.ok) {
+              const encData = await resEnc.json();
+              encaissementCree = Array.isArray(encData?.data) && encData.data.length > 0 ? encData.data[0] : null;
+            }
+          } catch {
+            encaissementCree = null;
+          }
+        }
+
         setShowPaiementModal(false);
         setMontantClient('');
         setModePaiement('');
         setSelectedFacture(null);
+        // Affiche le reçu d'encaissement (ticket 80 mm) juste après l'enregistrement
+        if (encaissementCree) {
+          setEncaissementRecu(encaissementCree);
+        } else {
+          alert('Paiement enregistré avec succès');
+        }
         // Laisser le temps au POST d’être visible côté MongoDB (serverless / latence réseau).
         await new Promise((r) => setTimeout(r, 450));
         await chargerFactures({
@@ -634,6 +660,14 @@ export default function FacturesNonSoldesModal({ show, onHide, onPaiementSuccess
           </Button>
         </Modal.Footer>
       </Modal>
+
+      {/* Reçu affiché juste après l'enregistrement d'une facture soldée */}
+      <RecuEncaissementModal
+        show={!!encaissementRecu}
+        onHide={() => setEncaissementRecu(null)}
+        encaissement={encaissementRecu}
+        justeEnregistre
+      />
     </Modal>
   );
 }

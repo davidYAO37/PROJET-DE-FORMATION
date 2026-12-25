@@ -5,6 +5,7 @@ import { ICommandeFournisseur } from "@/models/CommandeFournisseur";
 import { corpsSecurise } from "@/lib/securiteCorps";
 
 const ROLES = ["admin","medecin","accueil","infirmier","pharmacien"];
+const WRITE_ROLES = ["admin","pharmacien"];
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { context, response } = await withTenant(_req, ROLES);
@@ -17,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const { context, response } = await withTenant(req, ROLES, { actions: ["parametrage_pharmacie"] });
+    const { context, response } = await withTenant(req, WRITE_ROLES, { actions: ["parametrage_pharmacie"] });
     if (!context) return response;
     const CommandeFournisseur = getTenantModel<ICommandeFournisseur>(context.connection, "CommandeFournisseur");
     const { id } = await params;
@@ -32,7 +33,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const { context, response } = await withTenant(_req, ROLES, { actions: ["parametrage_pharmacie"] });
+    const { context, response } = await withTenant(_req, WRITE_ROLES, { actions: ["parametrage_pharmacie"] });
     if (!context) return response;
     const CommandeFournisseur = getTenantModel<ICommandeFournisseur>(context.connection, "CommandeFournisseur");
     const { id } = await params;

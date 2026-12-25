@@ -206,7 +206,7 @@ export async function PUT(req: NextRequest) {
 
 // DELETE /api/facturation?id=XXX - Supprimer une facturation
 export async function DELETE(req: NextRequest) {
-    const { context, response: tenantErrorResponse } = await withTenant(req, ROLES);
+    const { context, response: tenantErrorResponse } = await withTenant(req, ROLES, { actions: ["annulation_encaissement"] });
     if (!context) return tenantErrorResponse;
     const Facturation = getTenantModel<IFacturation>(context.connection, 'Facturation');
 

@@ -84,8 +84,10 @@ export default function InfoPatient({
         setCodePrestation(initialCodePrestation);
     }, [initialCodePrestation]);
 
-    // Effet principal : recherche immédiate lors de la saisie du code prestation,
-    // comme dans PatientInfoCaisse (FactureExamHospit)
+    // Effet principal : recherche lors de la saisie du code prestation,
+    // comme dans PatientInfoCaisse (FactureExamHospit).
+    // Anti-rebond : la recherche part 500 ms après la dernière frappe pour
+    // éviter une rafale de requêtes à chaque caractère saisi.
     useEffect(() => {
         if (codePrestation.trim() === "") {
             // Invalider toute recherche encore en vol avant de vider le formulaire
@@ -94,7 +96,10 @@ export default function InfoPatient({
             return;
         }
 
-        loadConsultationData(codePrestation);
+        const timer = setTimeout(() => {
+            loadConsultationData(codePrestation);
+        }, 500);
+        return () => clearTimeout(timer);
     }, [codePrestation]);
 
     // Effet pour maintenir le focus après la recherche

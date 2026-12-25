@@ -739,6 +739,18 @@ export const createPrintWindow80mm = (
   const printWindow = window.open('', '', 'width=420,height=700');
   if (!printWindow) return null;
 
+  // Chaque exemplaire (.thermal-copy) reçoit sa propre entête et son propre
+  // pied de page : après la coupe automatique entre les copies, chaque ticket
+  // est un document complet. Sans .thermal-copy, comportement historique
+  // (entête + contenu + pied).
+  const headerBlock = `<div class="thermal-header">${headerHTML}</div>`;
+  const footerBlock = `<div class="thermal-footer">${footerHTML}</div>`;
+  const bodyHTML = contentHTML.includes('thermal-copy')
+    ? contentHTML
+        .replace(/<section class="thermal-copy">/g, `<section class="thermal-copy">${headerBlock}`)
+        .replace(/<\/section>/g, `${footerBlock}</section>`)
+    : `${headerBlock}${contentHTML}${footerBlock}`;
+
   printWindow.document.write(`
     <!DOCTYPE html>
     <html>
@@ -767,16 +779,19 @@ export const createPrintWindow80mm = (
           .thermal-row span:last-child { text-align: right; overflow-wrap: anywhere; }
           .thermal-separator { border-top: 1px dashed #000; margin: 2mm 0; }
           .thermal-total { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 1.5mm 0; margin: 2mm 0; font-size: 11px; }
-          .thermal-cut { border-top: 1px dashed #000; margin: 4mm 0; text-align: center; height: 1px; }
+          /* Chaque exemplaire finit sur sa propre page : le pilote thermique
+             (option « coupe en fin de page ») coupe alors automatiquement le
+             papier entre les deux copies. Le saut de page est inopérant si
+             l'imprimante ne gère pas la coupe auto — la ligne « À découper »
+             reste visible pour une découpe manuelle. */
+          .thermal-cut { border-top: 1px dashed #000; margin: 5mm 0 3mm; padding-bottom: 3mm; text-align: center; height: 1px; page-break-after: always; break-after: page; }
           .thermal-cut span { position: relative; top: -6px; padding: 0 2mm; background: #fff; font-size: 8px; }
-          .thermal-footer { margin-top: 3mm; text-align: center; font-size: 8px; }
+          .thermal-footer { margin-top: 3mm; text-align: center; font-size: 8px; page-break-inside: avoid; break-inside: avoid; }
           .thermal-footer .footer, .thermal-footer .footer-static { margin-top: 2mm !important; padding-top: 2mm !important; font-size: 8px !important; }
         </style>
       </head>
       <body>
-        <div class="thermal-header">${headerHTML}</div>
-        ${contentHTML}
-        <div class="thermal-footer">${footerHTML}</div>
+        ${bodyHTML}
       </body>
     </html>
   `);

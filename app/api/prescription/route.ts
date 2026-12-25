@@ -4,8 +4,10 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { nomCaissierServeur, requireSessionCaisse } from "@/lib/sessionCaisseService";
 
-const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "infirmier"];
-const WRITE_ROLES = ["admin", "medecin", "caisse", "infirmier"];
+const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "infirmier", "pharmacien"];
+// "accueil" et "pharmacien" : la fiche pharmacie (PharmacieModalPharmAccueil)
+// crée/modifie la prescription d'en-tête depuis l'accueil et le service pharmacie.
+const WRITE_ROLES = ["admin", "medecin", "caisse", "infirmier", "accueil", "pharmacien"];
 
 // Tous les montants doivent être des entiers
 const toInt = (v: any) => Math.round(Number(v) || 0);
@@ -77,7 +79,7 @@ export async function POST(request: NextRequest) {
             Modepaiement: body.Modepaiement,
 
             Souscripteur: body.Souscripteur,
-            StatutPaiement: body.StatutPaiement || "Facture payée",
+            StatutPaiement: body.StatutPaiement || (payee ? "Facture payée" : "En cours de Paiement"),
             SOCIETE_PATIENT: body.SOCIETE_PATIENT,
             IDSOCIEPATASSUANCE: body.IDSOCIETEASSURANCE,
             // Champs supplémentaires pour la pharmacie

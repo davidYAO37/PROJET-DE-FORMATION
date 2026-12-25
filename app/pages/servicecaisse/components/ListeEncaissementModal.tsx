@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Modal, Button, Table, Spinner, Alert } from 'react-bootstrap';
+import { FaPrint } from 'react-icons/fa';
+import RecuEncaissementModal from './RecuEncaissementModal';
 
 interface ListeEncaissementModalProps {
     show: boolean;
@@ -18,6 +20,7 @@ export default function ListeEncaissementModal({ show, onHide }: ListeEncaisseme
     const [endDate, setEndDate] = useState('');
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+    const [encaissementRecu, setEncaissementRecu] = useState<any | null>(null);
 
     const chargerEncaissements = async () => {
         try {
@@ -312,33 +315,43 @@ export default function ListeEncaissementModal({ show, onHide }: ListeEncaisseme
                                                 <td>{encaissement.Montantencaisse != null ? encaissement.Montantencaisse : '-'}</td>
                                                 <td>{encaissement.Modepaiement || '-'}</td>
                                                 <td>
-                                                    {hasAnnulationDemande ? (
-                                                        <div className="d-flex align-items-center gap-2">
-                                                            <span className="text-muted small">
-                                                                Demandé par {encaissement.annulationOrdonnepar} le {new Date(encaissement.AnnulationOrdonneLe).toLocaleDateString()}
-                                                            </span>
-                                                            <Button size="sm" variant="outline-warning" className="rounded-pill" onClick={() => void handleAnnulerOrdonnancement(encaissement)}>
-                                                                Annuler l'ordre
-                                                            </Button>
-                                                        </div>
-                                                    ) : isAnnulationRefusee ? (
-                                                        <div className="d-flex align-items-center">
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline-primary"
+                                                            className="rounded-pill"
+                                                            onClick={() => setEncaissementRecu(encaissement)}
+                                                            title="Afficher / imprimer le reçu (ticket 80 mm)"
+                                                        >
+                                                            <FaPrint className="me-1" />
+                                                            Reçu
+                                                        </Button>
+                                                        {hasAnnulationDemande ? (
+                                                            <>
+                                                                <span className="text-muted small">
+                                                                    Demandé par {encaissement.annulationOrdonnepar} le {new Date(encaissement.AnnulationOrdonneLe).toLocaleDateString()}
+                                                                </span>
+                                                                <Button size="sm" variant="outline-warning" className="rounded-pill" onClick={() => void handleAnnulerOrdonnancement(encaissement)}>
+                                                                    Annuler l'ordre
+                                                                </Button>
+                                                            </>
+                                                        ) : isAnnulationRefusee ? (
                                                             <span className="text-muted small me-2">
                                                                 <i className="bi bi-x-circle text-secondary me-1"></i>
                                                                 Annulation refusée
                                                             </span>
-                                                        </div>
-                                                    ) : (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline-danger"
-                                                            className="rounded-pill"
-                                                            onClick={() => void handleAnnuler(encaissement)}
-                                                            title={`Annuler cet encaissement (encaissé par: ${encaissement.Utilisateur || 'N/A'})`}
-                                                        >
-                                                            Annuler
-                                                        </Button>
-                                                    )}
+                                                        ) : (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline-danger"
+                                                                className="rounded-pill"
+                                                                onClick={() => void handleAnnuler(encaissement)}
+                                                                title={`Annuler cet encaissement (encaissé par: ${encaissement.Utilisateur || 'N/A'})`}
+                                                            >
+                                                                Annuler
+                                                            </Button>
+                                                        )}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -379,6 +392,12 @@ export default function ListeEncaissementModal({ show, onHide }: ListeEncaisseme
                     Fermer
                 </Button>
             </Modal.Footer>
+
+            <RecuEncaissementModal
+                show={!!encaissementRecu}
+                onHide={() => setEncaissementRecu(null)}
+                encaissement={encaissementRecu}
+            />
         </Modal>
     );
 }

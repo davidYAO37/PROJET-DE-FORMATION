@@ -6,7 +6,7 @@ import { Types } from "mongoose";
 import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 
-const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "infirmier"];
+const READ_ROLES = ["admin", "medecin", "accueil", "caisse", "comptable", "infirmier", "pharmacien"];
 
 export async function GET(req: NextRequest, routeContext: { params: Promise<{ id: string }> }) {
   const { context, response } = await withTenant(req, READ_ROLES);

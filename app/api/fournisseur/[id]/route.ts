@@ -4,7 +4,7 @@ import { getTenantModel } from "@/lib/tenantModels";
 import { IFournisseur } from "@/models/Fournisseur";
 import { corpsSecurise } from "@/lib/securiteCorps";
 
-const ROLES = ["admin","medecin","accueil","infirmier","pharmacien"];
+const ROLES = ["admin","pharmacien"];
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { context, response } = await withTenant(req, ROLES, { actions: ["parametrage_pharmacie"] });

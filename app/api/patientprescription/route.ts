@@ -3,7 +3,8 @@ import { withTenant } from "@/lib/withTenant";
 import { getTenantModel } from "@/lib/tenantModels";
 import { IPatientPrescription } from "@/models/PatientPrescription";
 
-const ROLES = ["admin", "medecin", "accueil", "infirmier"];
+// "pharmacien" : la fiche pharmacie du service pharmacie écrit aussi ces lignes.
+const ROLES = ["admin", "medecin", "accueil", "infirmier", "pharmacien"];
 
 // Tous les montants doivent être des entiers
 const toInt = (v: any) => Math.round(Number(v) || 0);
