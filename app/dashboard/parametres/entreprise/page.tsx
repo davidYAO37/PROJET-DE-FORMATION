@@ -3,10 +3,11 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useRouter } from 'next/navigation';
 import { Button, Table, Container, Form, InputGroup, Row, Col, Pagination, Toast, ToastContainer, Spinner, Modal } from 'react-bootstrap';
-import { FaEdit, FaTrash, FaPlus, FaEye, FaUsers, FaSync, FaStop } from 'react-icons/fa';
+import { FaEdit, FaTrash, FaPlus, FaEye, FaUsers, FaSync, FaStop, FaDatabase } from 'react-icons/fa';
 import AjouterEntreprise from './AjouterEntreprise';
 import ModifierEntreprise from './ModifierEntreprise';
 import GererUtilisateursEntreprise from './GererUtilisateursEntreprise';
+import SauvegardeBdModal from './SauvegardeBdModal';
 import { Entreprise } from '@/types/entreprise';
 
 
@@ -27,6 +28,7 @@ export default function Entreprises() {
   const [selectedEntreprise, setSelectedEntreprises] = useState<Entreprise | null>(null);
   const [entrepriseToDelete, setEntrepriseToDelete] = useState<string | null>(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [showSauvegardeModal, setShowSauvegardeModal] = useState(false);
   const [updateEntrepriseId, setUpdateEntrepriseId] = useState('');
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateJob, setUpdateJob] = useState<{ _id?: string; status?: string; progress?: number; currentStep?: string; error?: string } | null>(null);
@@ -226,6 +228,11 @@ export default function Entreprises() {
                 <FaSync className="me-2" />Mise à jour
               </Button>
             )}
+            {isAdminSuper && (
+              <Button variant="warning" className="me-2" onClick={() => setShowSauvegardeModal(true)}>
+                <FaDatabase className="me-2" />Sauvegarde BD
+              </Button>
+            )}
             <Button variant="success" onClick={() => setShowAddModal(true)}><FaPlus className="me-2" />Ajouter une Entreprise</Button>
           </Col>
         </Row>
@@ -412,6 +419,12 @@ export default function Entreprises() {
           show={showUsersModal}
           onHide={() => setShowUsersModal(false)}
           entreprise={entrepriseForUsers}
+        />
+        <SauvegardeBdModal
+          show={showSauvegardeModal}
+          onHide={() => setShowSauvegardeModal(false)}
+          entreprises={entreprises}
+          onNotify={showNotification}
         />
         
         <Modal show={showUpdateModal} onHide={() => !updateLoading && setShowUpdateModal(false)} centered backdrop="static" keyboard={false}>
