@@ -5,6 +5,7 @@ import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from "
 import { Table, Form, Button, InputGroup, Row, Col, Alert, Dropdown } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
 import { acteAppartientAuType, FiltreTypeActe } from "@/lib/typeActe";
+import { repartirAccordProrata } from "@/lib/accordAssurance";
 import LitSelector, { LitSelection } from "@/components/LitSelector";
 
 type AssuranceId = number; // 1: Non assuré, 2: Mutualiste, 3: Préférentiel
@@ -68,7 +69,7 @@ export interface ILignePrestation {
     StatutMedecinAnesthesiste: string; // "NON" ou "OUI"
     StatutMedecinAideOperatoire: string; // "NON" ou "OUI"
     IDACTE: string; // _id de l'acte
-    Exclusion: "Accepter" | "Refuser";
+    Exclusion: "Accepter" | "Refuser" | "Partielle";
     COEFFICIENT_ASSURANCE: number;
     TARIF_ASSURANCE: number;
     IDHOSPO: string | number;
@@ -251,6 +252,8 @@ interface Props {
     presetLines?: ILignePrestation[]; // lignes à charger (optionnel)
     onLinesChange?: (lignes: ILignePrestation[]) => void;
     filtreTypeActe?: FiltreTypeActe | null; // type d'acte sélectionné (filtre le dropdown)
+    /** Accord global de l'assurance à répartir au prorata (déclenché quand `seq` change). */
+    accordAppliquer?: { montant: number; seq: number };
 }
 
 function generateLineId(): string {
@@ -301,7 +304,7 @@ const emptyLigne = (): ILignePrestation => ({
     Action: ""
 });
 
-export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange, filtreTypeActe }: Props) {
+export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuranceDbId, societeAssuranceId, accepteSurplus = true, onTotalsChange, externalResetKey, presetLines, onLinesChange, filtreTypeActe, accordAppliquer }: Props) {
     const [actes, setActes] = useState<IActeClinique[]>([]);
     const [tarifsAssurance, setTarifsAssurance] = useState<ITarifAssurance[]>([]);
     const [tarifsSocieteAssurance, setTarifsSocieteAssurance] = useState<ITarifAssurance[]>([]);
@@ -316,6 +319,29 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
         montantExecutant: 0,
         montantARegler: 0
     });
+
+    // Accord global de l'assurance : réparti au prorata du prix total des
+    // lignes couvertes (hors « Refuser » et lignes déjà facturées).
+    const accordSeqRef = useRef(0);
+    useEffect(() => {
+        if (!accordAppliquer || accordAppliquer.seq === accordSeqRef.current) return;
+        accordSeqRef.current = accordAppliquer.seq;
+        setLignes(prev => {
+            const eligibles = prev.filter(l => l.Exclusion !== "Refuser" && (l.Statutprescription ?? 2) < 3);
+            const parts = repartirAccordProrata(accordAppliquer.montant, eligibles.map(l => l.PrixTotal));
+            const partsParId = new Map(eligibles.map((l, i) => [l.IDLignePrestation, parts[i]]));
+            return prev.map(l => {
+                const part = partsParId.get(l.IDLignePrestation);
+                if (part === undefined) return l;
+                return {
+                    ...l,
+                    Exclusion: "Partielle" as const,
+                    PartAssurance: part,
+                    PartAssure: Math.max(0, l.PrixTotal - (l.Reliquat || 0) - (l.TotalRelicatCoefAssur || 0) - part),
+                };
+            });
+        });
+    }, [accordAppliquer]);
 
     useEffect(() => {
         // Charger actes cliniques depuis /api/actesclinique (paginé)
@@ -940,8 +966,12 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
         ligne.PrixTotal = ligne.Prixunitaire * ligne.Coefficient * ligne.QteP; // + taxe si besoin
 
         if (assuranceId !== 1) {
-            // Avec assurance
-            if (ligne.Exclusion === "Accepter") {
+            // Avec assurance — « Partielle » suit la tarification « Accepter »
+            // mais conserve la part d'assurance saisie manuellement.
+            if (ligne.Exclusion === "Accepter" || ligne.Exclusion === "Partielle") {
+                const partAccordeeManuelle = ligne.Exclusion === "Partielle"
+                    ? Math.round(Number(ligne.PartAssurance) || 0)
+                    : null;
                 //On actualise le coefficient acte
                 ligne.Coefficient = ligne.CoefClinique || ligne.Coefficient;
                 ligne.PrixTotal = ligne.Coefficient * ligne.Prixunitaire * ligne.QteP;
@@ -970,6 +1000,15 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
                     ligne.Reliquat = ligne.SURPLUS * ligne.COEFFICIENT_ASSURANCE * ligne.QteP;
                     ligne.TotalRelicatCoefAssur =
                         ligne.Coef_ASSUR * ligne.Prixunitaire * ligne.QteP;
+                }
+                if (partAccordeeManuelle !== null) {
+                    // Prise en charge partielle : part accordée saisie, le reliquat
+                    // de surplus reste dû par le patient comme pour « Accepter ».
+                    ligne.PartAssurance = Math.min(Math.max(0, partAccordeeManuelle), Math.max(0, ligne.PrixTotal));
+                    ligne.PartAssure = Math.max(
+                        0,
+                        ligne.PrixTotal - (ligne.Reliquat || 0) - (ligne.TotalRelicatCoefAssur || 0) - ligne.PartAssurance
+                    );
                 }
             } else {
                 // Exclusion = Refuser
@@ -1253,6 +1292,7 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
                             <th style={{ width: '120px' }}>Prix unitaire</th>
                             <th style={{ width: '120px' }}>Prix Total</th>
                             <th style={{ width: '120px' }}>Exclusion</th>
+                            <th style={{ width: '110px' }}>Part assur.</th>
                             <th style={{ width: '60px', textAlign: 'center' }}>🗑️</th>
                         </tr>
                     </thead>
@@ -1363,16 +1403,34 @@ export default function TablePrestations({ assuranceId = 1, saiTaux = 0, assuran
                                                 onFieldChangeAndRecalc(
                                                     l.IDLignePrestation,
                                                     "Exclusion",
-                                                    e.target.value === "Accepter" ? "Accepter" : "Refuser"
+                                                    e.target.value === "Refuser" ? "Refuser" : e.target.value === "Partielle" ? "Partielle" : "Accepter"
                                                 )
                                             }
                                             style={{ fontSize: '13px' }}
                                             disabled={!isEditable}
-                                            title={!isEditable ? "Acte déjà facturé - modification impossible" : ""}
+                                            title={!isEditable ? "Acte déjà facturé - modification impossible" : "Accepter = prise en charge au taux · Partielle = montant accordé saisi · Refuser = exclu"}
                                         >
                                             <option value="Accepter">✓Accepter</option>
+                                            <option value="Partielle">◐Partielle</option>
                                             <option value="Refuser">✗Refuser</option>
                                         </Form.Select>
+                                    </td>
+
+                                    {/* Part assurance accordée (saisie manuelle si « Partielle ») */}
+                                    <td style={{ padding: '4px' }}>
+                                        <Form.Control
+                                            size="sm"
+                                            type="number"
+                                            min={0}
+                                            step={1}
+                                            value={Math.round(Number(l.PartAssurance) || 0)}
+                                            onChange={(e) =>
+                                                onFieldChangeAndRecalc(l.IDLignePrestation, "PartAssurance", Math.round(Number(e.target.value) || 0))
+                                            }
+                                            style={{ fontSize: '13px', textAlign: 'right' }}
+                                            disabled={!isEditable || l.Exclusion !== "Partielle"}
+                                            title={l.Exclusion === "Partielle" ? "Montant accordé par l'assurance pour cet acte" : "Passer l'exclusion sur « Partielle » pour saisir un montant accordé"}
+                                        />
                                     </td>
 
                                     {/* Action */}

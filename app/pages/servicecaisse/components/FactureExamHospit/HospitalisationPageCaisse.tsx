@@ -91,6 +91,8 @@ export default function HospitalisationPageCaisse({
     const [modePaiement, setModePaiement] = useState<string>("");
     const [montantEncaisse, setMontantEncaisse] = useState<number>(0);
     const [recuPar, setRecuPar] = useState("");
+    // Accord global de l'assurance à répartir (incrémenté à chaque application)
+    const [accordApplique, setAccordApplique] = useState<{ montant: number; seq: number } | undefined>(undefined);
     const [initialPatientP, setInitialPatientP] = useState(PatientP || "");
     const [initialHydrated, setInitialHydrated] = useState(false);
     // Skeleton pendant le chargement initial : compte les chargements en cours
@@ -253,7 +255,7 @@ export default function HospitalisationPageCaisse({
                 medecinExecutant: l.medecinExecutant || "",
                 MedecinAffiche: l.MedecinAffiche || "",
                 IDACTE: String(l.idActe || ""),
-                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : "Accepter",
+                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : l.exclusionActe === "Partielle" ? "Partielle" : "Accepter",
                 COEFFICIENT_ASSURANCE: Number(l.coefficientAssur ?? 0),
                 TARIF_ASSURANCE: Number(l.tarifAssurance ?? 0),
                 IDHOSPO: String(l.idHospitalisation || ""),
@@ -552,7 +554,7 @@ export default function HospitalisationPageCaisse({
                 medecinExecutant: l.medecinExecutant || "",
                 MedecinAffiche: l.MedecinAffiche || "",
                 IDACTE: String(l.idActe || ""),
-                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : "Accepter",
+                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : l.exclusionActe === "Partielle" ? "Partielle" : "Accepter",
                 COEFFICIENT_ASSURANCE: Number(l.coefficientAssur ?? 0),
                 TARIF_ASSURANCE: Number(l.tarifAssurance ?? 0),
                 IDHOSPO: String(l.idHospitalisation || ""),
@@ -744,6 +746,7 @@ export default function HospitalisationPageCaisse({
                                 setCurrentLignes(lignes);
                             }}
                             filtreTypeActe={typesActe.find((t) => t.Designation === (formData.typeacte || formData.Designationtypeacte)) || null}
+                            accordAppliquer={accordApplique}
                         />
                     </Row>
                     <Row>
@@ -766,6 +769,7 @@ export default function HospitalisationPageCaisse({
                                 setModePaiement={setModePaiement}
                                 montantEncaisse={montantEncaisse}
                                 setMontantEncaisse={setMontantEncaisse}
+                                onAccord={(montant) => setAccordApplique(prev => ({ montant, seq: (prev?.seq || 0) + 1 }))}
                             />
                         </Col>
                     </Row>
@@ -895,6 +899,10 @@ export default function HospitalisationPageCaisse({
                                 Montanttotal: formData.factureTotal || 0,
                                 Partassure: formData.Partassure || 0,
                                 PartAssuranceP: formData.partAssurance || 0,
+                                // Accord partiel : montant réellement accordé quand des parts ont été saisies manuellement
+                                MontantAccordeAssurance: (accordApplique !== undefined || currentLignes.some(l => l.Exclusion === "Partielle"))
+                                    ? Math.round(formData.partAssurance || 0)
+                                    : undefined,
                                 TotalapayerPatient: formData.TotalapayerPatient || 0,
                                 TotalReliquatPatient: formData.surplus || 0,
                                 SOCIETE_PATIENT: societeValue || "",

@@ -83,6 +83,8 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
 
     const [surplus, setSurplus] = useState<number>(0);
     const [partAssurance, setPartAssurance] = useState<number>(0);
+    // Accord partiel : montant réellement accordé par l'assurance (plafonné à la part théorique)
+    const [accordAssurance, setAccordAssurance] = useState<number | undefined>(undefined);
     const [Partassure, setPartassure] = useState<number>(0);
     const [totalPatient, setTotalPatient] = useState<number>(0);
     const [accepteSurplus, setAccepteSurplus] = useState<boolean>(true);
@@ -202,6 +204,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
             }
 
             setActesSupplementaires(Array.isArray((currentConsultation as any).actesSupplementaires) ? (currentConsultation as any).actesSupplementaires : []);
+            setAccordAssurance((currentConsultation as any).MontantAccordeAssurance ?? undefined);
             setAccepteSurplus((currentConsultation as any).accepteSurplus ?? true);
             setIdSocieteAssurance(currentConsultation.IDSOCIETEASSURANCE || "");
             setReduction(Number(currentConsultation.reduction ?? 0));
@@ -367,11 +370,18 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
         const addSurplus = actesSupplementaires.reduce((s, a: any) => s + (Number(a.surplus) || 0), 0);
 
         const baseTotalPatient = Math.max(0, partPat + surplusCalc + addPartAssure + addSurplus);
+        // Accord partiel : l'écart entre la part théorique et le montant accordé
+        // est reporté sur le ticket modérateur patient.
+        const partAssurTot = partAssur + addPartAssur;
+        const accord = accordAssurance !== undefined
+            ? Math.min(Math.max(0, Math.round(accordAssurance)), partAssurTot)
+            : undefined;
+        const ecartAccord = accord !== undefined ? partAssurTot - accord : 0;
         setSurplus(surplusCalc + addSurplus);
-        setPartAssurance(partAssur + addPartAssur);
-        setPartassure(partPat + addPartAssure);
-        setTotalPatient(baseTotalPatient);
-    }, [montantClinique, montantAssurance, taux, accepteSurplus, actesSupplementaires]);
+        setPartAssurance(accord !== undefined ? accord : partAssurTot);
+        setPartassure(partPat + addPartAssure + ecartAccord);
+        setTotalPatient(baseTotalPatient + ecartAccord);
+    }, [montantClinique, montantAssurance, taux, accepteSurplus, actesSupplementaires, accordAssurance]);
 
     useEffect(() => {
         const montantRegle = Math.max(0, totalPatient - reduction);
@@ -507,6 +517,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                     reduction,
                     MotifRemise: motifRemise,
                     actesSupplementaires,
+                    MontantAccordeAssurance: accordAssurance,
                     apporteurId: apporteurActif && actePourApporteur ? selectedApporteur : "",
 
                     // Nouveaux champs facturation
@@ -696,6 +707,7 @@ export default function FicheConsultationUpdateCaisse({ patient, onClose, consul
                 modePaiement={modePaiement}
                 setModePaiement={setModePaiement}
                 patientId={patient?._id || currentConsultation?.IdPatient || ""}
+                onAccord={assure !== "non" ? setAccordAssurance : undefined}
             />
 
             {error && <div className="text-danger mb-2">{error}</div>}

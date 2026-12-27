@@ -1656,7 +1656,7 @@ export default function FichePrescriptionMedecinAsaisie() {
                         onClick={() => setShowExamenModal(true)}
                       >
                         <i className="bi bi-plus-circle me-1"></i>
-                        Ajouter actes, examens...
+                        Ajouter un examen / acte /Hospitalisation
                       </Button>
                     </div>
                     <div className="bg-light rounded-3 p-3 border border-info border-opacity-25">

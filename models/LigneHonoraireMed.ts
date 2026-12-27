@@ -31,7 +31,7 @@ const LigneHonoraireMedSchema = new Schema<ILigneHonoraireMed>({
     TYPEACTE: { type: String, maxlength: 50 },
     TAXE: { type: Number },
     Netapayer: { type: Number },
-    Patient: { type: String, maxlength: 60 },
+    Patient: { type: String, maxlength: 250 },
     entrepriseId: { type: String },
 }, { timestamps: true });
 export const LigneHonoraireMed: Model<ILigneHonoraireMed> = mongoose.models.LigneHonoraireMed || mongoose.model<ILigneHonoraireMed>("LigneHonoraireMed", LigneHonoraireMedSchema);

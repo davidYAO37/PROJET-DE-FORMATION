@@ -24,6 +24,8 @@ export interface IExamenHospitalisation extends Omit<Document, '_id'> {
     SocieteP?: string;
     PartAssuranceP?: number;
     Partassure?: number;
+    /** Montant réellement accordé par l'assurance (accord partiel global). */
+    MontantAccordeAssurance?: number;
     Assurance?: string;
     Taux?: string;
     IDASSURANCE?: Types.ObjectId;
@@ -128,8 +130,8 @@ const ExamenHospitalisationSchema = new Schema<IExamenHospitalisation>(
     {
         CodePrestation: { type: String, maxlength: 50 },
         numeroAutomate: { type: String, match: /^\d+$/ },
-        NomMed: { type: String, maxlength: 50 },
-        PatientP: { type: String, maxlength: 50 },
+        NomMed: { type: String, maxlength: 250 },
+        PatientP: { type: String, maxlength: 250 },
         Code_dossier: { type: String },
         DatePres: { type: Date },
         SaisiPar: { type: String, maxlength: 60 },
@@ -147,6 +149,7 @@ const ExamenHospitalisationSchema = new Schema<IExamenHospitalisation>(
         SocieteP: { type: String, maxlength: 100 },
         PartAssuranceP: { type: Number },
         Partassure: { type: Number },
+        MontantAccordeAssurance: { type: Number },
         Assurance: { type: String, maxlength: 50 },
         Taux: { type: String, maxlength: 4 },
         IDASSURANCE: { type: Schema.Types.ObjectId, ref: 'Assurance' },

@@ -6,6 +6,7 @@ import { IConsultation } from "@/models/consultation";
 import { IPatient } from "@/models/patient";
 import { IAssurance } from "@/models/assurance";
 import { IMedecin } from "@/models/medecin";
+import { champsForcage, lireForcage, reponsePassageEnCours, trouverPassageEnCours } from "@/lib/passagePatient";
 
 const ROLES = ["admin", "medecin", "accueil", "infirmier"];
 
@@ -82,6 +83,16 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Utilisateur (Recupar) manquant. Veuillez vous reconnecter." }, { status: 400 });
         }
 
+        // Un seul N° prestation par passage (voir POST /api/consultation).
+        const forcage = lireForcage(data);
+        if (forcage.erreur) {
+            return NextResponse.json({ error: forcage.erreur }, { status: 400 });
+        }
+        const passage = await trouverPassageEnCours(context.connection, context, data.IdPatient);
+        if (passage && !forcage.force) {
+            return reponsePassageEnCours(passage);
+        }
+
         const consultation = new Consultation({
             designationC: data.selectedActeDesignation,
             assurance: assurance?.designationassurance || "NON ASSURE",
@@ -97,8 +108,10 @@ export async function POST(req: NextRequest) {
 
             Code_dossier: patient.Code_dossier, // Toujours le code dossier du patient
             // CodePrestation: généré automatiquement par le modèle
-            Date_consultation: data.Date_consultation || new Date(),
+            Date_consulation: data.Date_consultation || data.Date_consulation || new Date(),
             Heure_Consultation: data.Heure_Consultation || new Date().toLocaleTimeString(),
+
+            ...champsForcage(forcage, passage, data.Recupar),
 
             StatutC: data.montantClinique === 0 ? true : false,
             StatutPaiement: data.montantClinique === 0 ? "Pas facturé" : "En cours de Paiement",

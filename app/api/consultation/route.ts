@@ -9,7 +9,15 @@ import { IMedecin } from "@/models/medecin";
 import { IApporteur } from "@/models/Apporteur";
 import { IActeClinique } from "@/models/acteclinique";
 import { checkApporteurActif } from "@/lib/apporteurService";
-import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect, estVisiteExamen } from "@/lib/examenDirect";
+import { TYPE_EXAMEN_DIRECT, creerPassageExamenDirect } from "@/lib/examenDirect";
+import {
+    CODE_ACTE_FACTURABLE_15J,
+    champsForcage,
+    lireForcage,
+    passagePayload,
+    reponsePassageEnCours,
+    trouverPassageEnCours,
+} from "@/lib/passagePatient";
 
 const ROLES = ["admin","medecin","accueil","infirmier","biologiste","technicienlabo","caisse","comptable","facturation"];
 
@@ -26,22 +34,18 @@ export async function GET(req: NextRequest) {
         const consultationId = searchParams.get("consultationId");
         const codePrestation = searchParams.get("codePrestation");
         const visiteExamenJour = searchParams.get("visiteExamenJour") === "1";
+        const passageEnCours = searchParams.get("passageEnCours") === "1";
 
-        // Visite d'examen du patient pour aujourd'hui (examen direct) :
-        // retourne le passage existant ou null — utilisé pour réutiliser le
-        // N° prestation du jour au lieu d'en générer un nouveau.
+        // Passage ouvert du patient (hospitalisation en cours ou consultation
+        // du jour non annulée) : utilisé pour réutiliser le N° prestation du
+        // passage au lieu d'en générer un nouveau.
         if (visiteExamenJour && patientId) {
-            const debutJour = new Date(); debutJour.setHours(0, 0, 0, 0);
-            const finJour = new Date(); finJour.setHours(23, 59, 59, 999);
-            const duJour = await Consultation.find({
-                ...getTenantFilter(context),
-                IdPatient: patientId,
-                Date_consultation: { $gte: debutJour, $lte: finJour },
-            }).sort({ _id: -1 }).lean<any[]>();
-            const visite = duJour.find((c: any) =>
-                c.typePassage === TYPE_EXAMEN_DIRECT || estVisiteExamen(c.designationC)
-            ) || null;
-            return NextResponse.json(visite);
+            const passage = await trouverPassageEnCours(context.connection, context, patientId);
+            return NextResponse.json(passage?.consultation || null);
+        }
+        if (passageEnCours && patientId) {
+            const passage = await trouverPassageEnCours(context.connection, context, patientId);
+            return NextResponse.json({ passage: passage ? passagePayload(passage) : null });
         }
 
         let query: any = { ...getTenantFilter(context) };
@@ -217,6 +221,46 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Utilisateur (Recupar) manquant. Veuillez vous reconnecter." }, { status: 400 });
         }
 
+        // Un seul N° prestation par passage : tant qu'un passage est ouvert
+        // (hospitalisation en cours ou consultation du jour), la création est
+        // refusée sauf forçage explicite avec motif.
+        const forcage = lireForcage(data);
+        if (forcage.erreur) {
+            return NextResponse.json({ error: forcage.erreur }, { status: 400 });
+        }
+        const passage = await trouverPassageEnCours(context.connection, context, data.IdPatient);
+        if (passage && !forcage.force) {
+            return reponsePassageEnCours(passage);
+        }
+
+        // Règle des 15 jours : un acte facturable déjà fait depuis moins de
+        // 15 jours impose une prestation non facturable (pas de contournement
+        // par le forçage).
+        if (acte && acte.ActeNonFacturable !== true) {
+            const il15Jours = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+            const dejaFaite = await Consultation.findOne({
+                ...getTenantFilter(context),
+                IdPatient: patient._id,
+                StatutAnnulation: { $ne: "validee" },
+                Date_consulation: { $gte: il15Jours },
+                $or: [
+                    { IDACTE: String(acte._id) },
+                    { designationC: acte.designationacte },
+                ],
+            }).sort({ Date_consulation: -1 }).lean<any>();
+            if (dejaFaite) {
+                const dateActe = new Date(dejaFaite.Date_consulation);
+                const jours = Math.max(0, Math.floor((Date.now() - dateActe.getTime()) / (24 * 60 * 60 * 1000)));
+                return NextResponse.json(
+                    {
+                        error: `Ce patient a déjà bénéficié de la prestation « ${acte.designationacte} » le ${dateActe.toLocaleDateString("fr-FR")} (il y a ${jours} jour${jours > 1 ? "s" : ""}). Veuillez choisir une prestation non facturable.`,
+                        code: CODE_ACTE_FACTURABLE_15J,
+                    },
+                    { status: 409 }
+                );
+            }
+        }
+
         const consultation = new Consultation({
             designationC: data.selectedActeDesignation,
             assurance: assurance?.designationassurance || "NON ASSURE",
@@ -235,8 +279,10 @@ export async function POST(req: NextRequest) {
 
             Code_dossier: patient.Code_dossier, // Toujours le code dossier du patient
             // CodePrestation: généré automatiquement par le modèle
-            Date_consultation: data.Date_consultation || new Date(),
+            Date_consulation: data.Date_consultation || data.Date_consulation || new Date(),
             Heure_Consultation: data.Heure_Consultation || new Date().toLocaleTimeString(),
+
+            ...champsForcage(forcage, passage, data.Recupar),
 
             StatutC: totalCliniqueGlobal === 0 ? true : false,
             StatutPaiement: totalCliniqueGlobal === 0 ? "Pas facturé" : "En cours de Paiement",

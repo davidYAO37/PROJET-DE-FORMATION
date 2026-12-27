@@ -21,6 +21,8 @@ export interface IFacturation extends Omit<Document, '_id'> {
     SocieteP?: string;
     PartAssuranceP?: number;
     Partassure?: number;
+    /** Montant réellement accordé par l'assurance (accord partiel global, sinon = PartAssuranceP). */
+    PartAssuranceAccordee?: number;
     Taux?: string;
     Assurance?: string;
     IDTYPE_ACTE?: string
@@ -108,8 +110,8 @@ export interface IFacturation extends Omit<Document, '_id'> {
 const FacturationSchema = new Schema<IFacturation>(
     {
         CodePrestation: { type: String, maxlength: 50 },
-        NomMed: { type: String, maxlength: 50 },
-        PatientP: { type: String, maxlength: 50 },
+        NomMed: { type: String, maxlength: 250 },
+        PatientP: { type: String, maxlength: 250 },
         DatePres: { type: Date },
         SaisiPar: { type: String, maxlength: 60 },
         Rclinique: { type: String, maxlength: 250 },
@@ -125,6 +127,7 @@ const FacturationSchema = new Schema<IFacturation>(
         SocieteP: { type: String, maxlength: 100 },
         PartAssuranceP: { type: Number },
         Partassure: { type: Number },
+        PartAssuranceAccordee: { type: Number },
         Taux: { type: String, maxlength: 4 },
         Assurance: { type: String },
         IDTYPE_ACTE: { type: String },

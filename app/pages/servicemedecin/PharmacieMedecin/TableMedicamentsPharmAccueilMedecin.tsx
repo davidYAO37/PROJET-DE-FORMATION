@@ -302,6 +302,10 @@ export default function TableMedicamentsPharmAccueilMedecin({ onLignesChange, ta
         ligne.partAssurance = toInt((prixTotal * tauxAssurance) / 100);
         // TABLE_PARTIENT_PRESCRIPTION.COL_PartAssure=TABLE_PARTIENT_PRESCRIPTION.COL_PrixTotal-TABLE_PARTIENT_PRESCRIPTION.COL_PartAssurance
         ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
+      } else if (ligne.Exclus === "Partielle") {
+        // Part accordée saisie manuellement : conservée, bornée au total de la ligne
+        ligne.partAssurance = Math.min(Math.max(0, toInt(ligne.partAssurance)), prixTotal);
+        ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
       } else {
         // SINON
         // TABLE_PARTIENT_PRESCRIPTION.COL_PartAssurance=0
@@ -336,7 +340,8 @@ export default function TableMedicamentsPharmAccueilMedecin({ onLignesChange, ta
       // SAI_Montanttotal=MONTOTAL-SAI_REMISE
       SAI_Montanttotal = toInt(MONTOTAL - remise);
       // SAI_PartAssuranceP=(SAI_Montanttotal*SAI_Taux_Assurance)/100
-      SAI_PartAssuranceP = toInt((SAI_Montanttotal * tauxAssurance) / 100);
+      // Des parts accordées saisies manuellement ne sont pas réduites par la remise
+      SAI_PartAssuranceP = lignes.some(l => l.Exclus === "Partielle") ? toInt(moToassurance) : toInt((SAI_Montanttotal * tauxAssurance) / 100);
       // SAI_Partassuré=SAI_Montanttotal-SAI_PartAssuranceP
       SAI_Partassuré = toInt(SAI_Montanttotal - SAI_PartAssuranceP);
     }
@@ -426,11 +431,15 @@ export default function TableMedicamentsPharmAccueilMedecin({ onLignesChange, ta
     const ligne = lignes.find(l => l.id === id);
     if (ligne) {
       const newTotal = toInt(quantite * ligne.prixUnitaire);
+      // Ligne « Partielle » : la part accordée est un montant fixe, conservée et bornée au nouveau total
+      const part = ligne.Exclus === "Partielle"
+        ? Math.min(toInt(ligne.partAssurance), newTotal)
+        : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
       updateLigne(id, {
         quantite,
         total: newTotal,
-        partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-        partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+        partAssurance: part,
+        partAssure: toInt(newTotal - part)
       });
       // Facture_Pharmacie() - Recalculer les totaux
       calculerTotaux();

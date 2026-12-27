@@ -82,7 +82,8 @@ export default function BlocActe({
             }
 
             const sameActeConsultations = consultations.filter((c: any) =>
-                c.IDACTE === acteId || c.designationC === acte.designationacte
+                c.StatutAnnulation !== "validee" &&
+                (c.IDACTE === acteId || c.designationC === acte.designationacte)
             );
 
             if (sameActeConsultations.length === 0) {

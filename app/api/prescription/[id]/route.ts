@@ -66,6 +66,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             Montanttotal: toInt(body.Montanttotal),
             Taux: body.Taux,
             PartAssurance: toInt(body.PartAssuranceP || body.PartAssurance),
+            MontantAccordeAssurance: body.MontantAccordeAssurance !== undefined && body.MontantAccordeAssurance !== null
+                ? toInt(body.MontantAccordeAssurance)
+                : undefined,
             PartAssure: toInt(body.Partassuré || body.PartAssure),
             Remise: toInt(body.REMISE || body.Remise),
             MotifRemise: body.MotifRemise,
@@ -91,7 +94,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             // Champs supplémentaires pour la pharmacie
             StatuPrescriptionMedecin: body.StatuPrescriptionMedecin || body.statutPrescriptionMedecin,
             Payéoupas: body.Payéoupas,
-            Payele: payee ? new Date() : body.Payele,
+            Payele: payee ? new Date().toISOString() : body.Payele,
             Heure: payee ? new Date().toLocaleTimeString('fr-FR') : body.Heure,
             TotalapayerPatient: toInt(body.TotalapayerPatient),
             IDpriseCharge: body.IDpriseCharge,

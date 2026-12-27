@@ -14,9 +14,10 @@ import ResumeMontants from "./ResumeMontants";
 type FicheConsultationProps = {
     patient: Patient | null;
     onClose?: (codePrestation?: string) => void; // callback pour fermer le modal
+    motifNouveauPassage?: string; // forçage « Nouveau N° » malgré un passage ouvert
 };
 
-export default function FicheConsultation({ patient, onClose }: FicheConsultationProps) {
+export default function FicheConsultation({ patient, onClose, motifNouveauPassage }: FicheConsultationProps) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -265,6 +266,9 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
                     selectedActeDesignation,
                     actesSupplementaires,
                     apporteurId: apporteurActif && actePourApporteur ? selectedApporteur : "",
+                    ...(motifNouveauPassage
+                        ? { forcerNouveauPassage: true, motifNouveauPassage }
+                        : {}),
 
                 }),
             });
@@ -295,6 +299,12 @@ export default function FicheConsultation({ patient, onClose }: FicheConsultatio
             >
                 NOUVELLE FICHE CONSULTATION-VISITE
             </h3>
+
+            {motifNouveauPassage && (
+                <div className="alert alert-warning py-2 mb-3">
+                    <small><strong>Nouveau N° forcé :</strong> {motifNouveauPassage}</small>
+                </div>
+            )}
 
             <InfosPatient assure={assure} setAssure={setAssure} />
 

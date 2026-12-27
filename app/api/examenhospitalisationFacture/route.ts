@@ -413,6 +413,11 @@ export async function POST(req: NextRequest) {
                     // Un reçu de solde sans nouvelle ligne réglée porte le montant réglé
                     TotalapayerPatient: lignesNouvellementPayees.length > 0 ? partPatientNouvelle : montantEncaisseServeur,
                     PartAssuranceP: sommeNouvelles((l: any) => toInt(l.PartAssurance)),
+                    // Accord partiel : la part réellement accordée couverte par ce reçu
+                    // (versements partiels : seule la part des lignes réglées ici est portée).
+                    PartAssuranceAccordee: header.MontantAccordeAssurance !== undefined && header.MontantAccordeAssurance !== null
+                        ? sommeNouvelles((l: any) => toInt(l.PartAssurance))
+                        : undefined,
                     Partassure: sommeNouvelles((l: any) => toInt(l.PartAssure)),
                     Taux: header.Taux || 0,
                     NumBon: header.NumBon || "",

@@ -13,6 +13,8 @@ export interface IPrescription extends Omit<Document, '_id'> {
     Taux?: number;
     PartAssurance?: number;
     PartAssure?: number;
+    /** Montant réellement accordé par l'assurance (accord partiel sans détail par ligne). */
+    MontantAccordeAssurance?: number;
     Remise?: number;
     MotifRemise?: string;
     Assurance?: string;
@@ -52,7 +54,7 @@ const PrescriptionSchema = new Schema<IPrescription>(
     {
         Designation: { type: String, maxlength: 100 },
         CodePrestation: { type: String, maxlength: 50 },
-        PatientP: { type: String, maxlength: 50 },
+        PatientP: { type: String, maxlength: 250 },
         IdPatient: { type: Types.ObjectId, ref: 'Patient', required: false },
         DatePres: { type: Date },
         SaisiPar: { type: String, maxlength: 60 },
@@ -61,6 +63,7 @@ const PrescriptionSchema = new Schema<IPrescription>(
         Taux: { type: Number },
         PartAssurance: { type: Number },
         PartAssure: { type: Number },
+        MontantAccordeAssurance: { type: Number },
         Remise: { type: Number },
         MotifRemise: { type: String },
         Assurance: { type: String },

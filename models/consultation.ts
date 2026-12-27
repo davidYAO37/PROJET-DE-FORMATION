@@ -38,6 +38,8 @@ export interface IConsultation extends Document {
 
   tauxAssurance: number;
   PartAssurance: number;
+  /** Montant réellement accordé par l'assurance (accord partiel sans détail). */
+  MontantAccordeAssurance?: number;
   tiket_moderateur: number;
   accepteSurplus?: boolean;
   numero_carte?: string;
@@ -99,6 +101,12 @@ export interface IConsultation extends Document {
   entrepriseId?: string;
   Statumed?: number;
 
+  // Forçage « Nouveau N° » malgré un passage ouvert
+  nouveauPassageForce?: boolean;
+  motifNouveauPassage?: string;
+  nouveauPassageForcePar?: string;
+  passagePrecedent?: string;
+
   // Champs pour l'annulation
   StatutFacturation: boolean;
   StatutFacture?: boolean;
@@ -140,6 +148,7 @@ const ConsultationSchema: Schema<IConsultation> = new Schema(
 
     tauxAssurance: { type: Number, default: 0 },
     PartAssurance: { type: Number, default: 0 },
+    MontantAccordeAssurance: { type: Number },
     tiket_moderateur: { type: Number, default: 0 },
     accepteSurplus: { type: Boolean, default: true },
     numero_carte: { type: String },
@@ -211,6 +220,11 @@ const ConsultationSchema: Schema<IConsultation> = new Schema(
     sessionCaisseId: { type: String },
     entrepriseId: { type: String },
     Statumed: { type: Number, default: 0 },
+
+    nouveauPassageForce: { type: Boolean, default: false },
+    motifNouveauPassage: { type: String, maxlength: 200 },
+    nouveauPassageForcePar: { type: String },
+    passagePrecedent: { type: String },
 
     // Champs pour l'annulation
     StatutFacturation: { type: Boolean, default: false },

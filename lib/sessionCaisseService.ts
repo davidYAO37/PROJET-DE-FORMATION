@@ -11,6 +11,7 @@ import type { IConsultation } from '@/models/consultation';
 import type { IFacturation } from '@/models/Facturation';
 import type { ICaisse } from '@/models/caisse';
 import type { IComptePatient } from '@/models/ComptePatient';
+import { filtreConsultationFenetre, filtreFacturationLarge, instantFacturation } from '@/lib/caisseDates';
 
 // Rôles pouvant forcer la fermeture de la session d'un tiers
 export const ROLES_FORCE_FERMETURE = ['admin', 'comptable', 'adminsuper'];
@@ -171,12 +172,14 @@ export async function calculerTotauxSession(
     }).lean(),
     Consultation.find({
       Caissiere: filtreNom(nom),
-      Date_consulation: fenetre,
+      ...filtreConsultationFenetre(debut, fin),
       ...tenantFilter,
     }).lean(),
+    // Fenêtre élargie aux jours UTC : les ventes pharmacie stockent une date
+    // seule (minuit pile), l'instant exact est tranché en JS juste après.
     Facturation.find({
       SaisiPar: filtreNom(nom),
-      $or: [{ DateModif: fenetre }, { DateFacturation: fenetre }],
+      ...filtreFacturationLarge(debut, fin),
       ...tenantFilter,
     }).lean(),
     Caisse.find({
@@ -228,6 +231,7 @@ export async function calculerTotauxSession(
     if (Number(c.Montantencaisse) > 0) nbMouvements++;
   }
   for (const f of facturations) {
+    if (!dansFenetre(instantFacturation(f) ?? undefined, debut, fin)) continue;
     ajouter(f.Modepaiement, Number(f.MontantRecu) || 0);
     if (Number(f.MontantRecu) > 0) nbMouvements++;
   }

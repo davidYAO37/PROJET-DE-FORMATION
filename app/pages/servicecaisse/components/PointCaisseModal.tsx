@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Modal, Form, Button, Table, Card, Tabs, Tab, Dropdown } from 'react-bootstrap';
-import { FaCalendarAlt, FaFilter, FaPrint, FaUser, FaCreditCard, FaLayerGroup, FaCalendarDay, FaCalendarCheck, FaEye, FaUserTie } from 'react-icons/fa';
+import { useState, useEffect, useRef } from 'react';
+import { Modal, Form, Button, Table, Card, Dropdown } from 'react-bootstrap';
+import { FaCalendarAlt, FaPrint, FaUser, FaCreditCard, FaCalendarDay, FaCalendarCheck, FaEye, FaUserTie, FaSyncAlt, FaUndo, FaFileAlt } from 'react-icons/fa';
 import { generatePrintHeader, generatePrintFooter, createPrintWindow, createPrintWindowWithoutHeader, extractContentWithoutHeaderAndFooter } from '@/utils/printRecu';
 import { useEntreprise } from '@/hooks/useEntreprise';
+import { calculerPeriodeRapide, type ClePeriodeRapide } from './periodeRapide';
 
 interface PointCaisseModalProps {
   show: boolean;
@@ -41,39 +42,103 @@ interface GroupeTypeActe {
   totalReste: number;
 }
 
-/** Affiche la partie date calendaire sans décalage fuseau (préfixe YYYY-MM-DD des ISO Mongo). */
+/** Affiche JJ/MM/AAAA, plus l'heure HH:mm quand l'instant en porte une. */
 function formaterDateColonne(valeur: string | Date | undefined | null): string {
   if (valeur === undefined || valeur === null || valeur === '') return '';
+  const heureDe = (d: Date) =>
+    d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (valeur instanceof Date) {
     if (Number.isNaN(valeur.getTime())) return '';
-    return valeur.toLocaleDateString('fr-FR', {
+    return `${valeur.toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric'
-    });
+    })} ${heureDe(valeur)}`;
   }
   const s = String(valeur).trim();
   const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (ymd) {
     const [, y, m, d] = ymd;
-    return `${d}/${m}/${y}`;
+    const parsed = new Date(s);
+    const avecHeure = s.includes('T') && !Number.isNaN(parsed.getTime());
+    return `${d}/${m}/${y}${avecHeure ? ` ${heureDe(parsed)}` : ''}`;
   }
   const parsed = new Date(s);
   if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toLocaleDateString('fr-FR', {
+    return `${parsed.toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric'
-    });
+    })} ${heureDe(parsed)}`;
   }
   return s;
 }
+
+const GRADIENT_HEADER: React.CSSProperties = {
+  background: 'linear-gradient(135deg, #0f766e 0%, #0f4c5c 100%)',
+  color: '#fff',
+  border: 'none',
+};
+
+const THEAD_STYLE: React.CSSProperties = {
+  backgroundColor: '#f1f5f4',
+  fontSize: '0.78rem',
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  color: '#475569',
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+};
+
+const PRESETS: { cle: ClePeriodeRapide; libelle: string }[] = [
+  { cle: 'aujourdhui', libelle: "Aujourd'hui" },
+  { cle: 'hier', libelle: 'Hier' },
+  { cle: 'semaine', libelle: 'Cette semaine' },
+  { cle: 'semaineDerniere', libelle: 'Semaine dernière' },
+  { cle: 'mois', libelle: 'Ce mois' },
+  { cle: 'moisDernier', libelle: 'Mois dernier' },
+  { cle: 'annee', libelle: 'Cette année' },
+  { cle: '24h', libelle: 'Dernières 24 h' },
+];
+
+const PillType = ({ type }: { type?: string }) => {
+  const styles: Record<string, { bg: string; c: string }> = {
+    CONSULTATION: { bg: 'rgba(13,110,253,0.12)', c: '#0a58ca' },
+    FACTURATION: { bg: 'rgba(13,202,240,0.18)', c: '#087990' },
+    ENCAISSEMENT: { bg: 'rgba(25,135,84,0.12)', c: '#146c43' },
+  };
+  const s = styles[(type || '').toUpperCase()] || { bg: 'rgba(108,117,125,0.12)', c: '#495057' };
+  return (
+    <span
+      className="d-inline-flex rounded-pill px-2 fw-semibold"
+      style={{ fontSize: '0.68rem', lineHeight: '1.4', backgroundColor: s.bg, color: s.c }}
+    >
+      {type || '—'}
+    </span>
+  );
+};
+
+// Cellule texte tenue sur une ligne, tronquée avec infobulle
+const CELLULE_TROP_PLEIN: React.CSSProperties = {
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  maxWidth: 150,
+};
 
 const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => {
   const [encaissements, setEncaissements] = useState<Encaissement[]>([]);
   const [loading, setLoading] = useState(false);
   const [dateDebut, setDateDebut] = useState('');
+  const [heureDebut, setHeureDebut] = useState('00:00');
   const [dateFin, setDateFin] = useState('');
+  const [heureFin, setHeureFin] = useState('23:59');
+  const [periodeReponse, setPeriodeReponse] = useState<{ debut: string; fin: string } | null>(null);
+  const [sessionInfo, setSessionInfo] = useState<any>(null);
+  // Valeurs saisies par l'utilisateur avant la sélection d'une session,
+  // restaurées au retour sur « Par période ».
+  const periodeSaisie = useRef<{ dateDebut: string; heureDebut: string; dateFin: string; heureFin: string; preset: ClePeriodeRapide | 'personnalise' } | null>(null);
   const [modeAffichage, setModeAffichage] = useState<'famille' | 'detail'>('famille');
   const [ongletActif, setOngletActif] = useState<'parCaissiere' | 'statutPatient'>('parCaissiere');
   const [modePaiement, setModePaiement] = useState('TOUS LES PAIEMENTS');
@@ -83,16 +148,20 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
   const [caissieres, setCaissieres] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionId, setSessionId] = useState('');
+  const [preset, setPreset] = useState<ClePeriodeRapide | 'personnalise'>('mois');
   const { entreprise } = useEntreprise();
 
-  // Initialiser les dates avec le mois actuel
+  // Initialiser les dates avec le mois actuel (date LOCALE : toISOString
+  // décalerait d'un jour hors UTC)
   useEffect(() => {
     const now = new Date();
     const premierJour = new Date(now.getFullYear(), now.getMonth(), 1);
     const dernierJour = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const jourLocal = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    setDateDebut(premierJour.toISOString().split('T')[0]);
-    setDateFin(dernierJour.toISOString().split('T')[0]);
+    setDateDebut(jourLocal(premierJour));
+    setDateFin(jourLocal(dernierJour));
   }, []);
 
   // Charger les modes de paiement depuis le modèle
@@ -165,10 +234,60 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
     chargerSessions();
   }, []);
 
+  // Instants ISO envoyés à l'API, interprétés dans le fuseau du navigateur.
+  const instantDebutISO = (d: string, h: string) =>
+    d && h ? new Date(`${d}T${h}:00`).toISOString() : '';
+  const instantFinISO = (d: string, h: string) =>
+    d && h ? new Date(`${d}T${h}:59.999`).toISOString() : '';
+
+  const hhmm = (d: Date) =>
+    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const jourLocal = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const sessionCourante = sessionId ? sessions.find((s: any) => String(s._id) === String(sessionId)) : null;
+
+  const choisirSession = (newSessionId: string) => {
+    if (newSessionId) {
+      if (!sessionId) {
+        periodeSaisie.current = { dateDebut, heureDebut, dateFin, heureFin, preset };
+      }
+      const s = sessions.find((item: any) => String(item._id) === String(newSessionId));
+      if (s) {
+        const debutS = new Date(s.dateOuverture);
+        const finS = s.dateFermeture ? new Date(s.dateFermeture) : new Date();
+        if (!Number.isNaN(debutS.getTime())) {
+          setDateDebut(jourLocal(debutS));
+          setHeureDebut(hhmm(debutS));
+        }
+        if (!Number.isNaN(finS.getTime())) {
+          setDateFin(jourLocal(finS));
+          setHeureFin(hhmm(finS));
+        }
+      }
+    } else if (sessionId && periodeSaisie.current) {
+      // Retour sur « Par période » : restaurer les valeurs saisies
+      const p = periodeSaisie.current;
+      setDateDebut(p.dateDebut);
+      setHeureDebut(p.heureDebut);
+      setDateFin(p.dateFin);
+      setHeureFin(p.heureFin);
+      setPreset(p.preset);
+      periodeSaisie.current = null;
+    }
+    setSessionId(newSessionId);
+    setEncaissements([]);
+    if (newSessionId) {
+      setTimeout(() => chargerEncaissements({ sessionId: newSessionId }), 100);
+    }
+  };
+
   // Charger les encaissements selon les filtres
   const chargerEncaissements = async (overrides?: Partial<{
     dateDebut: string;
+    heureDebut: string;
     dateFin: string;
+    heureFin: string;
     modeAffichage: 'famille' | 'detail';
     ongletActif: 'parCaissiere' | 'statutPatient';
     modePaiement: string;
@@ -178,7 +297,9 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
   }>): Promise<Encaissement[]> => {
     const filtres = {
       dateDebut,
+      heureDebut,
       dateFin,
+      heureFin,
       modeAffichage,
       ongletActif,
       modePaiement,
@@ -188,17 +309,26 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       ...overrides
     };
 
-    if (!filtres.sessionId && (!filtres.dateDebut || !filtres.dateFin)) {
-      alert('Veuillez sélectionner une période');
-      return [];
+    const debutISO = instantDebutISO(filtres.dateDebut, filtres.heureDebut);
+    const finISO = instantFinISO(filtres.dateFin, filtres.heureFin);
+
+    if (!filtres.sessionId) {
+      if (!debutISO || !finISO) {
+        alert('Veuillez sélectionner une période');
+        return [];
+      }
+      if (new Date(finISO).getTime() <= new Date(debutISO).getTime()) {
+        alert('La date/heure de fin doit être postérieure au début');
+        return [];
+      }
     }
 
     setLoading(true);
     try {
       // Construire l'URL avec les paramètres de filtre
       const params = new URLSearchParams({
-        dateDebut: filtres.dateDebut,
-        dateFin: filtres.dateFin,
+        dateDebut: debutISO,
+        dateFin: finISO,
         modeAffichage: filtres.modeAffichage,
         ongletActif: filtres.ongletActif,
         modePaiement: filtres.modePaiement,
@@ -215,6 +345,8 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
         if (data.success) {
           const liste = data.data || [];
           setEncaissements(liste);
+          setPeriodeReponse(data.periode || null);
+          setSessionInfo(data.session || null);
           return liste;
         } else {
           console.error('Erreur API:', data.message);
@@ -238,15 +370,23 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
 
   // Charge le point avec les mêmes filtres et récupère le regroupement par type d'acte
   const chargerPointParTypeActe = async (): Promise<{ lignes: Encaissement[]; groupes: GroupeTypeActe[] }> => {
-    if (!sessionId && (!dateDebut || !dateFin)) {
-      alert('Veuillez sélectionner une période');
-      return { lignes: [], groupes: [] };
+    const debutISO = instantDebutISO(dateDebut, heureDebut);
+    const finISO = instantFinISO(dateFin, heureFin);
+    if (!sessionId) {
+      if (!debutISO || !finISO) {
+        alert('Veuillez sélectionner une période');
+        return { lignes: [], groupes: [] };
+      }
+      if (new Date(finISO).getTime() <= new Date(debutISO).getTime()) {
+        alert('La date/heure de fin doit être postérieure au début');
+        return { lignes: [], groupes: [] };
+      }
     }
     setLoading(true);
     try {
       const params = new URLSearchParams({
-        dateDebut,
-        dateFin,
+        dateDebut: debutISO,
+        dateFin: finISO,
         modeAffichage,
         ongletActif,
         modePaiement,
@@ -260,6 +400,8 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       if (!response.ok || !data?.success) {
         return { lignes: [], groupes: [] };
       }
+      setPeriodeReponse(data.periode || null);
+      setSessionInfo(data.session || null);
       return { lignes: data.data || [], groupes: data.groupes || [] };
     } catch (error) {
       console.error('Erreur:', error);
@@ -296,6 +438,21 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+
+  // « Période du … au … » des impressions : fenêtre effective renvoyée par
+  // l'API (correcte aussi en mode session), repli sur les champs saisis.
+  const formaterInstant = (iso?: string) =>
+    iso
+      ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+      : '';
+  const libellePeriodeImpression = (): string => {
+    const debut = periodeReponse?.debut || instantDebutISO(dateDebut, heureDebut);
+    const fin = periodeReponse?.fin || instantFinISO(dateFin, heureFin);
+    let libelle = `Période du ${formaterInstant(debut)} au ${formaterInstant(fin)}`;
+    const session = sessionInfo || sessionCourante;
+    if (sessionId && session?.caissiere) libelle += ` — Session : ${session.caissiere}`;
+    return libelle;
+  };
 
   const libellePointFicheRecette = (): string => {
     const gsMaCaissiere = (caissiere || '').trim();
@@ -415,7 +572,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
 <body>
     <div class="header">
         <div class="titre">${echapperHtml(titreDocument)}</div>
-        <div class="periode">Période du ${new Date(dateDebut).toLocaleDateString('fr-FR')} au ${new Date(dateFin).toLocaleDateString('fr-FR')}</div>
+        <div class="periode">${echapperHtml(libellePeriodeImpression())}</div>
         <div class="point" style="white-space: pre-wrap">${sousTeteImpression}</div>
     </div>
     
@@ -678,7 +835,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
 <body>
     <div class="header">
         <div class="titre">${echapperHtml(titreDocument)}</div>
-        <div class="periode">Période du ${new Date(dateDebut).toLocaleDateString('fr-FR')} au ${new Date(dateFin).toLocaleDateString('fr-FR')}</div>
+        <div class="periode">${echapperHtml(libellePeriodeImpression())}</div>
         <div class="point" style="white-space: pre-wrap">${sousTeteImpression}</div>
     </div>
 
@@ -886,72 +1043,235 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
 
     return titre;
   };
+  const appliquerPreset = (cle: ClePeriodeRapide) => {
+    const p = calculerPeriodeRapide(cle, new Date());
+    setDateDebut(p.dateDebut);
+    setHeureDebut(p.heureDebut);
+    setDateFin(p.dateFin);
+    setHeureFin(p.heureFin);
+    setPreset(cle);
+    setEncaissements([]);
+    chargerEncaissements(p);
+  };
+
+  // Toute saisie manuelle d'une borne repasse la période en « Personnalisé »
+  const champPersonnalise = (setter: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setter(e.target.value);
+    setPreset('personnalise');
+  };
+
+  const reinitialiserFiltres = () => {
+    setModePaiement('TOUS LES PAIEMENTS');
+    setCaissiere('');
+    setTypePatient('');
+    setEncaissements([]);
+    chargerEncaissements({ modePaiement: 'TOUS LES PAIEMENTS', caissiere: '', typePatient: '' });
+  };
+
+  const libellePeriodeCourante = () => {
+    if (sessionCourante) {
+      // Fenêtre effective de la session (dès le choix, avant la réponse API)
+      const debutSession = sessionCourante.dateOuverture;
+      const finSession = sessionCourante.dateFermeture || new Date().toISOString();
+      return `Du ${formaterInstant(debutSession)} au ${formaterInstant(finSession)}`;
+    }
+    const debut = periodeReponse?.debut || instantDebutISO(dateDebut, heureDebut);
+    const fin = periodeReponse?.fin || instantFinISO(dateFin, heureFin);
+    return `Du ${formaterInstant(debut)} au ${formaterInstant(fin)}`;
+  };
+
+  // Onglets de filtre (ex-Tabs : réinitialise les filtres de l'onglet quitté)
+  const choisirOnglet = (nouvelOnglet: 'parCaissiere' | 'statutPatient') => {
+    if (nouvelOnglet === ongletActif) return;
+
+    // Logique WinDev : TABLE_ESPECE.SupprimeTout() au changement d'onglet
+    setEncaissements([]);
+    setOngletActif(nouvelOnglet);
+
+    // Réinitialiser les filtres spécifiques à l'onglet
+    if (nouvelOnglet === 'parCaissiere') {
+      // Réinitialiser les filtres de l'onglet statutPatient
+      setTypePatient('');
+    } else {
+      // Réinitialiser les filtres de l'onglet parCaissiere
+      setModePaiement('TOUS LES PAIEMENTS');
+      setCaissiere('');
+    }
+
+    // Recharger les données après le changement d'onglet
+    setTimeout(() => {
+      chargerEncaissements({
+        ongletActif: nouvelOnglet,
+        typePatient: nouvelOnglet === 'parCaissiere' ? '' : typePatient,
+        modePaiement: nouvelOnglet === 'statutPatient' ? 'TOUS LES PAIEMENTS' : modePaiement,
+        caissiere: nouvelOnglet === 'statutPatient' ? '' : caissiere
+      });
+    }, 100);
+  };
+
+  const fmtMontant = (v: number) => `${(v || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} FCFA`;
+
+  const carteKpi = (label: string, valeur: string | number, style?: React.CSSProperties, valeurStyle?: React.CSSProperties) => (
+    <div className="flex-fill" style={{ minWidth: 140 }} key={label}>
+      <Card className="border-0 shadow-sm h-100" style={style}>
+        <Card.Body className="py-1 px-3" style={{ minHeight: 56 }}>
+          <div className="text-muted text-uppercase fw-semibold" style={{ fontSize: '0.7rem', letterSpacing: '0.04em' }}>{label}</div>
+          <div className="fw-bold" style={{ fontSize: '1rem', fontVariantNumeric: 'tabular-nums', ...valeurStyle }}>{valeur}</div>
+        </Card.Body>
+      </Card>
+    </div>
+  );
+
+  const champsBloques = !!sessionId;
 
   return (
     <Modal
- show={show}
- onHide={onHide}
- size="xl" backdrop="static" keyboard={false}>
-      <Modal.Header closeButton className="bg-primary text-white">
-        <Modal.Title className="d-flex align-items-center">
-          <FaCalendarAlt className="me-2" />
-          Point de Caisse
+      show={show}
+      onHide={onHide}
+      fullscreen
+      scrollable
+      backdrop="static"
+      keyboard={false}
+    >
+      <Modal.Header closeButton closeVariant="white" style={GRADIENT_HEADER}>
+        <Modal.Title className="d-flex align-items-center gap-3 w-100">
+          <div
+            className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+            style={{ width: 46, height: 46, background: 'rgba(255,255,255,0.15)' }}
+          >
+            <FaCalendarAlt />
+          </div>
+          <div className="flex-grow-1">
+            <div className="fs-5 fw-bold lh-1">Point de caisse</div>
+            <div className="small mt-1" style={{ opacity: 0.85 }}>
+              {libellePeriodeCourante()}
+              {sessionId && (sessionInfo || sessionCourante)?.caissiere && (
+                <span
+                  className="ms-2 rounded-pill px-2 py-1 fw-normal"
+                  style={{ backgroundColor: 'rgba(255,255,255,0.85)', color: '#1e293b' }}
+                >
+                  Session : {(sessionInfo || sessionCourante).caissiere}
+                </span>
+              )}
+            </div>
+          </div>
         </Modal.Title>
       </Modal.Header>
 
-      <Modal.Body>
-        {/* Formulaire de filtrage professionnel */}
-        <Card className="border-0 shadow-sm mb-4">
-          <Card.Header className="bg-gradient-primary text-white py-3">
-            <div className="d-flex align-items-center">
-              <FaFilter className="me-2" />
-              <h6 className="mb-0 fw-bold">Filtres de Recherche</h6>
-            </div>
-          </Card.Header>
-          <Card.Body>
-            {/* Première ligne de filtres */}
-            <div className="row g-3 mb-3">
-              <div className="col-md-4">
-                <Form.Label className="fw-semibold text-muted small">
-                  <FaCalendarDay className="me-1" />
-                  Date Début
-                </Form.Label>
-                <Form.Control
-                  type="date"
-                  value={dateDebut}
-                  onChange={(e) => setDateDebut(e.target.value)}
-                  className="border-primary-subtle"
-                />
-              </div>
-
-              <div className="col-md-4">
-                <Form.Label className="fw-semibold text-muted small">
-                  <FaCalendarCheck className="me-1" />
-                  Date Fin
-                </Form.Label>
-                <Form.Control
-                  type="date"
-                  value={dateFin}
-                  onChange={(e) => setDateFin(e.target.value)}
-                  className="border-primary-subtle"
-                />
-              </div>
-
-              <div className="col-md-4">
-                <Form.Label className="fw-semibold text-muted small">
+      <Modal.Body className="bg-light d-flex flex-column">
+        {/* Carte période + filtres : compacte, le tableau garde la hauteur */}
+        <Card className="border-0 shadow-sm mb-3">
+          <Card.Body className="p-3">
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span className="fw-semibold small text-muted">
+                <FaCalendarAlt className="me-1" />
+                Période
+              </span>
+              {PRESETS.map((p) => (
+                <Button
+                  key={p.cle}
+                  size="sm"
+                  className="rounded-pill py-0"
+                  variant={!sessionId && preset === p.cle ? 'primary' : 'outline-primary'}
+                  disabled={champsBloques}
+                  onClick={() => appliquerPreset(p.cle)}
+                >
+                  {p.libelle}
+                </Button>
+              ))}
+              {preset === 'personnalise' && !sessionId && (
+                <span
+                  className="d-inline-flex rounded-pill px-2 py-1 fw-semibold"
+                  style={{ fontSize: '0.72rem', backgroundColor: 'rgba(108,117,125,0.12)', color: '#495057' }}
+                >
+                  Personnalisé
+                </span>
+              )}
+              <div className="ms-auto d-flex gap-2">
+                <Button
+                  size="sm"
+                  className="rounded-pill py-0"
+                  variant={ongletActif === 'parCaissiere' ? 'primary' : 'outline-primary'}
+                  onClick={() => choisirOnglet('parCaissiere')}
+                >
                   <FaUserTie className="me-1" />
-                  Session de caisse (poste jour/nuit)
+                  Par caissière
+                </Button>
+                <Button
+                  size="sm"
+                  className="rounded-pill py-0"
+                  variant={ongletActif === 'statutPatient' ? 'primary' : 'outline-primary'}
+                  onClick={() => choisirOnglet('statutPatient')}
+                >
+                  <FaUser className="me-1" />
+                  Par statut patient
+                </Button>
+              </div>
+            </div>
+
+            {/* Ligne 1 — Période */}
+            <div className="row g-2 align-items-end">
+              <div className="col-12 col-lg-6 col-xl-3">
+                <Form.Label className="fw-semibold text-muted small mb-1">
+                  <FaCalendarDay className="me-1" />
+                  Début
+                </Form.Label>
+                <div className="d-flex gap-2">
+                  <Form.Control
+                    type="date"
+                    size="sm"
+                    value={dateDebut}
+                    onChange={champPersonnalise(setDateDebut)}
+                    className="border-primary-subtle"
+                    disabled={champsBloques}
+                  />
+                  <Form.Control
+                    type="time"
+                    size="sm"
+                    value={heureDebut}
+                    onChange={champPersonnalise(setHeureDebut)}
+                    className="border-primary-subtle"
+                    style={{ maxWidth: 110 }}
+                    disabled={champsBloques}
+                  />
+                </div>
+              </div>
+
+              <div className="col-12 col-lg-6 col-xl-3">
+                <Form.Label className="fw-semibold text-muted small mb-1">
+                  <FaCalendarCheck className="me-1" />
+                  Fin
+                </Form.Label>
+                <div className="d-flex gap-2">
+                  <Form.Control
+                    type="date"
+                    size="sm"
+                    value={dateFin}
+                    onChange={champPersonnalise(setDateFin)}
+                    className="border-primary-subtle"
+                    disabled={champsBloques}
+                  />
+                  <Form.Control
+                    type="time"
+                    size="sm"
+                    value={heureFin}
+                    onChange={champPersonnalise(setHeureFin)}
+                    className="border-primary-subtle"
+                    style={{ maxWidth: 110 }}
+                    disabled={champsBloques}
+                  />
+                </div>
+              </div>
+
+              <div className="col-6 col-lg-3 col-xl-4">
+                <Form.Label className="fw-semibold text-muted small mb-1">
+                  <FaUserTie className="me-1" />
+                  Session de caisse
                 </Form.Label>
                 <Form.Select
+                  size="sm"
                   value={sessionId}
-                  onChange={(e) => {
-                    const newSessionId = e.target.value;
-                    setSessionId(newSessionId);
-                    setEncaissements([]);
-                    if (newSessionId) {
-                      setTimeout(() => chargerEncaissements({ sessionId: newSessionId }), 100);
-                    }
-                  }}
+                  onChange={(e) => choisirSession(e.target.value)}
                   className="border-primary-subtle"
                 >
                   <option value="">Par période (dates)</option>
@@ -964,12 +1284,13 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
                 </Form.Select>
               </div>
 
-              <div className="col-md-4">
-                <Form.Label className="fw-semibold text-muted small">
+              <div className="col-6 col-lg-3 col-xl-2">
+                <Form.Label className="fw-semibold text-muted small mb-1">
                   <FaEye className="me-1" />
-                  Mode Affichage
+                  Mode d'affichage
                 </Form.Label>
                 <Form.Select
+                  size="sm"
                   value={modeAffichage}
                   onChange={(e) => {
                     const newModeAffichage = e.target.value;
@@ -989,427 +1310,301 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
                   <option value="detail">PAR DETAIL</option>
                 </Form.Select>
               </div>
+
+              {sessionCourante && (
+                <div className="col-12">
+                  <div className="text-muted small">
+                    Fenêtre de la session : du{' '}
+                    {new Date(sessionCourante.dateOuverture).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                    {' '}au{' '}
+                    {(sessionCourante.dateFermeture ? new Date(sessionCourante.dateFermeture) : new Date()).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                    {sessionCourante.statut === 'ouverte' ? ' (en cours)' : ''}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Tabs pour les différents modes de recherche */}
-            <div className="mt-4">
-              <Tabs
-                activeKey={ongletActif}
-                onSelect={(k) => {
-                  const nouvelOnglet = k as 'parCaissiere' | 'statutPatient';
+            {/* Ligne 2 — Critères */}
+            <div className="row g-2 align-items-end mt-1">
+              {ongletActif === 'parCaissiere' ? (
+                <>
+                  <div className="col-6 col-lg-4 col-xl-3">
+                    <Form.Label className="fw-semibold text-muted small mb-1">
+                      <FaCreditCard className="me-1" />
+                      Mode de paiement
+                    </Form.Label>
+                    <Form.Select
+                      size="sm"
+                      value={modePaiement}
+                      onChange={(e) => {
+                        const newModePaiement = e.target.value;
 
-                  // Logique WinDev : TABLE_ESPECE.SupprimeTout() au changement d'onglet
-                  setEncaissements([]);
-                  setOngletActif(nouvelOnglet);
+                        // Logique WinDev : gsModepaiement=MoiMême..ValeurAffichée
+                        // ExécuteTraitement(BTN_Affiche_tous,trtClic)
+                        setModePaiement(newModePaiement);
+                        setEncaissements([]);
+                        setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
+                      }}
+                      className="border-primary-subtle"
+                    >
+                      <option value="TOUS LES PAIEMENTS">TOUS LES PAIEMENTS</option>
+                      {modesPaiement.map((mode: any, index: number) => (
+                        <option key={index} value={mode.Modepaiement}>
+                          {mode.Modepaiement}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </div>
 
-                  // Réinitialiser les filtres spécifiques à l'onglet
-                  if (nouvelOnglet === 'parCaissiere') {
-                    // Réinitialiser les filtres de l'onglet statutPatient
-                    setTypePatient('');
-                  } else {
-                    // Réinitialiser les filtres de l'onglet parCaissiere
-                    setModePaiement('TOUS LES PAIEMENTS');
-                    setCaissiere('');
-                  }
+                  <div className="col-6 col-lg-4 col-xl-3">
+                    <Form.Label className="fw-semibold text-muted small mb-1">
+                      <FaUserTie className="me-1" />
+                      Caissière
+                    </Form.Label>
+                    <Form.Select
+                      size="sm"
+                      value={caissiere}
+                      onChange={(e) => {
+                        const newCaissiere = e.target.value;
 
-                  // Recharger les données après le changement d'onglet
-                  setTimeout(() => {
-                    chargerEncaissements({
-                      ongletActif: nouvelOnglet,
-                      typePatient: nouvelOnglet === 'parCaissiere' ? '' : typePatient,
-                      modePaiement: nouvelOnglet === 'statutPatient' ? 'TOUS LES PAIEMENTS' : modePaiement,
-                      caissiere: nouvelOnglet === 'statutPatient' ? '' : caissiere
-                    });
-                  }, 100);
-                }}
-                className="mb-4"
-              >
-                <Tab eventKey="parCaissiere" title={
-                  <span>
-                    <FaUserTie className="me-2" />
-                    Recherche par Caissière
-                  </span>
-                }>
-                  <Card className="border-0 bg-light">
-                    <Card.Body className="p-4">
-                      <div className="row g-4">
-                        <div className="col-md-6">
-                          <Form.Label className="fw-semibold text-muted small">
-                            <FaCreditCard className="me-1" />
-                            Choisir le mode de paiement
-                          </Form.Label>
-                          <Form.Select
-                            value={modePaiement}
-                            onChange={(e) => {
-                              const newModePaiement = e.target.value;
+                        if (!newCaissiere) {
+                          setCaissiere("");
+                          setModePaiement("TOUS LES PAIEMENTS");
+                          setEncaissements([]);
+                          setTimeout(() => chargerEncaissements({ caissiere: "", modePaiement: "TOUS LES PAIEMENTS" }), 100);
+                          return;
+                        }
 
-                              // Logique WinDev : gsModepaiement=MoiMême..ValeurAffichée
-                              // ExécuteTraitement(BTN_Affiche_tous,trtClic)
-                              setModePaiement(newModePaiement);
+                        setCaissiere(newCaissiere);
+                        setEncaissements([]);
+                        setTimeout(() => chargerEncaissements({ caissiere: newCaissiere }), 100);
+                      }}
+                      className="border-primary-subtle"
+                    >
+                      <option value="">Toutes les caissières</option>
+                      {caissieres.map((caiss, index) => (
+                        <option key={index} value={`${caiss.nom} ${caiss.prenom}`}>
+                          {caiss.nom} {caiss.prenom}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </div>
+                </>
+              ) : (
+                <div className="col-6 col-lg-4 col-xl-3">
+                  <Form.Label className="fw-semibold text-muted small mb-1">
+                    <FaUser className="me-1" />
+                    Type de patient
+                  </Form.Label>
+                  <Form.Select
+                    size="sm"
+                    value={typePatient}
+                    onChange={(e) => {
+                      const newTypePatient = e.target.value;
 
-                              // Simuler l'exécution de BTN_Affiche_tous
-                              // SELON SEL_AFFICHAGE_ACTE
-                              if (modeAffichage === 'famille') {
-                                // CAS 1 - PAR FAMILLE
-                                if (ongletActif === 'parCaissiere') {
-                                  // CAS 1 - Onglet caissière
-                                  if (newModePaiement === 'TOUS LES PAIEMENTS' || newModePaiement === '') {
-                                    // TOUS_LES_PAIEMENT_CAISSE()
-                                    setEncaissements([]);
-                                    setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                  } else {
-                                    // Paiement_par_mode_de_paiement()
-                                    setEncaissements([]);
-                                    setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                  }
-                                } else {
-                                  // AUTRE CAS - Onglet statutPatient
-                                  // TABLE_ESPECE.SupprimeTout()
-                                  // Tous_paiement_par_typePatient()
-                                  setEncaissements([]);
-                                  setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                }
-                              } else {
-                                // CAS 2 - PAR DETAIL
-                                if (ongletActif === 'parCaissiere') {
-                                  if (newModePaiement === 'TOUS LES PAIEMENTS' || newModePaiement === '') {
-                                    // TOUS_LES_PAIEMENT_CAISSE_detail()
-                                    setEncaissements([]);
-                                    setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                  } else {
-                                    // Paiement_par_mode_de_paiement_detail()
-                                    setEncaissements([]);
-                                    setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                  }
-                                } else {
-                                  // AUTRE CAS - Onglet statutPatient
-                                  // TABLE_ESPECE.SupprimeTout()
-                                  // Tous_paiement_par_typePatient_detail()
-                                  setEncaissements([]);
-                                  setTimeout(() => chargerEncaissements({ modePaiement: newModePaiement }), 100);
-                                }
-                              }
-                            }}
-                            className="border-primary-subtle shadow-sm"
-                          >
-                            <option value="TOUS LES PAIEMENTS">TOUS LES PAIEMENTS</option>
-                            {modesPaiement.map((mode: any, index) => (
-                              <option key={index} value={mode.Modepaiement}>
-                                {mode.Modepaiement}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </div>
+                      // Logique WinDev : SI MoiMême..ValeurAffichée="" ALORS
+                      if (!newTypePatient) {
+                        // ExécuteTraitement(BTN_Affiche_tous,trtClic) -> Charger tous les encaissements
+                        setTypePatient("");
+                        chargerEncaissements({ typePatient: "" });
+                        return;
+                      }
 
-                        <div className="col-md-6">
-                          <Form.Label className="fw-semibold text-muted small">
-                            <FaUserTie className="me-1" />
-                            Choisir la caissière
-                          </Form.Label>
-                          <Form.Select
-                            value={caissiere}
-                            onChange={(e) => {
-                              const newCaissiere = e.target.value;
+                      setTypePatient(newTypePatient);
+                      chargerEncaissements({ typePatient: newTypePatient });
+                    }}
+                    className="border-primary-subtle"
+                  >
+                    <option value="">Tous</option>
+                    <option value="NON ASSURE">NON ASSURE</option>
+                    <option value="TARIF MUTUALISTE">TARIF MUTUALISTE</option>
+                    <option value="TARIF ASSURE">TARIF ASSURE</option>
+                  </Form.Select>
+                </div>
+              )}
 
-                              if (!newCaissiere) {
-                                setCaissiere("");
-                                setModePaiement("TOUS LES PAIEMENTS");
-                                setEncaissements([]);
-                                setTimeout(() => chargerEncaissements({ caissiere: "", modePaiement: "TOUS LES PAIEMENTS" }), 100);
-                                return;
-                              }
-
-                              setCaissiere(newCaissiere);
-                              setEncaissements([]);
-                              setTimeout(() => chargerEncaissements({ caissiere: newCaissiere }), 100);
-                            }}
-                            className="border-primary-subtle shadow-sm"
-                          >
-                            <option value="">Toutes les caissières</option>
-                            {caissieres.map((caiss, index) => (
-                              <option key={index} value={`${caiss.nom} ${caiss.prenom}`}>
-                                {caiss.nom} {caiss.prenom}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </div>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Tab>
-
-                <Tab eventKey="statutPatient" title={
-                  <span>
-                    <FaUser className="me-2" />
-                    Recherche par Statut Patient
-                  </span>
-                }>
-                  <Card className="border-0 bg-light">
-                    <Card.Body className="p-4">
-                      <div className="row g-4">
-                        <div className="col-md-6">
-                          <Form.Label className="fw-semibold text-muted small">
-                            <FaUser className="me-1" />
-                            Choisir le type de patient
-                          </Form.Label>
-                          <Form.Select
-                            value={typePatient}
-                            onChange={(e) => {
-                              const newTypePatient = e.target.value;
-
-                              // Logique WinDev : SI MoiMême..ValeurAffichée="" ALORS
-                              if (!newTypePatient) {
-                                // ExécuteTraitement(BTN_Affiche_tous,trtClic) -> Charger tous les encaissements
-                                setTypePatient("");
-                                chargerEncaissements({ typePatient: "" });
-                                return;
-                              }
-
-                              setTypePatient(newTypePatient);
-                              chargerEncaissements({ typePatient: newTypePatient });
-                            }}
-                            className="border-primary-subtle shadow-sm"
-                          >
-                            <option value="">Tous</option>
-                            <option value="NON ASSURE">NON ASSURE</option>
-                            <option value="TARIF MUTUALISTE">TARIF MUTUALISTE</option>
-                            <option value="TARIF ASSURE">TARIF ASSURE</option>
-                          </Form.Select>
-                        </div>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Tab>
-              </Tabs>
-            </div>
-
-            {/* Boutons d'action */}
-            <div className="row mt-4">
-              <div className="col-md-12">
-                <Card className="border-0 bg-gradient-light">
-                  <Card.Body className="p-3">
-                    <div className="d-flex gap-3">
-                      <Button
-                        variant="outline-primary"
-                        className="flex-fill py-2 px-4"
-                        onClick={() => {
-                          // Logique WinDev : ExécuteTraitement(BTN_Affiche_tous,trtClic)
-                          // SELON SEL_AFFICHAGE_ACTE
-                          setEncaissements([]); // TABLE_ESPECE.SupprimeTout()
-
-                          if (modeAffichage === 'famille') {
-                            // CAS 1 - PAR FAMILLE
-                            if (ongletActif === 'parCaissiere') {
-                              // CAS 1 - Onglet caissière
-                              if (modePaiement === 'TOUS LES PAIEMENTS' || modePaiement === '') {
-                                // TOUS_LES_PAIEMENT_CAISSE()
-                                // Ne fait rien de spécial, charge tous les paiements
-                              } else {
-                                // Paiement_par_mode_de_paiement()
-                                // Le filtre de mode paiement est déjà appliqué
-                              }
-                            } else {
-                              // AUTRE CAS - Onglet statutPatient
-                              // TABLE_ESPECE.SupprimeTout() - déjà fait
-                              // Tous_paiement_par_typePatient()
-                              // Le filtre de type patient est déjà appliqué
-                            }
-                          } else {
-                            // CAS 2 - PAR DETAIL
-                            if (ongletActif === 'parCaissiere') {
-                              if (modePaiement === 'TOUS LES PAIEMENTS' || modePaiement === '') {
-                                // TOUS_LES_PAIEMENT_CAISSE_detail()
-                              } else {
-                                // Paiement_par_mode_de_paiement_detail()
-                              }
-                            } else {
-                              // AUTRE CAS - Onglet statutPatient
-                              // TABLE_ESPECE.SupprimeTout() - déjà fait
-                              // Tous_paiement_par_typePatient_detail()
-                            }
-                          }
-
-                          // Recharger les données
-                          setTimeout(() => {
-                            chargerEncaissements();
-                          }, 100);
-                        }}
-                      >
-                        <FaFilter className="me-2" />
-                        Afficher tous
-                      </Button>
-                      <Button
-                        variant="primary"
-                        className="flex-fill py-2 px-4"
-                        onClick={() => chargerEncaissements()}
-                        disabled={loading}
-                      >
-                        {loading ? (
-                          <>
-                            <span className="spinner-border spinner-border-sm me-2" />
-                            Chargement...
-                          </>
-                        ) : (
-                          <>
-                            <FaFilter className="me-2" />
-                            Filtrer par critères
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </Card.Body>
-                </Card>
+              <div className="col-12 col-xl-6 d-flex justify-content-xl-end align-items-end gap-2">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => chargerEncaissements()}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-1" />
+                      Chargement...
+                    </>
+                  ) : (
+                    <>
+                      <FaSyncAlt className="me-1" />
+                      Actualiser
+                    </>
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline-secondary"
+                  onClick={reinitialiserFiltres}
+                  disabled={loading}
+                >
+                  <FaUndo className="me-1" />
+                  Réinitialiser les filtres
+                </Button>
               </div>
             </div>
           </Card.Body>
         </Card>
 
-        {/* Titre dynamique */}
-        <div className="row mb-4">
-          <div className="col-md-12">
-            <Card className="border-0 bg-primary text-white">
-              <Card.Body className="text-center py-3">
-                <h5 className="mb-0 fw-bold">
-                  <FaCalendarAlt className="me-2" />
-                  {getTitre()}
-                </h5>
-              </Card.Body>
-            </Card>
-          </div>
+        {/* Indicateurs */}
+        <div className="d-flex flex-wrap gap-2 mb-3">
+          {carteKpi('Total actes', fmtMontant(totaux.totalActe))}
+          {carteKpi('Part assurance', fmtMontant(totaux.totalAssurance))}
+          {carteKpi('Part patient', fmtMontant(totaux.totalPatient))}
+          {carteKpi('Montant encaissé', fmtMontant(totaux.totalEncaisse),
+            { backgroundColor: 'rgba(25,135,84,0.10)' }, { color: '#146c43' })}
+          {carteKpi('Remises', fmtMontant(totaux.totalRemise))}
+          {carteKpi('Reste à payer', fmtMontant(totaux.totalReste), undefined, { color: '#b02a37' })}
+          {carteKpi('Opérations', encaissements.length)}
         </div>
 
-        {/* Tableau des encaissements */}
-        <Card className="border-0 shadow-sm">
-          <Card.Header className="bg-dark text-white">
-            <h6 className="mb-0">
-              <FaCalendarAlt className="me-2" />
-              Détail des Encaissements
-            </h6>
+        {/* Tableau des encaissements : occupe la hauteur restante, défilement interne */}
+        <Card className="border-0 shadow-sm flex-grow-1 d-flex flex-column" style={{ minHeight: 0 }}>
+          <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
+            <span className="fw-semibold">
+              <FaCalendarAlt className="me-2 text-muted" />
+              {getTitre()}
+            </span>
+            <span
+              className="d-inline-flex rounded-pill px-2 py-1 fw-semibold"
+              style={{ fontSize: '0.75rem', backgroundColor: 'rgba(15,118,110,0.10)', color: '#0f766e' }}
+            >
+              {encaissements.length} opération{encaissements.length > 1 ? 's' : ''}
+            </span>
           </Card.Header>
-          <Card.Body className="p-0">
-            <div className="table-responsive">
-              <Table striped bordered hover className="mb-0">
-                <thead className="table-primary">
-                  <tr>
-                    <th className="text-center">Date</th>
-                    <th className="text-center">Type</th>
-                    <th>Patient</th>
-                    <th>Assurance</th>
-                    <th>Désignation</th>
-                    <th className="text-end">Total Acte</th>
-                    <th className="text-center">Taux</th>
-                    <th className="text-end">Part Assurance</th>
-                    <th className="text-end">Part Patient</th>
-                    <th className="text-end">Montant Encaissé</th>
-                    <th className="text-end">Remise</th>
-                    <th className="text-end">Reste à Payer</th>
-                    <th>Médecin</th>
-                    <th>Caissière</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {encaissements.map((encaissement, index) => (
-                    <tr key={encaissement._id || index}>
-                      <td className="text-center">{formaterDateColonne(encaissement.DateEncaissement)}</td>
-                      <td className="text-center">{encaissement.Type}</td>
-                      <td>{encaissement.Patient}</td>
-                      <td>{encaissement.Assurance}</td>
-                      <td
-                        style={
-                          modeAffichage === 'detail' && encaissement.Type === 'FACTURATION'
-                            ? { whiteSpace: 'pre-line' }
-                            : undefined
-                        }
-                      >
-                        {encaissement.Designation}
-                      </td>
-                      <td className="text-end fw-semibold">{encaissement.Totalacte?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td className="text-center">{encaissement.Taux}%</td>
-                      <td className="text-end">{encaissement.PartAssurance?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td className="text-end">{encaissement.PartPatient?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td className="text-end fw-bold text-success">{encaissement.Montantencaisse?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td className="text-end">{encaissement.REMISE?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td className="text-end text-danger">{encaissement.Restapayer?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                      <td>{encaissement.Medecin}</td>
-                      <td>{encaissement.Caissiere}</td>
+          <Card.Body className="p-0 d-flex flex-column" style={{ minHeight: 0 }}>
+            {loading ? (
+              <div className="text-center py-5">
+                <span className="spinner-border text-primary" />
+                <div className="text-muted small mt-2">Chargement des encaissements…</div>
+              </div>
+            ) : encaissements.length === 0 ? (
+              <div className="text-center py-5 text-muted">
+                <FaCalendarAlt style={{ fontSize: '2rem', opacity: 0.4 }} />
+                <div className="mt-2">Aucun encaissement sur cette période</div>
+              </div>
+            ) : (
+              <div className="table-responsive flex-grow-1" style={{ overflowY: 'auto', minHeight: 320 }}>
+                <Table hover size="sm" className="align-middle mb-0" style={{ fontSize: '0.8rem' }}>
+                  <thead>
+                    <tr>
+                      <th style={THEAD_STYLE} className="text-center">Date</th>
+                      <th style={THEAD_STYLE} className="text-center">Type</th>
+                      <th style={THEAD_STYLE}>Patient</th>
+                      <th style={THEAD_STYLE}>Assurance</th>
+                      <th style={THEAD_STYLE}>Désignation</th>
+                      <th style={THEAD_STYLE} className="text-end">Total Acte</th>
+                      <th style={THEAD_STYLE} className="text-center">Taux</th>
+                      <th style={THEAD_STYLE} className="text-end">Part Assurance</th>
+                      <th style={THEAD_STYLE} className="text-end">Part Patient</th>
+                      <th style={THEAD_STYLE} className="text-end">Montant Encaissé</th>
+                      <th style={THEAD_STYLE} className="text-end">Remise</th>
+                      <th style={THEAD_STYLE} className="text-end">Reste à Payer</th>
+                      <th style={THEAD_STYLE}>Médecin</th>
+                      <th style={THEAD_STYLE}>Caissière</th>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="table-secondary fw-bold">
-                  <tr>
-                    <td colSpan={5} className="text-end">TOTAUX :</td>
-                    <td className="text-end">{totaux.totalActe?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td></td>
-                    <td className="text-end">{totaux.totalAssurance?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td className="text-end">{totaux.totalPatient?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td className="text-end">{totaux.totalEncaisse?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td className="text-end">{totaux.totalRemise?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td className="text-end">{totaux.totalReste?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
-                    <td colSpan={2}></td>
-                  </tr>
-                </tfoot>
-              </Table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {encaissements.map((encaissement, index) => (
+                      <tr key={encaissement._id || index}>
+                        <td className="text-center" style={{ whiteSpace: 'nowrap' }}>{formaterDateColonne(encaissement.DateEncaissement)}</td>
+                        <td className="text-center"><PillType type={encaissement.Type} /></td>
+                        <td style={CELLULE_TROP_PLEIN} title={encaissement.Patient || ''}>{encaissement.Patient}</td>
+                        <td style={CELLULE_TROP_PLEIN} title={encaissement.Assurance || ''}>{encaissement.Assurance}</td>
+                        <td
+                          style={
+                            modeAffichage === 'detail' && encaissement.Type === 'FACTURATION'
+                              ? { whiteSpace: 'pre-line' }
+                              : CELLULE_TROP_PLEIN
+                          }
+                          title={encaissement.Designation || ''}
+                        >
+                          {encaissement.Designation}
+                        </td>
+                        <td className="text-end fw-semibold">{encaissement.Totalacte?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td className="text-center">{encaissement.Taux}%</td>
+                        <td className="text-end">{encaissement.PartAssurance?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td className="text-end">{encaissement.PartPatient?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td className="text-end fw-bold text-success">{encaissement.Montantencaisse?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td className="text-end">{encaissement.REMISE?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td className="text-end text-danger">{encaissement.Restapayer?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                        <td style={CELLULE_TROP_PLEIN} title={encaissement.Medecin || ''}>{encaissement.Medecin}</td>
+                        <td style={CELLULE_TROP_PLEIN} title={encaissement.Caissiere || ''}>{encaissement.Caissiere}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="table-secondary fw-bold">
+                    <tr>
+                      <td colSpan={5} className="text-end">TOTAUX :</td>
+                      <td className="text-end">{totaux.totalActe?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td></td>
+                      <td className="text-end">{totaux.totalAssurance?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-end">{totaux.totalPatient?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-end">{totaux.totalEncaisse?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-end">{totaux.totalRemise?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-end">{totaux.totalReste?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  </tfoot>
+                </Table>
+              </div>
+            )}
           </Card.Body>
         </Card>
-
-        {/* Boutons d'action */}
-        <div className="row mt-4">
-          <div className="col-md-12 text-center">
-            <Card className="border-0 bg-light">
-              <Card.Body className="p-3">
-                <div className="d-flex gap-3 justify-content-center flex-wrap">
-                  <Button variant="outline-secondary" onClick={onHide} className="px-4 py-2">
-                    Fermer
-                  </Button>
-                  <Dropdown>
-                    <Dropdown.Toggle variant="success" className="px-4 py-2">
-                      <FaPrint className="me-2" />
-                      SUIVIE DES ACTIVITES DE LA CAISSE
-                    </Dropdown.Toggle>
-                    <Dropdown.Menu>
-                      <Dropdown.Item onClick={imprimerSuiviActivitesAvecEntete}>
-                        🖨️ Imprimer avec entête
-                      </Dropdown.Item>
-                      <Dropdown.Item onClick={imprimerSuiviActivitesSansEntete}>
-                        📄 Imprimer sans entête
-                      </Dropdown.Item>
-                    </Dropdown.Menu>
-                  </Dropdown>
-                  <Dropdown>
-                    <Dropdown.Toggle variant="primary" className="px-4 py-2">
-                      <FaPrint className="me-2" />
-                      AFFICHER LA FICHE DE SUIVI DE RECETTE
-                    </Dropdown.Toggle>
-                    <Dropdown.Menu>
-                      <Dropdown.Item onClick={imprimerFicheSuiviRecetteAvecEntete}>
-                        🖨️ Imprimer avec entête
-                      </Dropdown.Item>
-                      <Dropdown.Item onClick={imprimerFicheSuiviRecetteSansEntete}>
-                        📄 Imprimer sans entête
-                      </Dropdown.Item>
-                    </Dropdown.Menu>
-                  </Dropdown>
-                  <Dropdown>
-                    <Dropdown.Toggle variant="info" className="px-4 py-2">
-                      <FaLayerGroup className="me-2" />
-                      FICHE SUIVI DE RECETTE PAR TYPE D'ACTE
-                    </Dropdown.Toggle>
-                    <Dropdown.Menu>
-                      <Dropdown.Item onClick={imprimerTypeActeAvecEntete}>
-                        🖨️ Imprimer avec entête
-                      </Dropdown.Item>
-                      <Dropdown.Item onClick={imprimerTypeActeSansEntete}>
-                        📄 Imprimer sans entête
-                      </Dropdown.Item>
-                    </Dropdown.Menu>
-                  </Dropdown>
-                </div>
-              </Card.Body>
-            </Card>
-          </div>
-        </div>
       </Modal.Body>
+
+      <Modal.Footer className="bg-white d-flex justify-content-between">
+        <Button variant="outline-secondary" onClick={onHide} className="px-4">
+          Fermer
+        </Button>
+        <Dropdown drop="up">
+          <Dropdown.Toggle variant="primary" className="px-4">
+            <FaPrint className="me-2" />
+            Imprimer
+          </Dropdown.Toggle>
+          <Dropdown.Menu align="end">
+            <Dropdown.Header>Suivi des activités de la caisse</Dropdown.Header>
+            <Dropdown.Item onClick={imprimerSuiviActivitesAvecEntete}>
+              <FaPrint className="me-2" />
+              Avec en-tête
+            </Dropdown.Item>
+            <Dropdown.Item onClick={imprimerSuiviActivitesSansEntete}>
+              <FaFileAlt className="me-2" />
+              Sans en-tête
+            </Dropdown.Item>
+            <Dropdown.Divider />
+            <Dropdown.Header>Fiche de suivi de recette</Dropdown.Header>
+            <Dropdown.Item onClick={imprimerFicheSuiviRecetteAvecEntete}>
+              <FaPrint className="me-2" />
+              Avec en-tête
+            </Dropdown.Item>
+            <Dropdown.Item onClick={imprimerFicheSuiviRecetteSansEntete}>
+              <FaFileAlt className="me-2" />
+              Sans en-tête
+            </Dropdown.Item>
+            <Dropdown.Divider />
+            <Dropdown.Header>Fiche de suivi de recette par type d'acte</Dropdown.Header>
+            <Dropdown.Item onClick={imprimerTypeActeAvecEntete}>
+              <FaPrint className="me-2" />
+              Avec en-tête
+            </Dropdown.Item>
+            <Dropdown.Item onClick={imprimerTypeActeSansEntete}>
+              <FaFileAlt className="me-2" />
+              Sans en-tête
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown>
+      </Modal.Footer>
     </Modal>
   );
 };

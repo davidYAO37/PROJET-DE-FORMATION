@@ -364,7 +364,12 @@ const printFactureConsultationPatient = forwardRef<HTMLDivElement, PrintFactureC
                             </div>
                             <div style={{ marginBottom: '6px' }}>
                                 <strong>Montant à Payer:</strong> {(consultation.montantapayer || 0).toLocaleString()} FCFA
-                            </div>   
+                            </div>
+                            {(consultation.reduction || 0) > 0 && (
+                                <div style={{ marginBottom: '6px' }}>
+                                    <strong>Remise:</strong> -{(consultation.reduction || 0).toLocaleString()} FCFA{consultation.MotifRemise ? ` (${consultation.MotifRemise})` : ' (Remise consultation)'}
+                                </div>
+                            )}
                             <div style={{ marginBottom: '6px' }}>
                                 <strong>Montant Payé:</strong> {(consultation.Montantencaisse || 0).toLocaleString()} FCFA
                             </div>    

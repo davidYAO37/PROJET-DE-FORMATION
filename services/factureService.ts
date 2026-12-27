@@ -50,7 +50,10 @@ export const getDetailConsultation = async (connection: mongoose.Connection, Par
             DateFacturation: consultation.DateFacturation,
             Modepaiement: consultation.Modepaiement,
             SOCIETE_PATIENT: consultation.SOCIETE_PATIENT,
-            Caissiere: consultation.Caissiere
+            Caissiere: consultation.Caissiere,
+            actesSupplementaires: consultation.actesSupplementaires || [],
+            reduction: consultation.reduction || 0,
+            MotifRemise: consultation.MotifRemise || ''
         },
         patient: patient
     };
@@ -185,22 +188,28 @@ export const getDetailPharmacie = async (connection: mongoose.Connection, ParamC
         _id: consultation.IdPatient
     });
 
-    // Trouver une prescription liée au code visiteur
-    const prescription = await Prescription.findOne({
+    // Toutes les ordonnances du passage : un même code prestation peut en
+    // recevoir plusieurs (un seul N° par passage).
+    const prescriptions = await Prescription.find({
         CodePrestation: ParamCode_consultation
     });
+    const prescriptionParId = new Map<string, any>(
+        prescriptions.map((p: any) => [p._id.toString(), p])
+    );
 
     let medicaments: any[] = [];
-    
+
     // Si pas de prescription, retourner un tableau vide (pas d'erreur)
-    if (prescription) {
-        // Récupérer tous les PatientPrescription avec StatuPrescriptionMedecin: 3 liés à cette prescription
+    if (prescriptions.length > 0) {
+        // Récupérer tous les PatientPrescription avec StatuPrescriptionMedecin: 3 liés à ces prescriptions
         const lignesPatientPrescription = await PatientPrescription.find({
-            IDPRESCRIPTION: prescription._id.toString(),
+            IDPRESCRIPTION: { $in: prescriptions.map((p: any) => p._id.toString()) },
             StatutPrescriptionMedecin: 3
         });
 
         for (const ligne of lignesPatientPrescription) {
+            const prescription = prescriptionParId.get(String(ligne.IDPRESCRIPTION));
+            if (!prescription) continue;
             // Utiliser les champs exacts de la requête SQL
             const QtéP = Number(ligne.QteP) || 1;
             const prixunitaire = Number(ligne.prixUnitaire) || 0;

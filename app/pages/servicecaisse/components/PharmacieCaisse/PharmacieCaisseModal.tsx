@@ -115,6 +115,8 @@ export default function PharmacieCaisseModal({
     resteAPayer: 0,
     remise: 0,
   });
+  // Accord global de l'assurance à répartir (incrémenté à chaque application)
+  const [accordApplique, setAccordApplique] = useState<{ montant: number; seq: number } | undefined>(undefined);
   const [consultationTrouvee, setConsultationTrouvee] = useState(false); // État pour savoir si une consultation est trouvée
 
   // États pour le paiement
@@ -343,7 +345,9 @@ export default function PharmacieCaisseModal({
     prixUnitaire: Math.round(Number(pp.prixUnitaire) || 0),
     total: Math.round(Number(pp.prixTotal) || 0),
     paye: false,
-    refuse: pp.exclusionActe === "Refuser" || pp.ExclusionActae === "Refuser",
+    refuse: ["Refuser", "OUI"].includes(pp.exclusionActe) || ["Refuser", "OUI"].includes(pp.ExclusionActae),
+    partielle: pp.exclusionActe === "Partielle",
+    dejaPaye: pp.actePayeCaisse === "Payé",
     partAssurance: Math.round(Number(pp.partAssurance) || 0),
     partAssure: Math.round(Number(pp.partAssure) || 0),
     DATE: new Date().toISOString().split('T')[0],
@@ -409,7 +413,9 @@ export default function PharmacieCaisseModal({
             prixUnitaire: Math.round(Number(pp.prixUnitaire) || 0),
             total: Math.round(Number(pp.prixTotal) || 0),
             paye: pp.actePayeCaisse === "Payé" || false,
-            refuse: pp.exclusionActe === "Refuser" || pp.ExclusionActae === "Refuser",
+            refuse: ["Refuser", "OUI"].includes(pp.exclusionActe) || ["Refuser", "OUI"].includes(pp.ExclusionActae),
+            partielle: pp.exclusionActe === "Partielle",
+            dejaPaye: pp.actePayeCaisse === "Payé",
             partAssurance: Math.round(Number(pp.partAssurance) || 0),
             partAssure: Math.round(Number(pp.partAssure) || 0),
             DATE: pp.DatePres ? (typeof pp.DatePres === 'string' ? pp.DatePres : new Date(pp.DatePres).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0],
@@ -454,6 +460,7 @@ export default function PharmacieCaisseModal({
       resteAPayer: 0,
       remise: 0
     });
+    setAccordApplique(undefined);
     setResetKey(prev => prev + 1);
   }, []);
 
@@ -537,7 +544,9 @@ export default function PharmacieCaisseModal({
       prixUnitaire: Math.round(Number(pp.prixUnitaire) || 0),
       total: Math.round(Number(pp.prixTotal) || 0),
       paye: pp.actePayeCaisse === "Payé" || false,
-      refuse: pp.exclusionActe === "Refuser" || pp.ExclusionActae === "Refuser",
+      refuse: ["Refuser", "OUI"].includes(pp.exclusionActe) || ["Refuser", "OUI"].includes(pp.ExclusionActae),
+      partielle: pp.exclusionActe === "Partielle",
+      dejaPaye: pp.actePayeCaisse === "Payé",
       partAssurance: Math.round(Number(pp.partAssurance) || 0),
       partAssure: Math.round(Number(pp.partAssure) || 0),
       DATE: new Date().toISOString().split('T')[0], // Toujours la date du jour par défaut
@@ -596,7 +605,6 @@ export default function PharmacieCaisseModal({
     const now = new Date();
 
     const toTimeHHMMSS = (d: Date) => d.toTimeString().slice(0, 8);
-    const toYMD = (d: Date) => d.toISOString().split("T")[0];
 
     const fetchJson = async <T,>(url: string, init?: RequestInit): Promise<T> => {
       const res = await fetch(url, init);
@@ -691,7 +699,7 @@ export default function PharmacieCaisseModal({
     let prescriptionPayload: any = {
       StatuPrescriptionMedecin: 3,
       FacturéPar: gsUtilisateur,
-      Payele: toYMD(now),
+      Payele: now.toISOString(),
       Heure: toTimeHHMMSS(now),
       Payéoupas: true,
       PatientP: patient.Nom || "",
@@ -699,11 +707,15 @@ export default function PharmacieCaisseModal({
       Numcarte: consultation.NumBon || "",
       NumBon: consultation.NumBon || "",
       Designation: "PHARMACIE",
-      DatePres: consultation.DatePres || toYMD(now),
+      DatePres: consultation.DatePres || now,
       Rclinique: "",
       Montanttotal: Math.round(totaux.montantTotal || 0),
       PartAssuranceP: Math.round(totaux.partAssurance || 0),
       Partassure: Math.round(totaux.partAssure || 0),
+      // Accord partiel : montant réellement accordé quand des parts ont été saisies manuellement
+      MontantAccordeAssurance: (accordApplique !== undefined || (lignesMedicaments || []).some(l => l.partielle))
+        ? Math.round(totaux.partAssurance || 0)
+        : undefined,
       MontantRecu: Math.round(montantEncaisseFinal || 0),
       Assurance: consultation.assurance || "",
       Taux: consultation.tauxAssurance || 0,
@@ -754,8 +766,8 @@ export default function PharmacieCaisseModal({
       IDPRESCRIPTION: prescriptionId,
       StatuPrescriptionMedecin: 3,
       FacturéPar: gsUtilisateur,
-      DateModif: toYMD(now),
-      DateFacturation: toYMD(now),
+      DateModif: now,
+      DateFacturation: now,
       Heure_Facturation: toTimeHHMMSS(now),
       Payéoupas: true,
       PatientP: patient.Nom + " " + patient.Prenoms || "",
@@ -770,7 +782,7 @@ export default function PharmacieCaisseModal({
       // Champs supplémentaires selon la logique WLangage
       CodePrestation: codePrestation,
       NomMed: consultation.Medecin || "",
-      DatePres: consultation.DatePres || toYMD(now),
+      DatePres: consultation.DatePres || now,
       SaisiPar: gsUtilisateur,
       Rclinique: "",
       Montanttotal: Math.round(totaux.montantTotal || 0),
@@ -781,6 +793,9 @@ export default function PharmacieCaisseModal({
       TotalapayerPatient: totalAPayerPatient,
       PartAssuranceP: Math.round(totaux.partAssurance || 0),
       Partassure: Math.round(totaux.partAssure || 0),
+      PartAssuranceAccordee: (accordApplique !== undefined || (lignesMedicaments || []).some(l => l.partielle))
+        ? Math.round(totaux.partAssurance || 0)
+        : undefined,
       Taux: consultation.tauxAssurance || 0,
       Assurance: consultation.assurance || "",
       IDASSURANCE: consultation.IDASSURANCE || "",
@@ -819,7 +834,7 @@ export default function PharmacieCaisseModal({
 
     for (const ligne of lignesValides) {
       const lineDate = ligne.DATE ? new Date(ligne.DATE) : now;
-      const exclusionActe = ligne.refuse ? "Refuser" : "Accepter";
+      const exclusionActe = ligne.refuse ? "Refuser" : ligne.partielle ? "Partielle" : "Accepter";
 
       const commonPayload: any = {
         IDPRESCRIPTION: prescriptionId,
@@ -944,7 +959,7 @@ export default function PharmacieCaisseModal({
     }
 
     return { facturationId, prescriptionId };
-  }, [currentUser, prescription, patient, consultation, totaux, montantEncaisse, formData.MotifRemise, modePaiement, codePrestation, lignesMedicaments, modeSimple]);
+  }, [currentUser, prescription, patient, consultation, totaux, montantEncaisse, formData.MotifRemise, modePaiement, codePrestation, lignesMedicaments, modeSimple, accordApplique]);
 
   const handleValiderPaiement = useCallback(async (): Promise<{ success: boolean; message?: string }> => {
     if (!codePrestation) {
@@ -992,6 +1007,7 @@ export default function PharmacieCaisseModal({
       resteAPayer: 0,
       remise: 0,
     });
+    setAccordApplique(undefined);
     setErrorMessage(null);
     onHide();
   }, [onHide]);
@@ -1085,6 +1101,7 @@ export default function PharmacieCaisseModal({
                         presetLines={presetLines}
                         externalResetKey={resetKey}
                         modeSimple={modeSimple}
+                        accordAppliquer={accordApplique}
                       />
                     </div>
                   </Card.Body>
@@ -1102,6 +1119,7 @@ export default function PharmacieCaisseModal({
                   setMontantEncaisse={handleMontantEncaisseChange}
                   totaux={totaux}
                   patientId={consultation.IdPatient || consultation.patientId || patient._id || ""}
+                  onAccord={(montant) => setAccordApplique(prev => ({ montant, seq: (prev?.seq || 0) + 1 }))}
                 />
 
                 {/* Bouton de validation */}

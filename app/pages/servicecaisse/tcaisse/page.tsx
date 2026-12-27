@@ -1,11 +1,11 @@
 // app/page.tsx
 'use client';
 
-import { Card, Row, Col, Button, Badge } from 'react-bootstrap';
+import { Card, Row, Col, Button } from 'react-bootstrap';
 import { FaUserCheck, FaFlask, FaFileInvoice, FaClock, FaSignOutAlt } from 'react-icons/fa';
 import Page from '../patientcaisse/page';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, CSSProperties } from 'react';
 import LicenceModuleGuard from "@/components/licence/LicenceModuleGuard";
 import SessionCaisseWidget from '@/components/sessionCaisse/SessionCaisseWidget';
 
@@ -116,15 +116,19 @@ export default function Caisse() {
       transform: translateY(-5px) !important;
       box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important;
     }
-    .badge {
-      font-size: 1.5rem !important;
-      padding: 0.75rem 1.5rem !important;
-      border-radius: 2rem !important;
-      margin: 0 1rem !important;
-      min-width: 80px !important;
-      text-align: center !important;
-    }
   `;
+
+  const compteurStyle: CSSProperties = {
+    display: 'inline-block',
+    fontSize: '1.5rem',
+    fontWeight: 700,
+    padding: '0.5rem 1.75rem',
+    borderRadius: '2rem',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    color: '#1e293b',
+    minWidth: 80,
+    textAlign: 'center',
+  };
 
  const handleLogout = () => {
     localStorage.removeItem('profil');
@@ -168,9 +172,7 @@ export default function Caisse() {
                 </div>
                 <Card.Title className="text-white mb-2">Consultations <br /> à facturer</Card.Title>
                 <div>
-                  <Badge bg="light" text="dark" className="fs-6">
-                    {consultations.length}
-                  </Badge>
+                  <span style={compteurStyle}>{consultations.length}</span>
                 </div>
               </Card.Body>
             </Card>
@@ -187,9 +189,7 @@ export default function Caisse() {
                 </div>
                 <Card.Title className="text-white mb-2">Examens-Pharmacies et Autres  à facturer</Card.Title>
                 <div>
-                  <Badge bg="light" text="dark" className="fs-6">
-                    {prestations.length + prescriptions.length}
-                  </Badge>
+                  <span style={compteurStyle}>{prestations.length + prescriptions.length}</span>
                 </div>
               </Card.Body>
             </Card>
@@ -206,9 +206,7 @@ export default function Caisse() {
                 </div>
                 <Card.Title className="text-white mb-2">Factures à solder</Card.Title>
                 <div>
-                  <Badge bg="light" text="dark" className="fs-6">
-                    {facturesNonSoldées.length}
-                  </Badge>
+                  <span style={compteurStyle}>{facturesNonSoldées.length}</span>
                 </div>
                 
               </Card.Body>

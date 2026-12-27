@@ -44,30 +44,36 @@ export async function GET(req: NextRequest) {
             _id: consultation.IdPatient
         });
 
-        // Trouver une prescription liée au code visiteur
-        const prescription = await Prescription.findOne({
+        // Toutes les ordonnances du passage : un même code prestation peut en
+        // recevoir plusieurs (un seul N° par passage).
+        const prescriptions = await Prescription.find({
             CodePrestation: ParamCODEcONSULTATION
         });
 
-        if (!prescription) {
+        if (prescriptions.length === 0) {
             return NextResponse.json(
                 { error: 'Prescription non trouvée' },
                 { status: 404 }
             );
         }
+        const prescriptionParId = new Map<string, any>(
+            prescriptions.map((p: any) => [p._id.toString(), p])
+        );
 
-        // Récupérer tous les PatientPrescription avec StatuPrescriptionMedecin: 3 liés à cette prescription
+        // Récupérer tous les PatientPrescription avec StatuPrescriptionMedecin: 3 liés à ces prescriptions
         const lignesPatientPrescription = await PatientPrescription.find({
-            IDPRESCRIPTION: prescription._id.toString(),
+            IDPRESCRIPTION: { $in: prescriptions.map((p: any) => p._id.toString()) },
             StatutPrescriptionMedecin: 3
         });
 
         // Construire les données de pharmacie selon la structure exacte de la requête SQL
         const medicaments = [];
-        
+
         for (const ligne of lignesPatientPrescription) {
-            // Utiliser la prescription trouvée
-            
+            // Utiliser la prescription de la ligne
+            const prescription = prescriptionParId.get(String(ligne.IDPRESCRIPTION));
+            if (!prescription) continue;
+
             // Utiliser les champs exacts de la requête SQL
             const QtéP = Number(ligne.QteP) || 1;
             const prixunitaire = Number(ligne.prixUnitaire) || 0;
@@ -131,6 +137,7 @@ export async function GET(req: NextRequest) {
                 DateConsultation: consultation.Date_consulation,
                 assurance: consultation.assurance || '',
                 Code_consultation: consultation.CodePrestation,
+                Code_dossier: consultation.Code_dossier,
                 Prix_consultation: consultation.PrixClinique || 0,
                 montantapayer: consultation.montantapayer || 0,
                 souscripteur: consultation.SOCIETE_PATIENT,

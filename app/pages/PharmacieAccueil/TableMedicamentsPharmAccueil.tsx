@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert } from "react-bootstrap";
 
 import { fetchMedicamentsEnStock, searchMedicaments } from "@/components/MedicamentSearchSelect";
+import { repartirAccordProrata } from "@/lib/accordAssurance";
 // Type pour un médicament
 export interface IMedicament {
   _id: string;
@@ -244,9 +245,11 @@ type Props = {
   remise?: number;
   presetLines?: ILigneMedicament[]; // Lignes pré-remplies depuis patientprescription
   externalResetKey?: number; // Clé pour réinitialiser les lignes
+  /** Accord global de l'assurance à répartir au prorata (déclenché quand `seq` change). */
+  accordAppliquer?: { montant: number; seq: number };
 };
 
-export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0 }: Props) {
+export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0, accordAppliquer }: Props) {
   const [lignes, setLignes] = useState<ILigneMedicament[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentUser] = useState("Utilisateur"); // Simuler gsUtilisateur
@@ -272,6 +275,25 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
       setLignes([]);
     }
   }, [presetLines, externalResetKey]);
+
+  // Accord global de l'assurance : réparti au prorata sur les lignes
+  // couvertes (hors exclusions et lignes verrouillées déjà facturées).
+  const accordSeqRef = useRef(0);
+  useEffect(() => {
+    if (!accordAppliquer || accordAppliquer.seq === accordSeqRef.current) return;
+    accordSeqRef.current = accordAppliquer.seq;
+    setLignes(prev => {
+      const eligibles = prev.filter(l => l.Exclus !== "OUI" && l.Exclus !== "Refuser" && l.StatuPrescriptionMedecin !== 3);
+      const parts = repartirAccordProrata(accordAppliquer.montant, eligibles.map(l => l.quantite * l.prixUnitaire));
+      const partsParId = new Map(eligibles.map((l, i) => [l.id, parts[i]]));
+      return prev.map(l => {
+        const part = partsParId.get(l.id);
+        if (part === undefined) return l;
+        const prixTotal = toInt(l.quantite * l.prixUnitaire);
+        return { ...l, Exclus: "Partielle", partAssurance: part, partAssure: toInt(prixTotal - part) };
+      });
+    });
+  }, [accordAppliquer]);
 
   // Charger les médicaments en stock au montage du composant (uniquement ceux qui ont du stock)
   useEffect(() => {
@@ -299,12 +321,16 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
       const prixTotal = toInt(ligne.quantite * ligne.prixUnitaire);
       ligne.total = prixTotal;
 
-      // Accepter ou Refuser
+      // Accepter, Refuser ou prise en charge partielle
       // SI TABLE_PARTIENT_PRESCRIPTION.COL_Exclus="NON" ALORS
       if (ligne.Exclus === "NON") {
         // TABLE_PARTIENT_PRESCRIPTION.COL_PartAssurance=(TABLE_PARTIENT_PRESCRIPTION.COL_PrixTotal*SAI_Taux_Assurance)/100
         ligne.partAssurance = toInt((prixTotal * tauxAssurance) / 100);
         // TABLE_PARTIENT_PRESCRIPTION.COL_PartAssure=TABLE_PARTIENT_PRESCRIPTION.COL_PrixTotal-TABLE_PARTIENT_PRESCRIPTION.COL_PartAssurance
+        ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
+      } else if (ligne.Exclus === "Partielle") {
+        // Part accordée saisie manuellement : bornée au prix total de la ligne
+        ligne.partAssurance = Math.min(Math.max(0, toInt(ligne.partAssurance)), prixTotal);
         ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
       } else {
         // SINON
@@ -339,8 +365,11 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
       // SINON
       // SAI_Montanttotal=MONTOTAL-SAI_REMISE
       SAI_Montanttotal = toInt(MONTOTAL - remise);
+      // Avec des parts accordées manuellement, on conserve leur somme
+      // (la formule au taux écraserait l'accord partiel de l'assurance).
+      const aPartAccordee = lignes.some(l => l.Exclus === "Partielle");
       // SAI_PartAssuranceP=(SAI_Montanttotal*SAI_Taux_Assurance)/100
-      SAI_PartAssuranceP = toInt((SAI_Montanttotal * tauxAssurance) / 100);
+      SAI_PartAssuranceP = aPartAccordee ? toInt(moToassurance) : toInt((SAI_Montanttotal * tauxAssurance) / 100);
       // SAI_Partassuré=SAI_Montanttotal-SAI_PartAssuranceP
       SAI_Partassuré = toInt(SAI_Montanttotal - SAI_PartAssuranceP);
     }
@@ -428,11 +457,15 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
     const ligne = lignes.find(l => l.id === id);
     if (ligne) {
       const newTotal = toInt(quantite * ligne.prixUnitaire);
+      // Ligne « Partielle » : la part accordée est un montant fixe, conservée et bornée au nouveau total
+      const part = ligne.Exclus === "Partielle"
+        ? Math.min(toInt(ligne.partAssurance), newTotal)
+        : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
       updateLigne(id, {
         quantite,
         total: newTotal,
-        partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-        partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+        partAssurance: part,
+        partAssure: toInt(newTotal - part)
       });
       // Facture_Pharmacie() - Recalculer les totaux
       calculerTotaux();
@@ -448,11 +481,14 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
     if (!ligne) return;
     const prixUnitaire = toInt(Number(valeur.replace(/\D/g, "")) || 0);
     const newTotal = toInt(ligne.quantite * prixUnitaire);
+    const part = ligne.Exclus === "Partielle"
+      ? Math.min(toInt(ligne.partAssurance), newTotal)
+      : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
     updateLigne(id, {
       prixUnitaire,
       total: newTotal,
-      partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-      partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+      partAssurance: part,
+      partAssure: toInt(newTotal - part)
     });
     setPrixModifies(prev => new Set(prev).add(id));
     calculerTotaux();
@@ -564,14 +600,16 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
           <thead className="table-light" style={{ position: "sticky", top: 0, zIndex: 2 }}>
 
             <tr>
-              <th style={{ width: '5%' }}>#</th>
-              <th style={{ width: '15%' }}>Date</th>
-              <th style={{ width: '35%' }}>Médicament</th>
-              <th style={{ width: '10%' }}>Qté</th>
-              <th style={{ width: '15%' }}>P.U (FCFA)</th>
-              <th style={{ width: '20%' }}>Posologie</th>
+              <th style={{ width: '3%' }}>#</th>
+              <th style={{ width: '10%' }}>Date</th>
+              <th style={{ width: '26%' }}>Médicament</th>
+              <th style={{ width: '16%' }}>Posologie</th>
+              <th style={{ width: '7%' }}>Qté</th>
+              <th style={{ width: '10%' }}>P.U (FCFA)</th>
+              <th style={{ width: '10%' }}>Total (FCFA)</th>
               <th style={{ width: '10%' }}>Exclusion</th>
-              <th style={{ width: '5%' }}></th>
+              <th style={{ width: '10%' }}>Part assur.</th>
+              <th style={{ width: '4%' }}></th>
             </tr>
           </thead>
           <tbody>
@@ -604,6 +642,17 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
                   </td>
                   <td>
                     <Form.Control
+                      type="text"
+                      value={ligne.posologie || ""}
+                      onChange={(e) => updateLigne(ligne.id, { posologie: e.target.value })}
+                      placeholder="Posologie"
+                      size="sm"
+                      disabled={isLigneLocked}
+                      title={isLigneLocked ? "Ligne verrouillée - statut prescription = 3" : ""}
+                    />
+                  </td>
+                  <td>
+                    <Form.Control
                       type="number"
                       min="1"
                       value={ligne.quantite || 1}
@@ -628,28 +677,46 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
                       aria-label={`Prix unitaire de ${ligne.designation || "la ligne"}`}
                     />
                   </td>
-                  <td>
-                    <Form.Control
-                      type="text"
-                      value={ligne.posologie || ""}
-                      onChange={(e) => updateLigne(ligne.id, { posologie: e.target.value })}
-                      placeholder="Posologie"
-                      size="sm"
-                      disabled={isLigneLocked}
-                      title={isLigneLocked ? "Ligne verrouillée - statut prescription = 3" : ""}
-                    />
-                  </td>
+                  <td className="text-end fw-bold">{toInt(ligne.total).toLocaleString()}</td>
                   <td className="text-center">
                     <Form.Select
                       value={ligne.Exclus || "NON"}
-                      onChange={(e) => updateLigne(ligne.id, { Exclus: e.target.value })}
+                      onChange={(e) => {
+                        const valeur = e.target.value;
+                        if (valeur === "Partielle" && ligne.Exclus !== "Partielle") {
+                          // Initialise la part accordée avec la valeur au taux
+                          const prixTotal = toInt(ligne.quantite * ligne.prixUnitaire);
+                          const part = toInt((prixTotal * tauxAssurance) / 100);
+                          updateLigne(ligne.id, { Exclus: valeur, partAssurance: part, partAssure: toInt(prixTotal - part) });
+                        } else {
+                          updateLigne(ligne.id, { Exclus: valeur });
+                        }
+                      }}
                       size="sm"
                       disabled={isLigneLocked}
-                      title={isLigneLocked ? "Ligne verrouillée - statut prescription = 3" : ""}
+                      title={isLigneLocked ? "Ligne verrouillée - statut prescription = 3" : "NON = prise en charge au taux · Partielle = montant accordé saisi · OUI = exclue"}
                     >
                       <option value="NON">NON</option>
+                      <option value="Partielle">Partielle</option>
                       <option value="OUI">OUI</option>
                     </Form.Select>
+                  </td>
+                  <td>
+                    <Form.Control
+                      type="number"
+                      min={0}
+                      max={toInt(ligne.quantite * ligne.prixUnitaire)}
+                      value={Math.round(ligne.partAssurance || 0)}
+                      onChange={(e) => {
+                        const prixTotal = toInt(ligne.quantite * ligne.prixUnitaire);
+                        const accord = Math.min(Math.max(0, toInt(Number(e.target.value))), prixTotal);
+                        updateLigne(ligne.id, { partAssurance: accord, partAssure: toInt(prixTotal - accord) });
+                      }}
+                      size="sm"
+                      className="text-end"
+                      disabled={isLigneLocked || ligne.Exclus !== "Partielle"}
+                      title={ligne.Exclus === "Partielle" ? "Montant accordé par l'assurance pour cette ligne" : "Passer l'exclusion sur « Partielle » pour saisir un montant accordé"}
+                    />
                   </td>
                   <td className="text-center">
                     {!isLigneLocked ? (
@@ -676,7 +743,7 @@ export default function TableMedicamentsPharmAccueil({ onLignesChange, tauxAssur
             })}
             {lignes.length === 0 && (
               <tr>
-                <td colSpan={8} className="text-center text-muted py-3">
+                <td colSpan={10} className="text-center text-muted py-3">
                   Aucun médicament ajouté. Cliquez sur "Ajouter un médicament" pour commencer.
                 </td>
               </tr>

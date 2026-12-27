@@ -122,6 +122,7 @@ export async function GET(req: NextRequest) {
                 DateConsultation: consultation.Date_consulation,
                 ASSURANCE: consultation.assurance || '',
                 Code_consultation: consultation.CodePrestation,
+                Code_dossier: consultation.Code_dossier,
                 Prix_consultation: consultation.PrixClinique || 0,
                 montantapayer: consultation.montantapayer || 0,
                 Souscripteur:consultation.SOCIETE_PATIENT,

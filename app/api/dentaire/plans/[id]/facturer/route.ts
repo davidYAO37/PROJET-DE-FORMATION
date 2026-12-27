@@ -10,6 +10,7 @@ import { IActeClinique } from "@/models/acteclinique";
 import { IExamenHospitalisation } from "@/models/examenHospit";
 import { ILignePrestation } from "@/models/lignePrestation";
 import { accesDentaireRefuse, ROLES_DENTAIRE_GESTION } from "@/lib/dentaire";
+import { champsForcage, lireForcage, messagePassageEnCours, passagePayload, trouverPassageEnCours } from "@/lib/passagePatient";
 
 const estId = (v: unknown): v is string =>
   typeof v === "string" && mongoose.Types.ObjectId.isValid(v);
@@ -123,6 +124,21 @@ export async function POST(
     }
     const medecin = hasInternalMedecin ? await Medecin.findById(body.selectedMedecin).lean<any>() : null;
 
+    // Un seul N° prestation par passage : tant qu'un passage est ouvert, la
+    // création d'une nouvelle consultation est refusée sauf forçage motivé.
+    const forcage = lireForcage(body);
+    if (forcage.erreur) {
+      return NextResponse.json({ message: forcage.erreur }, { status: 400 });
+    }
+    const passage = await trouverPassageEnCours(context.connection, context, plan.IdPatient);
+    if (passage && !forcage.force) {
+      const message = messagePassageEnCours(passage);
+      return NextResponse.json(
+        { message, error: message, code: "PASSAGE_EN_COURS", passage: passagePayload(passage) },
+        { status: 409 }
+      );
+    }
+
     const montantClinique = toInt(body?.montantClinique) || toInt(acte.prixClinique);
     const nouvelle = new Consultation({
       designationC: acte.designationacte,
@@ -162,6 +178,7 @@ export async function POST(
       MedecinExterne: !medecin && !!medecinExterne,
 
       Sexe: patient?.sexe || "",
+      ...champsForcage(forcage, passage, body?.Recupar || context.user.email || context.user.userId),
       statutPrescriptionMedecin: 2,
       AttenteAccueil: 0,
       attenteMedecin: 0,

@@ -275,7 +275,7 @@ export default function InfoPatient({
             setPatient(patientData);
             setConsultation({
                 ...consultationData,
-                DatePres: new Date().toISOString().split('T')[0] // Date système
+                DatePres: new Date().toISOString() // Date système
             });
             setPrescription(prescriptionData);
 

@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       StatutPaiement: "En cours de Paiement",
       StatuPrescriptionMedecin: 2,
       Payéoupas: false,
-      Payele: maintenant,
+      Payele: maintenant.toISOString(),
       Heure: maintenant.toTimeString().split(" ")[0],
       TotalapayerPatient: montantTotal,
       Caissiere: nomServeur,

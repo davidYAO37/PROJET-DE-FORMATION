@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
 import { fetchMedicamentsEnStock, fetchMedicamentsByIds, fetchStocksParMedicament, searchMedicaments } from "@/components/MedicamentSearchSelect";
+import { repartirAccordProrata } from "@/lib/accordAssurance";
 
 // Type pour un médicament
 export interface IMedicament {
@@ -45,6 +46,10 @@ export interface ILigneMedicament {
   modeVente?: "DETAIL" | "BOITE";
   /** Ligne intégrée malgré un stock insuffisant : le stock deviendra négatif à l'encaissement. */
   stockInsuffisant?: boolean;
+  /** Part d'assurance saisie manuellement (accord partiel) : n'est pas recalculée au taux. */
+  partielle?: boolean;
+  /** Ligne déjà encaissée en base (paiement partiel antérieur) : montants figés. */
+  dejaPaye?: boolean;
 }
 
 // Fonction pour déterminer le statut du stock
@@ -298,9 +303,11 @@ type Props = {
   remise?: number;
   /** Mode tenant « simple » : recherche serveur dans tout le catalogue (stock + hors stock), aucun contrôle de stock. */
   modeSimple?: boolean;
+  /** Accord global de l'assurance à répartir au prorata (déclenché quand `seq` change). */
+  accordAppliquer?: { montant: number; seq: number };
 };
 
-export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0, modeSimple = false }: Props) {
+export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, onTotauxChange, remise = 0, presetLines, externalResetKey = 0, modeSimple = false, accordAppliquer }: Props) {
   const [lignes, setLignes] = useState<ILigneMedicament[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentUser] = useState(""); // dans le localStorage
@@ -345,6 +352,25 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     }
   }, [modeSimple, presetLines]);
 
+  // Accord global de l'assurance : réparti au prorata sur les lignes
+  // couvertes (hors lignes refusées et hors lignes déjà encaissées en base).
+  const accordSeqRef = useRef(0);
+  useEffect(() => {
+    if (!accordAppliquer || accordAppliquer.seq === accordSeqRef.current) return;
+    accordSeqRef.current = accordAppliquer.seq;
+    setLignes(prev => {
+      const eligibles = prev.filter(l => !l.refuse && !l.dejaPaye);
+      const parts = repartirAccordProrata(accordAppliquer.montant, eligibles.map(l => l.quantite * l.prixUnitaire));
+      const partsParId = new Map(eligibles.map((l, i) => [l.id, parts[i]]));
+      return prev.map(l => {
+        const part = partsParId.get(l.id);
+        if (part === undefined) return l;
+        const prixTotal = toInt(l.quantite * l.prixUnitaire);
+        return { ...l, partielle: true, partAssurance: part, partAssure: toInt(prixTotal - part) };
+      });
+    });
+  }, [accordAppliquer]);
+
   // Fonction de calcul des totaux selon la logique WLangage
   const calculerTotaux = useCallback(() => {
     let montantTotal = 0;
@@ -358,10 +384,16 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
 
       // SI COL_Refusé="" ALORS
       if (!ligne.refuse) {
-        // COL_PartAssurance = (COL_PrixTotal * SAI_Taux_Assur) / 100
-        ligne.partAssurance = toInt((prixTotal * tauxAssurance) / 100);
-        // COL_PartAssure = COL_PrixTotal - COL_PartAssurance
-        ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
+        if (ligne.partielle) {
+          // Part accordée saisie manuellement : bornée au prix total de la ligne
+          ligne.partAssurance = Math.min(Math.max(0, toInt(ligne.partAssurance)), prixTotal);
+          ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
+        } else {
+          // COL_PartAssurance = (COL_PrixTotal * SAI_Taux_Assur) / 100
+          ligne.partAssurance = toInt((prixTotal * tauxAssurance) / 100);
+          // COL_PartAssure = COL_PrixTotal - COL_PartAssurance
+          ligne.partAssure = toInt(prixTotal - ligne.partAssurance);
+        }
       } else {
         // SINON
         ligne.partAssurance = 0;
@@ -503,12 +535,15 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
         }
       }
       const newTotal = toInt(quantite * ligne.prixUnitaire);
+      // Ligne « Partielle » : la part accordée est un montant fixe, conservée et bornée au nouveau total
+      const part = ligne.partielle
+        ? Math.min(toInt(ligne.partAssurance), newTotal)
+        : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
       updateLigne(id, {
         quantite,
         total: newTotal,
-        // Recalculer les parts assurance/patient
-        partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-        partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+        partAssurance: part,
+        partAssure: toInt(newTotal - part)
       });
       // Recalculer les totaux généraux
       setTimeout(() => calculerTotaux(), 0);
@@ -526,13 +561,16 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
         ? Math.max(1, Math.ceil(ligne.quantite / qteParCond))
         : (mode === "DETAIL" && ligne.modeVente === "BOITE" ? Math.max(1, ligne.quantite * qteParCond) : ligne.quantite);
       const newTotal = toInt(newQuantite * prix);
+      const part = ligne.partielle
+        ? Math.min(toInt(ligne.partAssurance), newTotal)
+        : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
       updateLigne(id, {
         modeVente: mode,
         prixUnitaire: prix,
         quantite: newQuantite,
         total: newTotal,
-        partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-        partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+        partAssurance: part,
+        partAssure: toInt(newTotal - part)
       });
       setTimeout(() => calculerTotaux(), 0);
     }
@@ -547,11 +585,14 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
     if (!ligne) return;
     const prixUnitaire = toInt(Number(valeur.replace(/\D/g, "")) || 0);
     const newTotal = toInt(ligne.quantite * prixUnitaire);
+    const part = ligne.partielle
+      ? Math.min(toInt(ligne.partAssurance), newTotal)
+      : (!ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0);
     updateLigne(id, {
       prixUnitaire,
       total: newTotal,
-      partAssurance: !ligne.refuse ? toInt((newTotal * tauxAssurance) / 100) : 0,
-      partAssure: !ligne.refuse ? toInt(newTotal - ((newTotal * tauxAssurance) / 100)) : newTotal
+      partAssurance: part,
+      partAssure: toInt(newTotal - part)
     });
     setPrixModifies(prev => new Set(prev).add(id));
     setTimeout(() => calculerTotaux(), 0);
@@ -650,6 +691,7 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
           // Recalculer les parts assurance/patient immédiatement
           const prixTotal = toInt(updatedLigne.quantite * updatedLigne.prixUnitaire);
           if (!updatedLigne.refuse) {
+            updatedLigne.partielle = false;
             updatedLigne.partAssurance = toInt((prixTotal * tauxAssurance) / 100);
             updatedLigne.partAssure = toInt(prixTotal - updatedLigne.partAssurance);
           } else {
@@ -705,6 +747,7 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
               <th style={{ width: '10%' }}>Qté</th>
               <th style={{ width: '13%' }}>P.U (FCFA)</th>
               <th style={{ width: '15%' }}>Total (FCFA)</th>
+              <th style={{ width: '12%' }}>Part assur.</th>
               <th style={{ width: '10%', textAlign: 'center' }}>
                 <div className="d-flex flex-column align-items-center">
                   <span>Payé</span>
@@ -787,6 +830,40 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
                   />
                 </td>
                 <td className="text-end fw-bold">{toInt(ligne.total).toLocaleString()}</td>
+                <td>
+                  <InputGroup size="sm">
+                    <Form.Control
+                      type="number"
+                      min={0}
+                      max={toInt(ligne.total)}
+                      value={Math.round(ligne.partAssurance || 0)}
+                      onChange={(e) => {
+                        const prixTotal = toInt(ligne.quantite * ligne.prixUnitaire);
+                        const accord = Math.min(Math.max(0, toInt(Number(e.target.value))), prixTotal);
+                        setLignes(prev => prev.map(l => l.id === ligne.id
+                          ? { ...l, partielle: true, partAssurance: accord, partAssure: toInt(prixTotal - accord) }
+                          : l));
+                      }}
+                      className="text-end"
+                      disabled={ligne.refuse || ligne.dejaPaye}
+                      title={ligne.dejaPaye ? "Ligne déjà encaissée" : ligne.refuse ? "Ligne refusée par l'assurance" : "Montant accordé par l'assurance pour cette ligne (saisie = prise en charge partielle)"}
+                    />
+                    {ligne.partielle && !ligne.refuse && !ligne.dejaPaye && (
+                      <Button
+                        variant="outline-secondary"
+                        onClick={() => setLignes(prev => prev.map(l => {
+                          if (l.id !== ligne.id) return l;
+                          const prixTotal = toInt(l.quantite * l.prixUnitaire);
+                          const part = toInt((prixTotal * tauxAssurance) / 100);
+                          return { ...l, partielle: false, partAssurance: part, partAssure: toInt(prixTotal - part) };
+                        }))}
+                        title="Revenir à la part calculée au taux"
+                      >
+                        ↺
+                      </Button>
+                    )}
+                  </InputGroup>
+                </td>
                 <td className="text-center">
                   <Form.Check
                     type="checkbox"
@@ -815,7 +892,7 @@ export default function TableMedicaments({ onLignesChange, tauxAssurance = 0, on
             ))}
             {lignes.length === 0 && (
               <tr>
-                <td colSpan={9} className="text-center text-muted py-3">
+                <td colSpan={10} className="text-center text-muted py-3">
                   Aucun médicament ajouté. Cliquez sur "Ajouter un médicament" pour commencer.
                 </td>
               </tr>

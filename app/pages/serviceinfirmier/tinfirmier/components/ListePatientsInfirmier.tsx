@@ -98,11 +98,11 @@ export default function ListePatientsInfirmier() {
               <Button
                 variant="outline-info"
                 size="sm"
-                title="Hospitalisations"
+                title="Voir les hospitalisations du patient"
                 onClick={() => handleHospitalisations(patient)}
               >
                 <FaBed className="me-1" />
-                Hospitalisations
+                Voir les hospitalisations
               </Button>
             </div>
           )}

@@ -18,8 +18,8 @@ export interface IMedecin extends Omit<Document, '_id'> {
 
 const MedecinSchema = new Schema<IMedecin>(
   {
-    nom: { type: String, required: true },
-    prenoms: { type: String, required: true },
+    nom: { type: String, required: true, maxlength: 100 },
+    prenoms: { type: String, required: true, maxlength: 100 },
     specialite: { type: String },
     service: { type: String, default: "medecin" },
     EmailMed: { type: String },

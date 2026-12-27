@@ -28,9 +28,9 @@ export interface INfsTraitement extends Document {
 }
 
 const NfsTraitementSchema = new Schema<INfsTraitement>({
-    Patient_Nom: { type: String, maxlength: 50 },
-    Patient_prenom: { type: String, maxlength: 50 },
-    PatientP: { type: String, maxlength: 60 },
+    Patient_Nom: { type: String, maxlength: 100 },
+    Patient_prenom: { type: String, maxlength: 100 },
+    PatientP: { type: String, maxlength: 250 },
     Patient_ages: { type: String, maxlength: 50 },
     Patient_Sexe: { type: String, maxlength: 10 },
     Patient_numDossier: { type: String, maxlength: 50 },

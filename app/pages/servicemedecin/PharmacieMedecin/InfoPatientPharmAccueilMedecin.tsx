@@ -264,7 +264,7 @@ export default function InfoPatientPharmAccueilMedecin({
                 // SAI_Poids=CONSULTATION.Poids
                 Poids: consultationData.Poids || "",
                 // SAI_DatePres=DateSys()
-                DatePres: new Date().toISOString().split('T')[0],
+                DatePres: new Date().toISOString(),
                 // SAI_IDMedecin=CONSULTATION.IDMEDECIN
                 IDMEDECIN: consultationData.IDMEDECIN || "",
                 // SAI_IDASSURANCE=CONSULTATION.IDASSURANCE

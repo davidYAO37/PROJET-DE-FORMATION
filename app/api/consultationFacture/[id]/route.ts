@@ -145,6 +145,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         Partassure += addPartAssure;
         surplus += addSurplus;
 
+        // Accord partiel : l'assurance accorde un montant global inférieur à la
+        // part théorique — l'écart est reporté sur le ticket modérateur patient.
+        let montantAccorde: number | undefined = undefined;
+        if (data.MontantAccordeAssurance !== undefined && data.MontantAccordeAssurance !== null && data.MontantAccordeAssurance !== "") {
+            montantAccorde = Math.min(Math.max(0, Math.round(Number(data.MontantAccordeAssurance) || 0)), partAssurance);
+            Partassure += partAssurance - montantAccorde;
+            partAssurance = montantAccorde;
+        }
+
         const totalPatientBase = Partassure + surplus;
         const montantRegle = Math.max(0, totalPatientBase - reduction);
         const montantEncaisse = Math.min(Number(data.Montantencaisse) || 0, montantRegle);
@@ -181,6 +190,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
         consultation.tauxAssurance = tauxNum;
         consultation.PartAssurance = partAssurance;
+        consultation.MontantAccordeAssurance = montantAccorde;
         consultation.tiket_moderateur = Partassure;
         consultation.numero_carte = data.matricule;
         consultation.NumBon = data.NumBon;

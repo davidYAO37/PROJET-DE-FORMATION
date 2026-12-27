@@ -243,11 +243,11 @@ export default function PageLabo() {
         <Col xs={12} md={2}>
           <Button
             variant="outline-warning"
-            title="Ajouter examens ou hospitalisation"
+            title="Facturer un nouvel acte, examen ou une hospitalisation"
             size="sm"
             onClick={() => setShowExamenHospitalisationModal(true)}
           >
-            Ajouter examens
+            Acte/examen / hospitalisation
           </Button>
           {/* Modal ajouter examens*hospit ... */}
           <ExamenHospitalisationModal
@@ -259,11 +259,11 @@ export default function PageLabo() {
         <Col xs={12} md={2}>
           <Button
             variant="outline-warning"
-            title="Ajouter un bilan"
+            title="Facturer un nouveau bilan"
             size="sm"
             onClick={() => setShowExamenHospitalisationModalBilan(true)}
           >
-            Ajouter un bilan
+            Nouveau bilan
           </Button>
           <ExamenHospitalisationModalBilan
             show={showExamenHospitalisationModalBilan}

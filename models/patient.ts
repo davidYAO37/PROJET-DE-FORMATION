@@ -36,8 +36,8 @@ export interface IPatient extends Omit<Document, '_id'> {
 
 const PatientSchema = new Schema<IPatient>(
   {
-    Nom: { type: String, required: true },
-    Prenoms: { type: String, required: true },
+    Nom: { type: String, required: true, maxlength: 100 },
+    Prenoms: { type: String, required: true, maxlength: 100 },
     sexe: { type: String, required: true },
     Age_partient: { type: Number, required: true },
     Date_naisse: { type: Date, required: true },

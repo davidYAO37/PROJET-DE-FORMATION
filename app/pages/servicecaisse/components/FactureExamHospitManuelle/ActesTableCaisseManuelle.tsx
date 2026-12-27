@@ -70,7 +70,7 @@ export interface ILignePrestation {
     StatutMedecinAnesthesiste: string; // "NON" ou "OUI"
     StatutMedecinAideOperatoire: string; // "NON" ou "OUI"
     IDACTE: string; // _id de l'acte
-    Exclusion: "Accepter" | "Refuser";
+    Exclusion: "Accepter" | "Refuser" | "Partielle";
     COEFFICIENT_ASSURANCE: number;
     TARIF_ASSURANCE: number;
     IDHOSPO: string | number;
@@ -876,7 +876,10 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
 
         if (assuranceId !== 1) {
             // Avec assurance
-            if (ligne.Exclusion === "Accepter") {
+            if (ligne.Exclusion === "Accepter" || ligne.Exclusion === "Partielle") {
+                const partAccordeeManuelle = ligne.Exclusion === "Partielle"
+                    ? Math.round(Number(ligne.PartAssurance) || 0)
+                    : null;
                 //On actualise le coefficient acte
                 ligne.Coefficient = ligne.CoefClinique || ligne.Coefficient;
                 ligne.PrixTotal = ligne.Coefficient * ligne.Prixunitaire * ligne.QteP;
@@ -905,6 +908,14 @@ export default function TablePrestationsCaisseManuelle({ assuranceId = 1, saiTau
                     ligne.Reliquat = ligne.SURPLUS * ligne.COEFFICIENT_ASSURANCE * ligne.QteP;
                     ligne.TotalRelicatCoefAssur =
                         ligne.Coef_ASSUR * ligne.Prixunitaire * ligne.QteP;
+                }
+                if (partAccordeeManuelle !== null) {
+                    // Prise en charge partielle : part accordée saisie manuellement
+                    ligne.PartAssurance = Math.min(Math.max(0, partAccordeeManuelle), Math.max(0, ligne.PrixTotal));
+                    ligne.PartAssure = Math.max(
+                        0,
+                        ligne.PrixTotal - (ligne.Reliquat || 0) - (ligne.TotalRelicatCoefAssur || 0) - ligne.PartAssurance
+                    );
                 }
             } else {
                 // Exclusion = Refuser

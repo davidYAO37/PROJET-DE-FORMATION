@@ -126,6 +126,8 @@ export default function PharmacieModalPharmAccueil({
     partAssure: 0,
     remise: 0, // Ajout du champ remise avec valeur par défaut
   });
+  // Accord global de l'assurance à répartir (incrémenté à chaque application)
+  const [accordApplique, setAccordApplique] = useState<{ montant: number; seq: number } | undefined>(undefined);
 
   // États pour la validation
   const [validation, setValidation] = useState<ValidationResult | null>(null);
@@ -168,7 +170,7 @@ useEffect(() => {
       Numcarte: consultation.NumBon || "",
       NumBon: consultation.NumBon || "",
       Designation: "PHARMACIE",
-      DatePres: formData.DatePres || new Date().toISOString().split('T')[0],
+      DatePres: formData.DatePres || new Date().toISOString(),
       SaisiPar: currentUser || "",
       Rclinique: formData.Rclinique || prescription.Rclinique || "",
       CodePrestation: codePrestation, // ✅ Déjà inclus - champ requis
@@ -180,7 +182,7 @@ useEffect(() => {
       
       // Champs supplémentaires pour la pharmacie (selon le modèle)
       Payéoupas: false,
-      Payele: new Date().toISOString().split('T')[0],
+      Payele: new Date().toISOString(),
       Heure: new Date().toTimeString().split(' ')[0],
       TotalapayerPatient: Math.round(totaux.partAssure || 0),
       Caissiere: currentUser || "",
@@ -189,6 +191,10 @@ useEffect(() => {
       Montanttotal: Math.round(totaux.montantTotal || 0),
       PartAssurance: Math.round(totaux.partAssurance || 0),
       PartAssure: Math.round(totaux.partAssure || 0),
+      // Accord global ou parts saisies manuellement : mémorise le montant réellement accordé
+      MontantAccordeAssurance: (accordApplique !== undefined || lignesMedicaments.some(l => l.Exclus === "Partielle"))
+        ? Math.round(totaux.partAssurance || 0)
+        : undefined,
       Remise: Math.round(totaux.remise || 0),
       Modepaiement: prescription.Modepaiement || "",
     };
@@ -212,7 +218,7 @@ useEffect(() => {
     }
 
     return prescriptionData;
-  }, [patient, consultation, formData, codePrestation, currentUser, prescription]);
+  }, [patient, consultation, formData, codePrestation, currentUser, prescription, accordApplique, lignesMedicaments, totaux]);
 
   // Fonction de validation selon la logique WLangage
   const validerPaiement = useCallback(async (): Promise<ValidationResult> => {
@@ -394,7 +400,8 @@ const isGeneratedId = (id: string): boolean => {
             partAssure: Math.round(Number(pp.partAssure) || 0),
             DatePres: normalizeDate(pp.DatePres),
             reference: pp.reference || "",
-            Exclus: pp.exclusionActe || pp.ExclusionActae || "NON",
+            // « Accepter »/« Refuser » (vocabulaire caisse) ↔ « NON »/« OUI » (accueil)
+            Exclus: pp.exclusionActe === "Accepter" ? "NON" : pp.exclusionActe === "Refuser" ? "OUI" : (pp.exclusionActe || pp.ExclusionActae || "NON"),
             StatuPrescriptionMedecin: Number(pp.StatutPrescriptionMedecin) || 2,
             posologie: pp.posologie || "",
           }));
@@ -527,6 +534,7 @@ const isGeneratedId = (id: string): boolean => {
       partAssure: 0,
       remise: 0, // Ajout du champ remise
     });
+    setAccordApplique(undefined);
     if (debouncePrescription.current) {
       clearTimeout(debouncePrescription.current);
       debouncePrescription.current = null;
@@ -592,7 +600,8 @@ const isGeneratedId = (id: string): boolean => {
       partAssure: Math.round(Number(pp.partAssure) || 0), // Corrigé: partAssure selon le modèle
       DatePres: normalizeDate(pp.DatePres),
       reference: pp.reference || "", // Corrigé: reference selon le modèle
-      Exclus: pp.exclusionActe || "NON", // Corrigé: exclusionActe selon le modèle
+      // « Accepter »/« Refuser » (vocabulaire caisse) ↔ « NON »/« OUI » (accueil)
+      Exclus: pp.exclusionActe === "Accepter" ? "NON" : pp.exclusionActe === "Refuser" ? "OUI" : (pp.exclusionActe || "NON"),
       StatuPrescriptionMedecin: Number(pp.StatutPrescriptionMedecin) || 2, // Corrigé: StatutPrescriptionMedecin selon le modèle
       posologie: pp.posologie || "", // Corrigé: posologie selon le modèle
     }));
@@ -645,7 +654,7 @@ const isGeneratedId = (id: string): boolean => {
   // PROCÉDURE Modifie_Ligne_medicament() selon le pseudo-code
   const modifieLigneMedicament = useCallback((ligne: ILigneMedicament, prescriptionId: string, gxMonidORDONNANCE?: string): any => {
     // S'assurer que tous les champs requis ont des valeurs valides
-    const datePres = ligne.DatePres || ligne.DATE || new Date().toISOString().split('T')[0];
+    const datePres = ligne.DatePres || ligne.DATE || new Date().toISOString();
 
     const ligneData: any = {
       // Champs requis
@@ -874,7 +883,7 @@ const isGeneratedId = (id: string): boolean => {
 
   return (
     <>
-      <Modal show={show} onHide={handleHide} size="xl" centered backdrop="static" keyboard={false}>
+      <Modal show={show} onHide={handleHide} fullscreen scrollable backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>FICHE PHARMACIE</Modal.Title>
         </Modal.Header>
@@ -895,7 +904,7 @@ const isGeneratedId = (id: string): boolean => {
 
           <Row>
             {/* Colonne de gauche : Informations patient */}
-            <Col md={4}>
+            <Col md={3}>
               <InfoPatientPharmAccueil
                 onPatientChange={handlePatientChange}
                 onConsultationChange={handleConsultationChange}
@@ -908,7 +917,7 @@ const isGeneratedId = (id: string): boolean => {
             </Col>
 
             {/* Colonne de droite : Médicaments et paiement */}
-            <Col md={8}>
+            <Col md={9}>
               {/* Tableau des médicaments */}
               <Card className="shadow-sm">
                 <Card.Header className="bg-light">
@@ -921,6 +930,7 @@ const isGeneratedId = (id: string): boolean => {
                     onTotauxChange={handleTotauxChange}
                     presetLines={presetLines}
                     externalResetKey={resetKey}
+                    accordAppliquer={accordApplique}
                   />
                 </Card.Body>
               </Card>
@@ -930,6 +940,7 @@ const isGeneratedId = (id: string): boolean => {
                 formData={formData}
                 setFormData={handleFormDataChange}
                 totaux={totaux}
+                onAccord={(montant) => setAccordApplique(prev => ({ montant, seq: (prev?.seq || 0) + 1 }))}
               />
 
               {/* Bouton de validation */}

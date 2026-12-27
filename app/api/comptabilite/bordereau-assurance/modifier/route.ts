@@ -6,6 +6,8 @@ import { IConsultation } from '@/models/consultation';
 import { IPrescription } from '@/models/Prescription';
 import { IExamenHospitalisation } from '@/models/examenHospit';
 import { IAssurance } from '@/models/assurance';
+import { ILignePrestation } from '@/models/lignePrestation';
+import { IPatientPrescription } from '@/models/PatientPrescription';
 import mongoose from 'mongoose';
 
 const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation'];
@@ -18,6 +20,8 @@ export async function PUT(request: NextRequest) {
   const Consultation = getTenantModel<IConsultation>(connection, 'Consultation');
   const Prescription = getTenantModel<IPrescription>(connection, 'Prescription');
   const ExamenHospitalisation = getTenantModel<IExamenHospitalisation>(connection, 'ExamenHospitalisation');
+  const LignePrestation = getTenantModel<ILignePrestation>(connection, 'LignePrestation');
+  const PatientPrescription = getTenantModel<IPatientPrescription>(connection, 'PatientPrescription');
 
   try {
     const body = await request.json();
@@ -52,7 +56,10 @@ export async function PUT(request: NextRequest) {
     );
 
     // Changement d'assurance → recalcul des parts avec le taux de la nouvelle
-    // assurance (mêmes formules qu'à la facturation)
+    // assurance (mêmes formules qu'à la facturation). Un accord partiel
+    // (MontantAccordeAssurance / PartAssuranceAccordee, lignes « Partielle »)
+    // était propre à l'ancienne assurance : il est annulé, les lignes
+    // repassent au taux et les lignes exclues gardent une part nulle.
     let nouvelleAssurance: any = null;
     if (assuranceId) {
       const Assurance = getTenantModel<IAssurance>(connection, 'Assurance');
@@ -66,23 +73,54 @@ export async function PUT(request: NextRequest) {
       ? nomAssurance
       : nouvelleAssurance?.designationassurance;
     const arrondiMod = (n: number) => Math.round(n || 0);
+    const EXCLUSIONS_LIGNE = ["Refuser", "OUI"];
+
+    // Recalcule chaque ligne au nouveau taux (part sur la base couverte,
+    // hors surplus patient) et retourne les totaux de la facture.
+    const recalculerLignes = async (lignes: any[], modele: any, exclusionNormale: string) => {
+      let partAssurance = 0, partAssure = 0, totalPatient = 0;
+      for (const l of lignes) {
+        const prixTotal = Number(l.prixTotal) || 0;
+        const surplusL = Number(l.totalSurplus) || ((Number(l.reliquatPatient) || 0) + (Number(l.totalCoefficient) || 0));
+        const exclu = EXCLUSIONS_LIGNE.includes(l.exclusionActe);
+        const base = exclu ? prixTotal : Math.max(0, prixTotal - surplusL);
+        const part = exclu ? 0 : arrondiMod(base * (nouveauTaux as number) / 100);
+        partAssurance += part;
+        partAssure += base - part;
+        totalPatient += prixTotal - part;
+        const champs: Record<string, any> = {
+          partAssurance: part,
+          partAssure: base - part,
+          tauxAssurance: nouveauTaux,
+        };
+        if (l.exclusionActe === "Partielle") champs.exclusionActe = exclusionNormale;
+        await modele.updateOne({ _id: l._id, ...getTenantFilter(context) }, { $set: champs });
+      }
+      return { partAssurance, partAssure, totalPatient };
+    };
 
     // Recalcul partagé Facturation / ExamenHospitalisation (mêmes champs) :
-    // partAssurance = montantTotal × taux/100 ; partPatient = montantApresRemise − partAssurance
-    const recalculFacturation = (doc: any) => {
+    // la part assurance vient des lignes recalculées quand elles existent
+    // (exclusions et surplus respectés), sinon montantTotal × taux.
+    const recalculFacturation = (doc: any, totauxLignes: { partAssurance: number; partAssure: number; totalPatient: number } | null) => {
       if (nouveauTaux === null) return {};
       const montantTotal = Number(doc.Montanttotal) || 0;
-      const apresRemise = Math.max(0, montantTotal - (Number(doc.reduction) || 0) - arrondiMod(montantTotal * (Number(doc.tauxreduction) || 0) / 100));
-      const partAssurance = arrondiMod(montantTotal * nouveauTaux / 100);
-      const partPatient = apresRemise - partAssurance;
+      const remise = (Number(doc.reduction) || 0) + arrondiMod(montantTotal * (Number(doc.tauxreduction) || 0) / 100);
+      const apresRemise = Math.max(0, montantTotal - remise);
+      const partAssurance = totauxLignes ? totauxLignes.partAssurance : arrondiMod(montantTotal * nouveauTaux / 100);
+      const partAssure = totauxLignes ? Math.max(0, totauxLignes.partAssure - remise) : apresRemise - partAssurance;
+      const totalPatient = totauxLignes ? Math.max(0, totauxLignes.totalPatient - remise) : partAssure;
       return {
         Taux: String(nouveauTaux),
         PartAssuranceP: partAssurance,
-        Partassure: partPatient,
-        TotalapayerPatient: partPatient,
-        Restapayer: Math.max(0, partPatient - (Number(doc.MontantRecu) || 0)),
+        Partassure: partAssure,
+        TotalapayerPatient: totalPatient,
+        Restapayer: Math.max(0, totalPatient - (Number(doc.MontantRecu) || 0)),
       };
     };
+    const unsetAccord = nouveauTaux !== null
+      ? { $unset: { MontantAccordeAssurance: "", PartAssuranceAccordee: "" } }
+      : {};
 
     // 1. Consultation
     if (idConsultation) {
@@ -106,7 +144,7 @@ export async function PUT(request: NextRequest) {
         consData.montantapayer = aPayer;
         consData.Restapayer = aPayer;
       }
-      await Consultation.updateOne({ _id: idConsultation, ...getTenantFilter(context) }, { $set: consData });
+      await Consultation.updateOne({ _id: idConsultation, ...getTenantFilter(context) }, { $set: consData, ...unsetAccord });
     }
 
     // 2. Facturation (prestation / hospitalisation / pharmacie)
@@ -120,8 +158,24 @@ export async function PUT(request: NextRequest) {
       if (numBon !== undefined && numBon !== '') factData.NumBon = numBon;
       const doc = await Facturation.findOne({ _id: idFacturation, ...nonFacture, ...getTenantFilter(context) }).lean();
       if (!doc) return dejaBordereau();
-      Object.assign(factData, recalculFacturation(doc));
-      await Facturation.updateOne({ _id: idFacturation, ...getTenantFilter(context) }, { $set: factData });
+      let totauxLignes: { partAssurance: number; partAssure: number; totalPatient: number } | null = null;
+      if (nouveauTaux !== null) {
+        const [lignesPharm, lignesExam] = await Promise.all([
+          PatientPrescription.find({ facturation: doc._id, ...getTenantFilter(context) }).lean(),
+          LignePrestation.find({ idFacturation: doc._id, ...getTenantFilter(context) }).lean(),
+        ]);
+        if (lignesPharm.length || lignesExam.length) {
+          const tP = lignesPharm.length ? await recalculerLignes(lignesPharm, PatientPrescription, "NON") : { partAssurance: 0, partAssure: 0, totalPatient: 0 };
+          const tE = lignesExam.length ? await recalculerLignes(lignesExam, LignePrestation, "Accepter") : { partAssurance: 0, partAssure: 0, totalPatient: 0 };
+          totauxLignes = {
+            partAssurance: tP.partAssurance + tE.partAssurance,
+            partAssure: tP.partAssure + tE.partAssure,
+            totalPatient: tP.totalPatient + tE.totalPatient,
+          };
+        }
+      }
+      Object.assign(factData, recalculFacturation(doc, totauxLignes));
+      await Facturation.updateOne({ _id: idFacturation, ...getTenantFilter(context) }, { $set: factData, ...unsetAccord });
     }
 
     // 3. Prescription
@@ -136,14 +190,18 @@ export async function PUT(request: NextRequest) {
       const doc = await Prescription.findOne({ _id: idPrescription, ...nonFacture, ...getTenantFilter(context) }).lean();
       if (!doc) return dejaBordereau();
       if (nouveauTaux !== null) {
+        const lignes = await PatientPrescription.find({ IDPRESCRIPTION: String(doc._id), ...getTenantFilter(context) }).lean();
         const montantTotal = Number((doc as any).Montanttotal) || 0;
-        const partAssurance = arrondiMod(montantTotal * nouveauTaux / 100);
-        const partPatient = montantTotal - partAssurance;
+        const totaux = lignes.length ? await recalculerLignes(lignes, PatientPrescription, "NON") : null;
+        const partAssurance = totaux ? totaux.partAssurance : arrondiMod(montantTotal * nouveauTaux / 100);
+        const partPatient = Math.max(0, (totaux ? totaux.partAssure : montantTotal - partAssurance) - (Number((doc as any).Remise) || 0));
         presData.Taux = nouveauTaux;
+        presData.PartAssurance = partAssurance;
+        presData.PartAssure = partPatient;
         presData.TotalapayerPatient = partPatient;
         presData.Restapayer = Math.max(0, partPatient - (Number((doc as any).MontantRecu) || 0));
       }
-      await Prescription.updateOne({ _id: idPrescription, ...getTenantFilter(context) }, { $set: presData });
+      await Prescription.updateOne({ _id: idPrescription, ...getTenantFilter(context) }, { $set: presData, ...unsetAccord });
     }
 
     // 4. ExamenHospitalisation
@@ -157,8 +215,13 @@ export async function PUT(request: NextRequest) {
       if (numBon !== undefined && numBon !== '') hospData.NumBon = numBon;
       const doc = await ExamenHospitalisation.findOne({ _id: idHospitalisation, ...nonFacture, ...getTenantFilter(context) }).lean();
       if (!doc) return dejaBordereau();
-      Object.assign(hospData, recalculFacturation(doc));
-      await ExamenHospitalisation.updateOne({ _id: idHospitalisation, ...getTenantFilter(context) }, { $set: hospData });
+      let totauxLignes: { partAssurance: number; partAssure: number; totalPatient: number } | null = null;
+      if (nouveauTaux !== null) {
+        const lignes = await LignePrestation.find({ idHospitalisation: doc._id, ...getTenantFilter(context) }).lean();
+        if (lignes.length) totauxLignes = await recalculerLignes(lignes, LignePrestation, "Accepter");
+      }
+      Object.assign(hospData, recalculFacturation(doc, totauxLignes));
+      await ExamenHospitalisation.updateOne({ _id: idHospitalisation, ...getTenantFilter(context) }, { $set: hospData, ...unsetAccord });
     }
 
     return NextResponse.json({ success: true, message: 'Ligne modifiée avec succès' });

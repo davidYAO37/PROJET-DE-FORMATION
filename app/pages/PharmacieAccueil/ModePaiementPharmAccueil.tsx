@@ -13,14 +13,18 @@ type Props = {
         partAssurance: number;
         partAssure: number;
     };
+    /** Accord global de l'assurance : appelé quand le montant accordé est validé. */
+    onAccord?: (montant: number) => void;
 };
 
 export default function ModePaiementPharmAccueil({
     formData,
     setFormData,
-    totaux
+    totaux,
+    onAccord
 }: Props) {
     const [modesPaiement, setModesPaiement] = useState<ModeDePaiement[]>([]);
+    const [accordSaisi, setAccordSaisi] = useState<string>("");
 
     // Récupérer les modes de paiement depuis l'API
     useEffect(() => {
@@ -62,15 +66,28 @@ export default function ModePaiementPharmAccueil({
                             />
                         </Form.Group>
                     </div>
-                    <div className="col-3 p-0 me-1">
-                        {/* Part Assurance */}
+                    <div className="col-5 p-0 me-1">
+                        {/* Part Assurance : modifiable pour saisir l'accord réel de l'assurance */}
                         <Form.Group className="mb-1">
-                            <Form.Label>Part Assurance</Form.Label>
+                            <Form.Label className="fw-semibold">Part Assurance <small className="text-muted fw-normal">(accord saisissable)</small></Form.Label>
                             <Form.Control
                                 type="number"
+                                size="lg"
                                 step={1}
-                                value={Math.round(totaux?.partAssurance || 0)}
-                                readOnly
+                                min={0}
+                                className="fw-bold text-end border-primary"
+                                style={{ fontSize: "1.4rem" }}
+                                value={accordSaisi !== "" ? accordSaisi : Math.round(totaux?.partAssurance || 0)}
+                                onChange={(e) => setAccordSaisi(e.target.value)}
+                                onBlur={() => {
+                                    if (accordSaisi === "") return;
+                                    const montant = Math.max(0, Math.round(Number(accordSaisi) || 0));
+                                    setAccordSaisi("");
+                                    onAccord?.(montant);
+                                }}
+                                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                                readOnly={!onAccord}
+                                title="Montant réellement accordé par l'assurance : il sera réparti au prorata sur les lignes non exclues"
                             />
                         </Form.Group>
                     </div>

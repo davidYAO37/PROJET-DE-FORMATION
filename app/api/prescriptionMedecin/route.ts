@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
             // Champs supplémentaires pour la pharmacie - statut 1 uniquement à l'ajout
             StatuPrescriptionMedecin: 1,
             Payéoupas: body.Payéoupas,
-            Payele: payee ? new Date() : body.Payele,
+            Payele: payee ? new Date().toISOString() : body.Payele,
             Heure: payee ? new Date().toLocaleTimeString('fr-FR') : body.Heure,
             TotalapayerPatient: toInt(body.TotalapayerPatient),
             IDpriseCharge: body.IDpriseCharge,

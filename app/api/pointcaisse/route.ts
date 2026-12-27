@@ -8,6 +8,13 @@ import { ISessionCaisse } from '@/models/sessionCaisse';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { FILTRE_HORS_EXAMEN_DIRECT } from "@/lib/examenDirect";
+import {
+  dansFenetre,
+  filtreConsultationFenetre,
+  filtreFacturationLarge,
+  instantConsultation,
+  instantFacturation
+} from '@/lib/caisseDates';
 
 const READ_ROLES = ["admin", "caisse", "comptable", "accueil"];
 
@@ -53,10 +60,32 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const debutDate = new Date(dateDebut);
-    const finDate = new Date(dateFin);
-    if (!sessionId) {
-      finDate.setHours(23, 59, 59, 999); // Inclure toute la journée de fin
+    // Un instant ISO complet (avec "T") est pris tel quel ; "YYYY-MM-DD"
+    // reste la journée entière UTC (rétro-compatibilité).
+    const parseBorne = (valeur: string, fin: boolean): Date | null => {
+      if (valeur.includes('T')) {
+        const d = new Date(valeur);
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+      const d = new Date(`${valeur}T00:00:00.000Z`);
+      if (Number.isNaN(d.getTime())) return null;
+      if (fin) d.setUTCHours(23, 59, 59, 999);
+      return d;
+    };
+
+    const debutDate = parseBorne(dateDebut, false);
+    const finDate = parseBorne(dateFin, true);
+    if (!debutDate || !finDate) {
+      return NextResponse.json(
+        { success: false, message: 'Dates/heures invalides' },
+        { status: 400 }
+      );
+    }
+    if (finDate.getTime() < debutDate.getTime()) {
+      return NextResponse.json(
+        { success: false, message: 'La date/heure de fin doit être postérieure au début' },
+        { status: 400 }
+      );
     }
 
     const normaliser = (valeur?: string) => (valeur || '').trim().toLowerCase();
@@ -67,7 +96,7 @@ export async function GET(request: NextRequest) {
     // 1. Ajouter les consultations (Le paiement en espèce)
     // Logique WinDev: POUR TOUT CONSULTATION
     const consultations = await Consultation.find({
-      Date_consulation: { $gte: debutDate, $lte: finDate },
+      ...filtreConsultationFenetre(debutDate, finDate),
       ...FILTRE_HORS_EXAMEN_DIRECT,
       ...getTenantFilter(context)
     });
@@ -75,7 +104,7 @@ export async function GET(request: NextRequest) {
     for (const consultation of consultations) {      
       
       donneesCompletees.push({
-        DateEncaissement: consultation.Date_consulation,
+        DateEncaissement: instantConsultation(consultation),
         Patient: consultation.PatientP,
         Assurance: consultation.assurance || '',
         Designation: consultation.designationC,
@@ -97,13 +126,12 @@ export async function GET(request: NextRequest) {
 
     // 2. Ajouter les facturations (Le paiement en espèce et caution)
     // Logique WinDev: POUR TOUT FACTURATION
-    const facturations = await Facturation.find({
-      $or: [
-        { DateModif: { $gte: debutDate, $lte: finDate } },
-        { DateFacturation: { $gte: debutDate, $lte: finDate } }
-      ],
+    // Requête élargie aux jours UTC : les ventes pharmacie ont une date seule
+    // (minuit pile), l'instant exact est tranché en JS via instantFacturation.
+    const facturations = (await Facturation.find({
+      ...filtreFacturationLarge(debutDate, finDate),
       ...getTenantFilter(context)
-    });
+    }).lean()).filter((f) => dansFenetre(instantFacturation(f), debutDate, finDate));
 
     const formatListeNumerotee = (items: string[]) =>
       items.map((item, index) => `${index + 1}. ${item}`).join('\n');
@@ -162,7 +190,7 @@ export async function GET(request: NextRequest) {
       }
 
       donneesCompletees.push({
-        DateEncaissement: facturation.DateModif || facturation.DateFacturation,
+        DateEncaissement: instantFacturation(facturation),
         Patient: facturation.PatientP,
         Assurance: facturation.Assurance,
         Designation: designationDetaillee,
@@ -334,7 +362,8 @@ export async function GET(request: NextRequest) {
       groupes: groupes,
       totaux: totaux,
       count: donneesFiltrees.length,
-      session: session || null
+      session: session || null,
+      periode: { debut: debutDate.toISOString(), fin: finDate.toISOString() }
     });
 
   } catch (error) {

@@ -237,7 +237,8 @@ const PrintFactureExamenPatient = forwardRef<HTMLDivElement, PrintFactureExamenP
                             <div style={{ display: 'grid', gap: '4px', fontSize: '10px' }}>
                                 <div><strong>Nom & Prénoms:</strong> {patient?.Nom ? `${patient.Nom} ${patient.Prenom || ''}` : 'N/A'}</div>
                                 <div><strong>Contact:</strong> {patient?.Contact || 'N/A'}</div>
-                                <div><strong>N° Dossier:</strong> {consultationData?.Code_consultation || 'N/A'}</div>
+                                <div><strong>N° Prestation:</strong> {consultationData?.Code_consultation || 'N/A'}</div>
+                                <div><strong>N° Dossier:</strong> {consultationData?.Code_dossier || 'N/A'}</div>
                                 <div><strong>Date Naissance:</strong> {patient?.DateNaissance ? 
                                     new Date(patient.DateNaissance).toLocaleDateString('fr-FR', { 
                                         day: '2-digit', 

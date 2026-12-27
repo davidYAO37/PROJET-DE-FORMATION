@@ -152,7 +152,7 @@ useEffect(() => {
       Numcarte: consultation.NumBon || "",
       NumBon: consultation.NumBon || "",
       Designation: "PHARMACIE",
-      DatePres: formData.DatePres || new Date().toISOString().split('T')[0],
+      DatePres: formData.DatePres || new Date().toISOString(),
       SaisiPar: currentUser || "",
       Rclinique: formData.Rclinique || prescription.Rclinique || "",
       CodePrestation: codePrestation, // ✅ Déjà inclus - champ requis
@@ -164,7 +164,7 @@ useEffect(() => {
       
       // Champs supplémentaires pour la pharmacie (selon le modèle)
       Payéoupas: false,
-      Payele: new Date().toISOString().split('T')[0],
+      Payele: new Date().toISOString(),
       Heure: new Date().toTimeString().split(' ')[0],
       TotalapayerPatient: Math.round(totaux.partAssure || 0),
       Caissiere: currentUser || "",
@@ -611,7 +611,7 @@ const isGeneratedId = (id: string): boolean => {
   // PROCÉDURE Modifie_Ligne_medicament() selon le pseudo-code
   const modifieLigneMedicament = useCallback((ligne: ILigneMedicament, prescriptionId: string, gxMonidORDONNANCE?: string): any => {
     // S'assurer que tous les champs requis ont des valeurs valides
-    const datePres = ligne.DatePres || ligne.DATE || new Date().toISOString().split('T')[0];
+    const datePres = ligne.DatePres || ligne.DATE || new Date().toISOString();
 
     const ligneData: any = {
       // Champs requis

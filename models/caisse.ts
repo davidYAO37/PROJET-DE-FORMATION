@@ -32,7 +32,7 @@ const CaisseSchema = new Schema<ICaisse>({
     MOntantC: { type: Number },
     dAteC: { type: Date },
     HeureC: { type: String, maxlength: 10 },
-    NomPrenoms: { type: String, maxlength: 75 },
+    NomPrenoms: { type: String, maxlength: 250 },
     Contact: { type: String, maxlength: 50 },
     serviceC: { type: String, maxlength: 100 },
     solde: { type: Number },

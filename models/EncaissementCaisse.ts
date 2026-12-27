@@ -35,7 +35,7 @@ export interface IEncaissementCaisse extends Document {
 
 const EncaissementCaisseSchema: Schema = new Schema({
     DatePrest: { type: Date },
-    Patient: { type: String, maxlength: 150 },
+    Patient: { type: String, maxlength: 250 },
     Assurance: { type: String },
     Designation: { type: String, maxlength: 100 },
     Totalacte: { type: Number },
@@ -45,7 +45,7 @@ const EncaissementCaisseSchema: Schema = new Schema({
     REMISE: { type: Number },
     TotalPaye: { type: Number },
     Restapayer: { type: Number },
-    Medecin: { type: String, maxlength: 60 },
+    Medecin: { type: String, maxlength: 250 },
     Utilisateur: { type: String, maxlength: 50 },
     DateEncaissement: { type: Date },
     Montantencaisse: { type: Number },

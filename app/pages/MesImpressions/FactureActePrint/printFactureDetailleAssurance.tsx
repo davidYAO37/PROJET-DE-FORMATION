@@ -55,6 +55,12 @@ const PrintFactureDetailleAssurance = forwardRef<HTMLDivElement, PrintFactureDet
         const TotalPartAssurance = TotalconsultationAssurance + TotalExamensAssurance + TotalMedicamentsAssurance;
         const TotalPartPatient = TotalconsultationPatient + TotalExamensPatient + TotalMedicamentsPatient;
 
+        // Actes supplémentaires inclus dans le prix de la consultation :
+        // la ligne principale est ventilée et chaque acte a sa propre ligne.
+        const actesSupp: any[] = Array.isArray(consultation.consultation?.actesSupplementaires) ? consultation.consultation.actesSupplementaires : [];
+        const totalActesClinique = actesSupp.reduce((s: number, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0);
+        const totalActesPatient = actesSupp.reduce((s: number, a: any) => s + (Number(a.partAssure) || 0) + (Number(a.surplus) || 0), 0);
+
         return (
             <>
                 {/* ===== BOUTONS (non imprimés) ===== */}
@@ -208,7 +214,7 @@ const PrintFactureDetailleAssurance = forwardRef<HTMLDivElement, PrintFactureDet
                                                 {consultation.consultation?.designationC || 'Consultation générale'}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
-                                                {consultation.consultation?.PrixClinique || '0'}
+                                                {Math.max(0, (consultation.consultation?.PrixClinique || 0) - totalActesClinique)}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
                                                 {consultation.consultation?.tauxAssurance || '0'}%
@@ -217,9 +223,28 @@ const PrintFactureDetailleAssurance = forwardRef<HTMLDivElement, PrintFactureDet
                                                 {consultation.consultation?.PartAssurance || '0'}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
-                                                {consultation.consultation?.montantapayer || '0'}
+                                                {Math.max(0, (consultation.consultation?.montantapayer || 0) - totalActesPatient)}
                                             </td>
                                         </tr>
+                                        {actesSupp.map((a: any, i: number) => (
+                                            <tr key={a.idActe || i}>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', fontSize: '10px' }}>
+                                                    {a.designation || '---'}{a.qte > 1 ? ` x${a.qte}` : ''}
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    {(Number(a.prixClinique) || 0) * (Number(a.qte) || 1)}
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    0%
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    0
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    {(Number(a.partAssure) || 0) + (Number(a.surplus) || 0)}
+                                                </td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                     <tfoot>
                                         <tr style={{ backgroundColor: '#f8f9fa', fontWeight: 'bold' }}>

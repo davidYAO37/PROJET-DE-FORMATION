@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
             Toutencaisse: consultation.Toutencaisse,
             DateFacturation: consultation.DateFacturation,
             actesSupplementaires: consultation.actesSupplementaires || [],
+            reduction: consultation.reduction || 0,
+            MotifRemise: consultation.MotifRemise || '',
 
             // Données patient (peuplées via populate)
             Nom: consultation.PatientP,
@@ -120,6 +122,8 @@ export async function POST(req: NextRequest) {
             Toutencaisse: consultation.Toutencaisse,
             DateFacturation: consultation.DateFacturation,
             actesSupplementaires: consultation.actesSupplementaires || [],
+            reduction: consultation.reduction || 0,
+            MotifRemise: consultation.MotifRemise || '',
 
             // Données patient (peuplées via populate)
             Nom: consultation.PatientP,

@@ -270,20 +270,22 @@ export default function Page() {
             <div className="d-flex flex-wrap gap-1">
               <Button
                 variant="outline-primary"
-                title="Voir tous les services du patient (consultations, prescriptions, prestations)"
+                title="Services du patient : consultations, prescriptions et prestations"
                 size="sm"
+                className="rounded-pill px-3"
                 onClick={() => {
                   setPatientIdServicesModal(patient._id?.toString() || '');
                   setShowPatientServicesModal(true);
                 }}
               >
                 <FaList className="me-1" />
-                Services Patient
+                Services
               </Button>
               <Button
                 variant="outline-info"
-                title="Examen direct (sans consultation)"
+                title="Facturer un examen direct, sans consultation préalable"
                 size="sm"
+                className="rounded-pill px-3"
                 onClick={() => {
                   setSelectedPatient(patient);
                   setShowExamenDirectModal(true);
@@ -293,19 +295,22 @@ export default function Page() {
                 Examen direct
               </Button>
               <Button
-                variant="outline-primary"
-                title="Modifier le patient"
+                variant="outline-secondary"
+                title="Modifier le dossier patient"
                 size="sm"
+                className="rounded-pill px-3"
                 onClick={() => handleEditClick(patient)}
               >
-                <FaEdit />
+                <FaEdit className="me-1" />
+                Modifier
               </Button>
               <Button
                 variant={patient._id && patientsWithConsultations.has(patient._id) ? "outline-secondary" : "outline-danger"}
                 title={patient._id && patientsWithConsultations.has(patient._id)
-                  ? "Ce patient a des consultations et ne peut pas être supprimé"
+                  ? "Suppression impossible : le patient a des consultations"
                   : "Supprimer le patient"}
                 size="sm"
+                className="rounded-pill px-2"
                 onClick={() => handleDeletePatient(patient._id)}
                 disabled={deleteLoadingId === patient._id || Boolean(patient._id && patientsWithConsultations.has(patient._id))}
               >
@@ -324,7 +329,8 @@ export default function Page() {
               <Button
                 variant="outline-success"
                 size="sm"
-                title="Gérer le compte patient"
+                title="Gérer le compte patient (provisions et versements)"
+                className="rounded-pill px-3"
                 onClick={() => router.push('/pages/servicecaisse/comptePatient')}
               >
                 <FaWallet className="me-1" />

@@ -72,8 +72,21 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
         const TotalExamensPatient = consultation.examens?.reduce((total: number, examen: any) => total + (Number(examen.Partassuré) || 0), 0) || 0;
         const TotalMedicamentsPatient = consultation.medicaments?.reduce((total: number, medicament: any) => total + (Number(medicament.Partassuré) || 0), 0) || 0;
         
+        // Remise appliquée directement sur la consultation : montantapayer
+        // est stocké avant remise, on la déduit comme les remises caisse.
+        const remiseConsultation = Number(consultation.consultation?.reduction) || 0;
+        const remisesListe = remiseConsultation > 0
+            ? [...remises, { reduction: remiseConsultation, motif: consultation.consultation?.MotifRemise || 'Remise consultation' }]
+            : remises;
+
         // Calculer le total des remises
-        const totalRemises = remises.reduce((total: number, remise: any) => total + remise.reduction, 0);
+        const totalRemises = remisesListe.reduce((total: number, remise: any) => total + remise.reduction, 0);
+
+        // Actes supplémentaires inclus dans le prix de la consultation :
+        // la ligne principale est ventilée et chaque acte a sa propre ligne.
+        const actesSupp: any[] = Array.isArray(consultation.consultation?.actesSupplementaires) ? consultation.consultation.actesSupplementaires : [];
+        const totalActesClinique = actesSupp.reduce((s: number, a: any) => s + (Number(a.prixClinique) || 0) * (Number(a.qte) || 1), 0);
+        const totalActesPatient = actesSupp.reduce((s: number, a: any) => s + (Number(a.partAssure) || 0) + (Number(a.surplus) || 0), 0);
         
         const totalGeneral = consultationTotal + examensTotal + medicamentsTotal;
         const TotalPartAssurance = TotalconsultationAssurance + TotalExamensAssurance + TotalMedicamentsAssurance;
@@ -142,7 +155,8 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
                             <div style={{ display: 'grid', gap: '4px', fontSize: '10px' }}>
                                 <div><strong>Nom & Prénoms:</strong> {consultation.patient?.Nom + ' ' + consultation.patient?.Prenoms || 'N/A'}</div>
                                 <div><strong>Contact:</strong> {consultation.patient?.Contact || 'N/A'}</div>
-                                <div><strong>N° Dossier:</strong> {consultation.consultation?.Code_consultation || 'N/A'}</div>
+                                <div><strong>N° Prestation:</strong> {consultation.consultation?.Code_consultation || 'N/A'}</div>
+                                <div><strong>N° Dossier:</strong> {consultation.consultation?.Code_dossier || 'N/A'}</div>
                                 <div><strong>Age:</strong> {consultation.patient?.Age_partient || 'N/A'} ans</div>
                             </div>
                         </div>
@@ -235,7 +249,7 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
                                                 {consultation.consultation?.designationC || 'Consultation générale'}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
-                                                {consultation.consultation?.PrixClinique || '0'}
+                                                {Math.max(0, (consultation.consultation?.PrixClinique || 0) - totalActesClinique)}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
                                                 {consultation.consultation?.tauxAssurance || '0'}%
@@ -244,9 +258,28 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
                                                 {consultation.consultation?.PartAssurance || '0'}
                                             </td>
                                             <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
-                                                {consultation.consultation?.montantapayer || '0'}
+                                                {Math.max(0, (consultation.consultation?.montantapayer || 0) - totalActesPatient)}
                                             </td>
                                         </tr>
+                                        {actesSupp.map((a: any, i: number) => (
+                                            <tr key={a.idActe || i}>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', fontSize: '10px' }}>
+                                                    {a.designation || '---'}{a.qte > 1 ? ` x${a.qte}` : ''}
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    {(Number(a.prixClinique) || 0) * (Number(a.qte) || 1)}
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    0%
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    0
+                                                </td>
+                                                <td style={{ border: '1px solid #dee2e6', padding: '8px', textAlign: 'right', fontSize: '10px' }}>
+                                                    {(Number(a.partAssure) || 0) + (Number(a.surplus) || 0)}
+                                                </td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                     <tfoot>
                                         <tr style={{ backgroundColor: '#f8f9fa', fontWeight: 'bold' }}>
@@ -480,7 +513,7 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
                         </div>
                         
                         {/* Détail des remises */}
-                        {remises.length > 0 && (
+                        {remisesListe.length > 0 && (
                             <div style={{ 
                                 borderTop: '1px solid #dee2e6', 
                                 padding: '10px', 
@@ -496,7 +529,7 @@ const PrintFactureDetaillePatient = forwardRef<HTMLDivElement, PrintFactureDetai
                                     DÉTAIL DES REMISES
                                 </div>
                                 <div style={{ fontSize: '9px', color: '#6c757d' }}>
-                                    {remises.map((remise, index) => (
+                                    {remisesListe.map((remise, index) => (
                                         <div key={index} style={{ 
                                             display: 'flex', 
                                             justifyContent: 'space-between', 

@@ -342,7 +342,7 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
                                                             className="rounded-pill px-2"
                                                             disabled={!consult.CodePrestation}
                                                             onClick={() => handleOpenExamen(consult)}
-                                                            title="Examen / Hospitalisation"
+                                                            title="Acte/examen / hospitalisation (prestation)"
                                                         >
                                                             <FaProcedures />
                                                         </Button>
@@ -352,7 +352,7 @@ export default function PatientServiceModalAccueil({ show, onHide, patientId }: 
                                                             className="rounded-pill px-2"
                                                             disabled={!consult.CodePrestation}
                                                             onClick={() => handleOpenOrdonnance(consult)}
-                                                            title="Ordonnance (pharmacie)"
+                                                            title="Nouvelle ordonnance (pharmacie)"
                                                         >
                                                             <FaPills />
                                                         </Button>

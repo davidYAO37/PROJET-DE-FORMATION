@@ -19,7 +19,7 @@ const DocumentFichePatientSchema = new Schema<IDocumentFichePatient>(
         Document: { type: Buffer },
         Date: { type: Date },
         Heure: { type: String, maxlength: 10 },
-        PatientP: { type: String, maxlength: 50 },
+        PatientP: { type: String, maxlength: 250 },
         AjouterPar: { type: String, maxlength: 60 },
         CODEDOSSIER: { type: String, maxlength: 50 },
         Patient: { type: Schema.Types.ObjectId, ref: 'Patient' },

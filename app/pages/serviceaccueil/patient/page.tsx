@@ -19,6 +19,7 @@ import ModifierPatient from './ModifierPatient';
 import FicheConsultation from '../components/ConsultationAdd/FicheConsultation';
 import ExamenDirectModal from '@/components/examenDirect/ExamenDirectModal';
 import CodePrestationModal from '@/components/CodePrestationModal';
+import PassageEnCoursModal, { PassageEnCoursInfo } from '@/components/PassageEnCoursModal';
 import PharmacieModalPharmAccueil from '../../PharmacieAccueil/PharmacieModalPharmAccueil';
 import PatientServiceModalAccueil from '../components/PatientServiceModalAccueil';
 import ExamenHospitalisationModalBilan from '../components/ExamenHospitModalBilan';
@@ -59,6 +60,38 @@ export default function Page() {
   // Code prestation injecté dans les fiches examen / ordonnance ouvertes depuis
   // le modal de confirmation (vide = ouverture libre sans code pré-rempli)
   const [codePrestationAction, setCodePrestationAction] = useState<string>('');
+  // Passage ouvert détecté avant la création d'une consultation (un seul N° par passage)
+  const [passageEnCours, setPassageEnCours] = useState<PassageEnCoursInfo | null>(null);
+  // Motif transmis à la fiche quand l'utilisateur force un nouveau N°
+  const [motifNouveauPassage, setMotifNouveauPassage] = useState<string | undefined>(undefined);
+  const [checkingPassage, setCheckingPassage] = useState(false);
+
+  // Avant d'ouvrir la fiche de consultation, on vérifie si le patient a déjà
+  // un passage ouvert (hospitalisation en cours ou consultation du jour) :
+  // si oui, on propose d'ajouter sur le N° existant plutôt que d'en créer un.
+  const ouvrirNouvelleConsultation = async (patient: Patient) => {
+    setSelectedPatient(patient);
+    setMotifNouveauPassage(undefined);
+    if (!patient._id) {
+      setShowConsultationModal(true);
+      return;
+    }
+    setCheckingPassage(true);
+    try {
+      const res = await fetch(`/api/consultation?patientId=${encodeURIComponent(String(patient._id))}&passageEnCours=1`);
+      const data = res.ok ? await res.json() : null;
+      if (data?.passage) {
+        setPassageEnCours(data.passage);
+        return;
+      }
+      setShowConsultationModal(true);
+    } catch {
+      // Erreur réseau : on ouvre la fiche comme avant, le serveur garde la main
+      setShowConsultationModal(true);
+    } finally {
+      setCheckingPassage(false);
+    }
+  };
 
   const showNotification = (message: string, variant: 'success' | 'info' | 'danger') => {
     setToastMessage(message);
@@ -262,12 +295,12 @@ export default function Page() {
         <Col xs={12} md={2} className="mt-2 mt-md-0">
           <Button
             variant="outline-warning"
-            title="Ajouter examens ou hospitalisation"
+            title="Facturer un nouvel acte, examen ou une hospitalisation"
             size="sm"
             className="w-100"
             onClick={() => { setCodePrestationAction(''); setShowExamenHospitalisationModal(true); }}
           >
-            Ajouter examens ou hospitalisation
+            Acte/examen / hospitalisation
           </Button>
           {/* Modal ajouter examens*hospit ... */}
           <ExamenHospitalisationModal
@@ -298,12 +331,12 @@ export default function Page() {
         <Col xs={12} md={2} className="mt-2 mt-md-0">
           <Button
             variant="outline-warning"
-            title="Ajouter un bilan"
+            title="Facturer un nouveau bilan"
             size="sm"
             className="w-100"
             onClick={() => setShowExamenHospitalisationModalBilan(true)}
           >
-            Ajouter un bilan
+            Nouveau bilan
           </Button>
           {/* Modal ajouter bilan ... */}
           <ExamenHospitalisationModalBilan
@@ -352,10 +385,8 @@ export default function Page() {
                 variant="outline-primary"
                 title="Nouvelle Consultation ou visite"
                 size="sm"
-                onClick={() => {
-                  setSelectedPatient(patient);
-                  setShowConsultationModal(true);
-                }}
+                disabled={checkingPassage}
+                onClick={() => { void ouvrirNouvelleConsultation(patient); }}
               >
                 <BiSolidBookAdd />
               </Button>
@@ -514,13 +545,40 @@ export default function Page() {
         <Modal.Body>
           <FicheConsultation
             patient={selectedPatient}
+            motifNouveauPassage={motifNouveauPassage}
             onClose={(code) => {
               setShowConsultationModal(false);
+              setMotifNouveauPassage(undefined);
               if (code) setCodePrestationGenere(code);
             }}
           />
         </Modal.Body>
       </Modal>
+
+      <PassageEnCoursModal
+        passage={passageEnCours}
+        onHide={() => setPassageEnCours(null)}
+        onExamen={(code) => {
+          setPassageEnCours(null);
+          setCodePrestationAction(code);
+          setShowExamenHospitalisationModal(true);
+        }}
+        onOrdonnance={(code) => {
+          setPassageEnCours(null);
+          setCodePrestationAction(code);
+          setShowPharmacieModalPharmAccueil(true);
+        }}
+        onServicePatient={() => {
+          setPassageEnCours(null);
+          setPatientIdServiceModal(selectedPatient?._id || '');
+          setShowPatientServiceModal(true);
+        }}
+        onNouveauNumero={(motif) => {
+          setPassageEnCours(null);
+          setMotifNouveauPassage(motif);
+          setShowConsultationModal(true);
+        }}
+      />
 
       <ExamenDirectModal
         show={showExamenDirectModal}

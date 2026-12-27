@@ -13,6 +13,8 @@ type Props = {
     setModePaiement: React.Dispatch<React.SetStateAction<string>>;
     montantEncaisse: number;
     setMontantEncaisse: (value: number) => void;
+    /** Accord global de l'assurance : appelé quand le montant accordé est validé. */
+    onAccord?: (montant: number) => void;
 };
 
 export default function PaiementInfo({
@@ -22,8 +24,10 @@ export default function PaiementInfo({
     setModePaiement,
     montantEncaisse,
     setMontantEncaisse,
+    onAccord,
 }: Props) {
     const [modesPaiement, setModesPaiement] = useState<ModeDePaiement[]>([]);
+    const [accordSaisi, setAccordSaisi] = useState<string>("");
     const provision = useProvisionPatient(formData.patientId);
     const cautionDisponible = isCautionAvailable(provision, formData.TotalapayerPatient || 0);
     const monnaieARendre = Math.max(0, montantEncaisse - (formData.TotalapayerPatient || 0));
@@ -61,14 +65,27 @@ export default function PaiementInfo({
                             />
                         </Form.Group>
                     </div>
-                    <div className="col-3 p-0 me-1">
-                        {/* Part Assurance */}
+                    <div className="col-4 p-0 me-1">
+                        {/* Part Assurance : modifiable pour saisir l'accord réel de l'assurance */}
                         <Form.Group className="mb-1">
-                            <Form.Label>Part Assurance</Form.Label>
+                            <Form.Label className="fw-semibold">Part Assurance <small className="text-muted fw-normal">(accord saisissable)</small></Form.Label>
                             <Form.Control
                                 type="number"
-                                value={formData.partAssurance}
-                                readOnly
+                                size="lg"
+                                min={0}
+                                className="fw-bold text-end border-primary"
+                                style={{ fontSize: "1.4rem" }}
+                                value={accordSaisi !== "" ? accordSaisi : formData.partAssurance}
+                                onChange={(e) => setAccordSaisi(e.target.value)}
+                                onBlur={() => {
+                                    if (accordSaisi === "") return;
+                                    const montant = Math.max(0, Math.round(Number(accordSaisi) || 0));
+                                    setAccordSaisi("");
+                                    onAccord?.(montant);
+                                }}
+                                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                                readOnly={!onAccord}
+                                title="Montant réellement accordé par l'assurance : il sera réparti au prorata sur les lignes non refusées"
                             />
                         </Form.Group>
                     </div>
@@ -84,7 +101,7 @@ export default function PaiementInfo({
                         </Form.Group>
                     </div>
 
-                    <div className="col-3 p-0 me-1">
+                    <div className="col-2 p-0 me-1">
                         {/* Surplus */}
                         <Form.Group className="mb-1">
                             <Form.Label>Surplus</Form.Label>

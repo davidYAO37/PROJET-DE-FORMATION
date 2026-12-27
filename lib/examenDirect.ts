@@ -4,6 +4,7 @@ import { avecTenant } from "@/lib/securiteCorps";
 import { getTenantModel } from "@/lib/tenantModels";
 import { getTenantFilter, type TenantContext } from "@/lib/withTenant";
 import { checkApporteurActif } from "@/lib/apporteurService";
+import { trouverPassageEnCours } from "@/lib/passagePatient";
 import type { IApporteur } from "@/models/Apporteur";
 import type { IPrescripteurExterne } from "@/models/PrescripteurExterne";
 import type { IActeClinique } from "@/models/acteclinique";
@@ -141,23 +142,13 @@ export async function creerPassageExamenDirect(
         return erreur("Utilisateur (Recupar) manquant. Veuillez vous reconnecter.");
     }
 
-    // Déduplication : un seul N° prestation par patient et par jour. Si le
-    // patient a déjà une visite d'examen aujourd'hui (passage examen direct
-    // ou consultation « visite pour examen »), on réutilise son code au lieu
-    // d'en générer un nouveau.
+    // Déduplication : un seul N° prestation par passage. Si le patient a un
+    // passage ouvert (hospitalisation en cours ou consultation du jour non
+    // annulée), on réutilise son code au lieu d'en générer un nouveau.
     const journee = entree.Date_consultation ? new Date(entree.Date_consultation) : new Date();
-    const debutJour = new Date(journee); debutJour.setHours(0, 0, 0, 0);
-    const finJour = new Date(journee); finJour.setHours(23, 59, 59, 999);
-    const duJour = await Consultation.find({
-        ...getTenantFilter(context),
-        IdPatient: patientED._id,
-        Date_consultation: { $gte: debutJour, $lte: finJour },
-    }).sort({ _id: -1 }).lean<any[]>();
-    const visiteExistante = duJour.find((c: any) =>
-        c.typePassage === TYPE_EXAMEN_DIRECT || estVisiteExamen(c.designationC)
-    );
-    if (visiteExistante?.CodePrestation) {
-        return { consultation: visiteExistante as IConsultation, cree: false };
+    const passage = await trouverPassageEnCours(connection, context, patientED._id, journee);
+    if (passage) {
+        return { consultation: passage.consultation as IConsultation, cree: false };
     }
 
     const apporteurActifED = await checkApporteurActif(context.entrepriseId);
@@ -236,7 +227,7 @@ export async function creerPassageExamenDirect(
         IDSOCIETEASSURANCE: entree.idSocieteAssurance || patientED?.IDSOCIETEASSURANCE || entree.selectedAssurance,
 
         Code_dossier: patientED.Code_dossier,
-        Date_consultation: entree.Date_consultation || new Date(),
+        Date_consulation: entree.Date_consultation || new Date(),
         Heure_Consultation: entree.Heure_Consultation || new Date().toLocaleTimeString(),
 
         StatutC: true,

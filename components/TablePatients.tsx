@@ -1,7 +1,7 @@
 'use client';
 
 import React, { ReactNode } from 'react';
-import { Table, Badge, Placeholder } from 'react-bootstrap';
+import { Table, Placeholder } from 'react-bootstrap';
 import { FaMars, FaVenus, FaUserSlash } from 'react-icons/fa';
 import { Patient } from '@/types/patient';
 
@@ -46,18 +46,20 @@ const LigneSquelette = ({ colonnes }: { colonnes: number }) => (
   </tr>
 );
 
-const SexeBadge = ({ sexe }: { sexe?: string }) => {
+const SexePill = ({ sexe }: { sexe?: string }) => {
   if (!sexe) return <span className="text-muted">—</span>;
   const femme = sexe.toLowerCase().startsWith('f');
   return (
-    <Badge
-      pill
-      bg={femme ? 'danger' : 'primary'}
-      className="bg-opacity-75 fw-normal"
+    <span
+      className="d-inline-flex align-items-center rounded-pill px-2 py-1 fw-normal small"
+      style={{
+        backgroundColor: femme ? 'rgba(220,53,69,0.12)' : 'rgba(13,110,253,0.12)',
+        color: femme ? '#b02a37' : '#0a58ca',
+      }}
     >
       {femme ? <FaVenus className="me-1" /> : <FaMars className="me-1" />}
       {sexe}
-    </Badge>
+    </span>
   );
 };
 
@@ -139,18 +141,18 @@ export default function TablePatients({
                     </div>
                   </td>
                   <td>{patient.Age_partient ?? '—'}</td>
-                  <td><SexeBadge sexe={patient.sexe} /></td>
+                  <td><SexePill sexe={patient.sexe} /></td>
                   <td>{patient.Contact || '—'}</td>
                   <td>
                     <code className="fw-semibold">{patient.Code_dossier || '—'}</code>
                     {doublon && (
-                      <Badge
-                        bg="danger"
-                        className="ms-2"
+                      <span
+                        className="ms-2 rounded-pill px-2 py-1 small fw-semibold"
+                        style={{ backgroundColor: 'rgba(220,53,69,0.12)', color: '#b02a37' }}
                         title="Doublon probable : même nom, prénom, contact et date de naissance"
                       >
                         Doublon
-                      </Badge>
+                      </span>
                     )}
                   </td>
                   {colonnesSupplementaires.map((c) => (

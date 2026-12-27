@@ -37,6 +37,8 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
     const [modeModification, setModeModification] = useState(false);
     const [examenHospitId, setExamenHospitId] = useState<string | undefined>(undefined);
     const [recuPar, setRecuPar] = useState("");
+    // Accord global de l'assurance à répartir (incrémenté à chaque application)
+    const [accordApplique, setAccordApplique] = useState<{ montant: number; seq: number } | undefined>(undefined);
 
     useEffect(() => {
         const nom = localStorage.getItem("nom_utilisateur");
@@ -80,7 +82,7 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
                 StatutMedecinActe: l.acteMedecin === "OUI" ? "OUI" : "NON",
                 StatutApporteur: l.acteApporteur === "OUI" ? "OUI" : "NON",
                 IDACTE: String(l.idActe || ""),
-                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : "Accepter",
+                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : l.exclusionActe === "Partielle" ? "Partielle" : "Accepter",
                 COEFFICIENT_ASSURANCE: Number(l.coefficientAssur ?? 0),
                 TARIF_ASSURANCE: Number(l.tarifAssurance ?? 0),
                 IDHOSPO: String(l.idHospitalisation || ""),
@@ -334,7 +336,7 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
                                                                 StatutMedecinActe: l.acteMedecin === "OUI" ? "OUI" : "NON",
                                                                 StatutApporteur: l.acteApporteur === "OUI" ? "OUI" : "NON",
                                                                 IDACTE: String(l.idActe || ""),
-                                                                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : "Accepter",
+                                                                Exclusion: l.exclusionActe === "Refuser" ? "Refuser" : l.exclusionActe === "Partielle" ? "Partielle" : "Accepter",
                                                                 COEFFICIENT_ASSURANCE: Number(l.coefficientAssur ?? 0),
                                                                 TARIF_ASSURANCE: Number(l.tarifAssurance ?? 0),
                                                                 IDHOSPO: String(l.idHospitalisation || ""),
@@ -484,6 +486,7 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
                                     setCurrentLignes(lignes);
                                 }}
                                 filtreTypeActe={typesActe.find((t) => t.Designation === formData.typeacte) || null}
+                                accordAppliquer={accordApplique}
                             />
                         </Row>
                         <Row>
@@ -495,7 +498,7 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
                                 />
                             </Col>
                             <Col md={7}>
-                                <PaiementInfo formData={formData} setFormData={setFormData} />
+                                <PaiementInfo formData={formData} setFormData={setFormData} onAccord={(montant) => setAccordApplique(prev => ({ montant, seq: (prev?.seq || 0) + 1 }))} />
                             </Col>
                         </Row>
 
@@ -561,6 +564,10 @@ export default function HospitalisationPage({ onSuccess, initialCodePrestation }
                                     Montanttotal: formData.factureTotal || 0,
                                     Partassure: formData.Partassure || 0,
                                     PartAssuranceP: formData.partAssurance || 0,
+                                    // Accord partiel : montant réellement accordé quand des parts ont été saisies manuellement
+                                    MontantAccordeAssurance: (accordApplique !== undefined || currentLignes.some(l => l.Exclusion === "Partielle"))
+                                        ? Math.round(formData.partAssurance || 0)
+                                        : undefined,
                                     SOCIETE_PATIENT: formData.societePatient || "",
                                     medecinId: formData.medecinId || "",
                                     medecinPrescripteur: formData.medecinPrescripteur || "",

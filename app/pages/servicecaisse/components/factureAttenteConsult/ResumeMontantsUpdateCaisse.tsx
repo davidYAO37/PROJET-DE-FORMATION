@@ -15,6 +15,8 @@ type ResumeMontantsProps = {
     modePaiement?: ModeDePaiement["Modepaiement"];
     setModePaiement?: React.Dispatch<React.SetStateAction<string>>;
     patientId?: string;
+    /** Accord global de l'assurance : appelé quand le montant accordé est validé. */
+    onAccord?: (montant: number) => void;
 };
 
 export default function ResumeMontantsUpdateCaisse({
@@ -28,8 +30,10 @@ export default function ResumeMontantsUpdateCaisse({
     modePaiement = "Espèce",
     setModePaiement,
     patientId,
+    onAccord,
 }: ResumeMontantsProps) {
     const [modesPaiement, setModesPaiement] = useState<ModeDePaiement[]>([]);
+    const [accordSaisi, setAccordSaisi] = useState<string>("");
     const montantApayer = Math.max(0, totalPatient - reduction);
     const resteAPayer = Math.max(0, montantApayer - montantEncaisse);
     const provision = useProvisionPatient(patientId);
@@ -85,10 +89,22 @@ export default function ResumeMontantsUpdateCaisse({
                     </Form.Label>
                     <Form.Control
                         className="bg-primary bg-opacity-10 border-primary fw-bold text-primary text-end"
-                        type="text"
-                        value={`${Math.round(partAssurance)} FCFA`}
-                        readOnly
+                        type={onAccord ? "number" : "text"}
+                        min={0}
+                        value={onAccord
+                            ? (accordSaisi !== "" ? accordSaisi : partAssurance)
+                            : `${Math.round(partAssurance)} FCFA`}
+                        onChange={onAccord ? (e) => setAccordSaisi(e.target.value) : undefined}
+                        onBlur={onAccord ? () => {
+                            if (accordSaisi === "") return;
+                            const montant = Math.max(0, Math.round(Number(accordSaisi) || 0));
+                            setAccordSaisi("");
+                            onAccord(montant);
+                        } : undefined}
+                        onKeyDown={onAccord ? (e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); } : undefined}
+                        readOnly={!onAccord}
                         size="lg"
+                        title={onAccord ? "Montant réellement accordé par l'assurance (plafonné à la part théorique)" : undefined}
                     />
                 </Col>
 
