@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user: currentUser, error } = await requireAuth(req, ["admin","caisse"]);
+    const { user: currentUser, error } = await requireAuth(req, ["admin","caisse","accueil"]);
     if (error) return error;
 
     await db();

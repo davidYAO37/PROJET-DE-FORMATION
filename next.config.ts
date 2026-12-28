@@ -29,6 +29,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // NEXT_DIST_DIR permet un second serveur dev isolé (démo guide) sans
+  // verrouiller .next de l'instance principale.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+
   output: "standalone",
 
   poweredByHeader: false,

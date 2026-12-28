@@ -49,6 +49,22 @@ export default function Entreprises() {
   };
 
   useEffect(() => {
+    let isSuper = false;
+    try {
+      const profil = JSON.parse(localStorage.getItem('profil') || 'null');
+      isSuper = profil?.type === 'adminsuper';
+    } catch {
+      isSuper = false;
+    }
+    setIsAdminSuper(isSuper);
+
+    // L'écran (gestion multi-entreprises, impersonation, sauvegardes) est
+    // réservé au super-administrateur : on évite l'appel 403 systématique.
+    if (!isSuper) {
+      setLoading(false);
+      return;
+    }
+
     const fetchEntreprises = async () => {
       try {
         const res = await fetch('/api/entreprise');
@@ -62,13 +78,6 @@ export default function Entreprises() {
       }
     };
     fetchEntreprises();
-
-    try {
-      const profil = JSON.parse(localStorage.getItem('profil') || 'null');
-      setIsAdminSuper(profil?.type === 'adminsuper');
-    } catch {
-      setIsAdminSuper(false);
-    }
   }, []);
 
   const handleConsulterEntreprise = async (entrepriseId?: string) => {
@@ -233,12 +242,18 @@ export default function Entreprises() {
                 <FaDatabase className="me-2" />Sauvegarde BD
               </Button>
             )}
-            <Button variant="success" onClick={() => setShowAddModal(true)}><FaPlus className="me-2" />Ajouter une Entreprise</Button>
+            {isAdminSuper && (
+              <Button variant="success" onClick={() => setShowAddModal(true)}><FaPlus className="me-2" />Ajouter une Entreprise</Button>
+            )}
           </Col>
         </Row>
 
         {loading ? (
           <div className="text-center"><Spinner animation="border" /> Chargement...</div>
+        ) : !isAdminSuper ? (
+          <div className="alert alert-warning text-center">
+            Écran réservé au super-administrateur de la plateforme.
+          </div>
         ) : error ? (
           <div className="text-danger text-center">{error}</div>
         ) : (

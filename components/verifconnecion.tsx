@@ -18,7 +18,8 @@ function Verifconnecion({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
 
     // Public pages that don't require authentication
-    const publicPages = ['/', '/connexion'];
+    // (/guide = guide utilisateur public, accessible sans session)
+    const publicPages = ['/', '/connexion', '/guide'];
     // Le portail patient possède sa propre authentification (cookie dédié),
     // indépendante de la session utilisateur EasyMedical.
     const isPortalPage = pathname.startsWith('/portail');

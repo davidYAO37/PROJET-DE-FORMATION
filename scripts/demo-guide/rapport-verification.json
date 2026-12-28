@@ -1,0 +1,583 @@
+{
+  "base": "http://localhost:3100",
+  "genereLe": "2026-12-28T17:07:43.776Z",
+  "services": {
+    "accueil": [
+      {
+        "capture": "accueil/01-tableau-de-bord.png",
+        "type": "page",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/02-accueil-patient.png",
+        "type": "page",
+        "url": "/pages/serviceaccueil/patient",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/03-salle-attente.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/04-appel-patients.png",
+        "type": "page",
+        "url": "/pages/serviceaccueil/salle-attente",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/05-transferer-patient.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/06-constantes.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/07-planning-medecin.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/08-disponibilite-medecin.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/09-statistiques-rdv.png",
+        "type": "page",
+        "url": "/pages/statistiques-rendezvous",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/10-point-de-saisie.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [
+          "403 http://localhost:3100/api/utilisateurs?entrepriseId=6b325509a91f51f18112aa50"
+        ],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/11-statistiques.png",
+        "type": "page",
+        "url": "/pages/serviceaccueil/statistiques",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/12-guide.png",
+        "type": "page",
+        "url": "/pages/serviceaccueil/guide",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "accueil/13-mot-de-passe.png",
+        "type": "modal",
+        "url": "/pages/serviceaccueil/tpatient",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      }
+    ],
+    "dentaire": [
+      {
+        "capture": "dentaire/01-tableau-de-bord.png",
+        "type": "page",
+        "url": "/pages/servicedentaire/tdentaire",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "dentaire/02-statistiques.png",
+        "type": "page",
+        "url": "/pages/servicedentaire/statistiques",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "dentaire/03-guide.png",
+        "type": "page",
+        "url": "/pages/servicedentaire/guide",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "dentaire/04-mot-de-passe.png",
+        "type": "modal",
+        "url": "/pages/servicedentaire/tdentaire",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      }
+    ],
+    "caisse": [
+      {
+        "capture": "caisse/01-tableau-de-bord.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/02-appel-patients.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/salle-attente",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/03-compte-patient.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/comptePatient",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/04-factures-en-attente.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/listefactures",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/05-saisie-auto-facture.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/06-saisie-manuelle-facture.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/07-facturer-pharmacie.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/08-imprimer-facture.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/09-session-caisse.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/10-facture-a-solder.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/11-point-de-caisse.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/12-liste-encaissement.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/13-liste-facture-annulee.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/14-statistiques.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/statistiques",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/15-guide.png",
+        "type": "page",
+        "url": "/pages/servicecaisse/guide",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "caisse/16-mot-de-passe.png",
+        "type": "modal",
+        "url": "/pages/servicecaisse/tcaisse",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      }
+    ],
+    "facturation": [
+      {
+        "capture": "facturation/01-tableau-de-bord.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/tfacturation",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/02-honoraires-medecins.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/honoraires",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/03-honoraires-apporteurs.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/honoraires-apporteurs",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/04-facturation-assurances.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/factureassurance",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/05-fne.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/fne",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/06-guide.png",
+        "type": "page",
+        "url": "/pages/servicefacturation/guide",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "facturation/07-mot-de-passe.png",
+        "type": "modal",
+        "url": "/pages/servicefacturation/tfacturation",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      }
+    ],
+    "comptabilite": [
+      {
+        "capture": "comptabilite/01-tableau-de-bord.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/tcompta",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/02-caisse.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/caisse",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/03-etat-des-entrees.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/etatentrees",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/04-etat-des-sorties.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/etatsorties",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/05-budget-de-tresorerie.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/budgettresorerie",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/06-recette-depense.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/recettedepense",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/07-bilan-financier.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/bilan",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/08-honoraires-medecins.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/honoraires",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/09-honoraires-apporteurs.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/honoraires-apporteurs",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/10-debiteurs.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/debiteurs",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/11-facturation-assurances.png",
+        "type": "page",
+        "url": "/pages/factureassurance",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/12-fne.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/fne",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/13-guide.png",
+        "type": "page",
+        "url": "/pages/servicecomptabilite/guide",
+        "httpStatus": 200,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      },
+      {
+        "capture": "comptabilite/14-mot-de-passe.png",
+        "type": "modal",
+        "url": "/pages/servicecomptabilite/tcompta",
+        "httpStatus": 200,
+        "modalOuvert": true,
+        "erreursConsole": [],
+        "requetesEchouees": [],
+        "textesSuspects": [],
+        "ok": true
+      }
+    ]
+  },
+  "resume": {
+    "captures": 54,
+    "ecransOk": 54,
+    "erreurs": []
+  }
+}

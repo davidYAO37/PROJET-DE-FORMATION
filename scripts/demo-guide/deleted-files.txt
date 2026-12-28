@@ -1,0 +1,65 @@
+accueil/02-accueil-patient.png.bak
+accueil/03-transferer-patient.png
+accueil/05-constantes.png
+accueil/06-planning-medecin.png
+accueil/07-disponibilite-medecin.png
+accueil/08-point-de-saisie.png
+biologiste/03-liste-examens-valides.png
+biologiste/04-gestion-automates.png
+biologiste/05-parametres-examens.png
+biologiste/06-parametres-biochimie.png
+biologiste/07-statistiques-labo.png
+biologiste/08-releve-de-compte.png
+caisse/02-compte-patient.png
+caisse/03-factures-en-attente.png
+caisse/04-saisie-auto-facture.png
+caisse/05-saisie-manuelle-facture.png
+caisse/06-facturer-pharmacie.png
+caisse/07-facture-a-solder.png
+caisse/08-point-de-caisse.png
+caisse/09-liste-encaissement.png
+caisse/10-liste-facture-annulee.png
+caisse/11-imprimer-facture.png
+comptabilite/02-honoraires.png
+comptabilite/03-caisse.png
+comptabilite/04-etat-des-entrees.png
+comptabilite/05-etat-des-sorties.png
+comptabilite/06-bilan-financier.png
+comptabilite/07-budget-de-tresorerie.png
+comptabilite/08-recette-depense.png
+comptabilite/09-debiteurs.png
+comptabilite/10-facturation-assurances.png
+facturation/03-facturation-assurances.png
+hospitalisation/01-examen-hospitalisation.png
+impressions/01-impression-rapports.png
+infirmier/02-liste-des-patients.png
+infirmier/03-patients-hospitalises.png
+laboratoire/03-liste-resultat-retour.png
+laboratoire/04-resultats-valides.png
+medecin/04-saisir-fiche-prescription.png
+medecin/05-comptes-rendus-radio.png
+medecin/06-statistiques.png
+operation/01-parametrage-operation.png
+pharmacie/02-gestion-du-stock.png
+pharmacie/03-approvisionnement.png
+pharmacie/04-commandes-en-cours.png
+pharmacie/05-fournisseurs.png
+pharmacie/06-historique-mouvements.png
+pharmacie/07-mouvements-manuels.png
+pharmacie/08-inventaire-complet.png
+pharmacie/09-impression-rapports.png
+portail_patient/01-accueil-portail.png
+salle_attente/guide-appel-patients.pdf
+--- Scripts obsolètes supprimés (nettoyage 2e passe) ---
+scripts/capture-guide-screenshots.js    (remplacé par demo-guide/capture-guide.mjs)
+scripts/preview-service-guide.js        (credentials réels en dur, outil remplacé)
+scripts/initLicencePlans.ts             (inexécutable, remplacé par POST /api/licence/init-plans)
+scripts/_tmp-paramlabo.cjs              (fichier temporaire commité par erreur)
+scripts/audit-roles.tmp.cjs             (fichier .tmp)
+scripts/mongo-rs-setup.log              (log)
+scripts/demo-guide/capture.log          (log)
+scripts/demo-guide/probe-keys.mjs       (probe de debug session warnings React)
+scripts/generer-guide-salle-attente.cjs (PDF de sortie non référencé)
+scripts/.tmp-sauvegarde/                (artefact compilé, régénéré par test-sauvegarde-bd.cjs)
+scripts/test-orderform.mjs              (debug ad-hoc, doublon de regenerate-contracts.mjs)
+scripts/test-receipt.mjs                (debug ad-hoc, doublon de regenerate-contracts.mjs)

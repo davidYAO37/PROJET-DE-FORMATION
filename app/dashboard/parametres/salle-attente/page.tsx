@@ -268,7 +268,7 @@ function Parametrage() {
                 </tr>
               )}
               {reglages.ecrans.map((e, i) => (
-                <tr key={e._id}>
+                <tr key={e._id || i}>
                   <td>
                     <Form.Control
                       size="sm"

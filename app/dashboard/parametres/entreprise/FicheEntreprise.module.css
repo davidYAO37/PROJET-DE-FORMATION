@@ -1,0 +1,83 @@
+@media (min-width: 1200px) {
+  .dialog {
+    max-width: min(1440px, 96vw);
+  }
+}
+
+.entete {
+  background: linear-gradient(135deg, var(--bs-primary) 0%, #1a3f9e 100%);
+  color: #fff;
+}
+
+.entete :global(.btn-close) {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.colonneGauche {
+  align-self: flex-start;
+}
+
+@media (min-width: 1200px) {
+  .colonneGauche {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.logoApercu {
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+}
+
+.pastille {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tuile {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.6rem;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tuile:hover {
+  border-color: var(--bs-primary);
+}
+
+.tuileActive {
+  border-color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.navSection {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+}
+
+.navSection:hover {
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary);
+}

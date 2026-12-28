@@ -2,7 +2,7 @@
 
 import { Container, Card, Accordion, Badge } from "react-bootstrap";
 import { GUIDE_SERVICES } from "@/lib/guideContent";
-import ServiceGuidePoints from "@/components/guide/ServiceGuidePoints";
+import ServiceGuide from "@/components/guide/ServiceGuide";
 
 export default function GuidePage() {
   return (
@@ -28,8 +28,7 @@ export default function GuidePage() {
               <Badge bg="light" text="dark" className="border ms-2">{service.points.length} points</Badge>
             </Accordion.Header>
             <Accordion.Body>
-              <p className="text-muted">{service.intro}</p>
-              <ServiceGuidePoints service={service} />
+              <ServiceGuide service={service} showHeader={false} />
             </Accordion.Body>
           </Accordion.Item>
         ))}

@@ -2,41 +2,21 @@
 
 import Link from 'next/link';
 import { useRef, useState, useEffect } from 'react';
-import { Button, Container, Row, Col, Navbar, Nav, Form, Alert, Spinner, Carousel, Card } from 'react-bootstrap';
+import { Button, Container, Row, Col, Navbar, Nav, Form, Alert, Spinner, Card } from 'react-bootstrap';
 import {
   Building, Database, ShieldCheck, FileText, Envelope, ArrowRight,
   CheckCircle, People, GraphUp, ClipboardPulse, Cart, CreditCard2Front,
-  JournalMedical, HeartPulse, Hospital, GenderFemale, Megaphone
+  JournalMedical, HeartPulse, Hospital, GenderFemale, Megaphone,
+  PersonVcard, PcDisplay, Eyedropper, CashCoin, Book
 } from 'react-bootstrap-icons';
+import { LICENCE_MODULES } from '@/lib/licenceModules';
+import { GUIDE_SERVICES } from '@/lib/guideContent';
 
 export default function Home() {
   const formRef = useRef<HTMLFormElement>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [entreprises, setEntreprises] = useState<any[]>([]);
-  const [loadingEntreprises, setLoadingEntreprises] = useState(false);
-  const chargerEntreprises = async () => {
-    setLoadingEntreprises(true);
-    try {
-      const response = await fetch('/api/entreprises');
-      if (response.ok) {
-        const data = await response.json();
-        setEntreprises(data.data || []);
-      } else {
-        console.error('Erreur lors du chargement des entreprises');
-      }
-    } catch (error) {
-      console.error('Erreur:', error);
-    } finally {
-      setLoadingEntreprises(false);
-    }
-  };
-
-  useEffect(() => {
-    chargerEntreprises();
-  }, []);
-
   const handleAccessSpace = () => {
     // La création du super admin se fait hors-ligne (node check-users.js),
     // plus via une route API exposée publiquement.
@@ -93,21 +73,30 @@ export default function Home() {
     { icon: <ClipboardPulse size={28} />, title: 'Dossier patient numérique', text: 'Identité, antécédents, allergies, assurances et documents centralisés.' },
     { icon: <People size={28} />, title: 'Parcours de soins', text: 'Consultations, prescriptions, examens, hospitalisations et rendez-vous.' },
     { icon: <CreditCard2Front size={28} />, title: 'Facturation & caisse', text: 'Encaissements, honoraires, assurances et factures normalisées (FNE) conformes DGI.' },
-    { icon: <Cart size={28} />, title: 'Pharmacie & stock', text: 'Dispensation, inventaire, entrées/sorties et commandes fournisseurs.' },
-    { icon: <JournalMedical size={28} />, title: 'Laboratoire & radio', text: 'Résultats importés des automates, validés et imprimés ; imagerie et comptes rendus.' },
+    { icon: <Cart size={28} />, title: 'Pharmacie & stock', text: 'Dispensation, inventaire, commandes fournisseurs ; mode « stock » complet ou mode « simple » sans gestion de stock.' },
+    { icon: <JournalMedical size={28} />, title: 'Laboratoire & radio', text: 'Résultats importés des automates (Easy Connect), validés et imprimés ; imagerie et comptes rendus.' },
     { icon: <Hospital size={28} />, title: 'Cabinet dentaire', text: 'Odontogramme FDI, devis et plans de traitement, prestations envoyées en caisse.' },
     { icon: <GenderFemale size={28} />, title: 'Maternité & sage-femme', text: 'Carnet de grossesse, suivi du travail, accouchement et nouveau-né.' },
     { icon: <Megaphone size={28} />, title: 'Accueil digital', text: 'Portail patient, salle d’attente connectée et écran d’appel par service.' },
-    { icon: <GraphUp size={28} />, title: 'Pilotage & administration', text: 'Comptabilité, tableaux de bord, RH & paie, parc informatique et consommables.' },
+    { icon: <Eyedropper size={28} />, title: 'Intrants laboratoire', text: 'Stock de réactifs et consommables de laboratoire, alertes de péremption et mouvements.' },
+    { icon: <PersonVcard size={28} />, title: 'RH & paie', text: 'Dossiers du personnel, contrats, congés et bulletins de salaire avec barèmes paramétrables.' },
+    { icon: <PcDisplay size={28} />, title: 'Parc informatique & consommables', text: 'Matériel remis aux agents, entretiens, stock de fournitures, achats et inventaires.' },
+    { icon: <CashCoin size={28} />, title: 'Sessions de caisse', text: 'Ouverture et clôture de sessions de caisse par utilisateur, suivi temps réel de l’activité (options activables).' },
   ];
 
   const dataDomains = [
-    { icon: <Building size={32} />, title: 'Cœur métier', items: ['Patients', 'Utilisateurs', 'Médecins', 'Infirmiers', 'Établissements'] },
-    { icon: <HeartPulse size={32} />, title: 'Soins', items: ['Consultations', 'Odontogrammes', 'Prescriptions', 'Hospitalisations', 'Accouchements'] },
-    { icon: <FileText size={32} />, title: 'Facturation', items: ['Factures & FNE', 'Encaissements', 'Annulations', 'Honoraires', 'Assurances'] },
-    { icon: <Database size={32} />, title: 'Pharmacie & Stock', items: ['Produits', 'Entrées/sorties', 'Inventaires', 'Fournisseurs', 'Mouvements'] },
-    { icon: <JournalMedical size={32} />, title: 'Laboratoire', items: ['Prestations', 'Paramètres bio.', 'Résultats', 'Automates', 'Comptes-rendus'] },
-    { icon: <ShieldCheck size={32} />, title: 'Assurances', items: ['Assurances', 'Sociétés', 'Tarifs conventionnés', 'Partenaires', 'Documents'] },
+    { icon: <Building size={32} />, title: 'Cœur métier', items: ['Patients', 'Praticiens (médecins, infirmiers, sages-femmes)', 'Établissements', 'Utilisateurs', 'Prescripteurs externes'] },
+    { icon: <Megaphone size={32} />, title: 'Rendez-vous & accueil', items: ['Plannings médecins', 'Rendez-vous', 'Tickets de salle d’attente', 'Écrans d’appel'] },
+    { icon: <HeartPulse size={32} />, title: 'Soins', items: ['Consultations', 'Prescriptions', 'Constantes', 'Soins infirmiers', 'Hospitalisations'] },
+    { icon: <Hospital size={32} />, title: 'Cabinet dentaire', items: ['Odontogrammes FDI', 'Devis', 'Plans de traitement', 'Prestations dentaires'] },
+    { icon: <GenderFemale size={32} />, title: 'Maternité', items: ['Carnets de grossesse', 'Consultations prénatales', 'Travail & accouchements', 'Nouveau-nés'] },
+    { icon: <JournalMedical size={32} />, title: 'Laboratoire & imagerie', items: ['Examens', 'Paramètres biologiques', 'Automates (Easy Connect)', 'Comptes rendus', 'Radiologie'] },
+    { icon: <Cart size={32} />, title: 'Pharmacie & stock', items: ['Produits', 'Entrées/sorties', 'Inventaires', 'Fournisseurs', 'Mouvements'] },
+    { icon: <FileText size={32} />, title: 'Facturation & caisse', items: ['Factures & FNE', 'Encaissements', 'Sessions de caisse', 'Annulations', 'Honoraires'] },
+    { icon: <ShieldCheck size={32} />, title: 'Assurances', items: ['Assurances', 'Sociétés partenaires', 'Tarifs conventionnés', 'Bordereaux'] },
+    { icon: <GraphUp size={32} />, title: 'Comptabilité', items: ['Entrées/sorties', 'Budget de trésorerie', 'Bilan financier', 'Débiteurs'] },
+    { icon: <PersonVcard size={32} />, title: 'RH & paie', items: ['Dossiers du personnel', 'Contrats & avenants', 'Congés & absences', 'Bulletins de paie'] },
+    { icon: <PcDisplay size={32} />, title: 'Parc & consommables', items: ['Équipements', 'Remises & restitutions', 'Fournitures', 'Achats & inventaires'] },
   ];
 
   const benefits = [
@@ -125,10 +114,10 @@ export default function Home() {
   ];
 
   const stats = [
-    { value: '20+', label: 'Modules activables' },
-    { value: '30+', label: 'Services & écrans' },
-    { value: '99,99%', label: 'Sécurisé' },
-    { value: '24/24', label: 'Disponibilité' },
+    { value: String(LICENCE_MODULES.length), label: 'Modules activables' },
+    { value: String(GUIDE_SERVICES.filter((s) => s.code !== 'premiers-pas').length), label: 'Services documentés' },
+    { value: 'Dédiée', label: 'Base de données par établissement' },
+    { value: 'À la carte', label: 'Licence par module' },
   ];
 
   const howItWorks = [
@@ -158,8 +147,11 @@ export default function Home() {
               <Nav.Link onClick={() => scrollToSection('overview')}>Vue d’ensemble</Nav.Link>
               <Nav.Link onClick={() => scrollToSection('data')}>Données</Nav.Link>
               <Nav.Link onClick={() => scrollToSection('benefits')}>Avantages</Nav.Link>
-              <Nav.Link onClick={() => scrollToSection('partenaires')}>Partenaires</Nav.Link>
-              <Nav.Link onClick={() => scrollToSection('contact')}>Contactez-nous</Nav.Link>              
+              <Nav.Link as={Link} href="/guide">Guide</Nav.Link>
+              <Nav.Link onClick={() => scrollToSection('contact')}>Contactez-nous</Nav.Link>
+              <Link href="/connexion" className="btn btn-primary btn-sm fw-semibold px-3 ms-lg-2">
+                Se connecter
+              </Link>
             </Nav>
           </Navbar.Collapse>
         </Container>
@@ -178,7 +170,6 @@ export default function Home() {
           <Row className="align-items-center gy-5">
             <Col lg={6} className="animate__animated animate__fadeInLeft">
               <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-3" style={{ background: 'rgba(13,110,253,0.08)', color: '#0d6efd' }}>
-                <span className="badge rounded-pill bg-primary">Nouveau</span>
                 <span className="small fw-semibold">Solution tout-en-un pour la santé</span>
               </div>
               <h1 className="display-4 fw-bold mb-4" style={{ color: '#0d47a1', lineHeight: 1.2 }}>
@@ -199,8 +190,12 @@ export default function Home() {
                   Accéder à mon espace
                   <ArrowRight className="ms-2" size={18} />
                 </Button>
+                <Link href="/guide" className="btn btn-outline-primary btn-lg px-4 fw-semibold">
+                  <Book className="me-2" size={18} />
+                  Découvrir le guide
+                </Link>
                 <Button
-                  variant="outline-primary"
+                  variant="outline-secondary"
                   size="lg"
                   className="px-4 fw-semibold"
                   onClick={() => scrollToSection('contact')}
@@ -231,8 +226,8 @@ export default function Home() {
                       <HeartPulse size={22} color="#198754" />
                     </div>
                     <div>
-                      <p className="mb-0 fw-bold text-dark">+1500</p>
-                      <p className="mb-0 small text-muted">Patients suivis</p>
+                      <p className="mb-0 fw-bold text-dark">Guide en ligne</p>
+                      <p className="mb-0 small text-muted">Prise en main pas à pas</p>
                     </div>
                   </div>
                 </div>
@@ -287,12 +282,12 @@ export default function Home() {
       </section>
 
       {/* --- Modèle de données --- */}
-      <section id="data" className="py-5 bg-light js-fade">
+      <section id="data" className="py-5 bg-white js-fade">
         <Container>
           <Row className="justify-content-center mb-5">
             <Col md={8} className="text-center">
               <h6 className="text-uppercase fw-bold text-info mb-2">Modèle de données</h6>
-              <h2 className="fw-bold mb-3 text-primary">Une base structurée autour de 6 domaines métiers</h2>
+              <h2 className="fw-bold mb-3 text-primary">Une base structurée autour de 12 domaines métiers</h2>
               <p className="text-muted lead">
                 L’application s’appuie sur une base de données robuste organisée autour des entités essentielles du système de santé.
               </p>
@@ -324,7 +319,7 @@ export default function Home() {
       </section>
 
       {/* --- Avantages --- */}
-      <section id="benefits" className="py-5 bg-white js-fade">
+      <section id="benefits" className="py-5 bg-light js-fade">
         <Container>
           <Row className="justify-content-center mb-5">
             <Col md={8} className="text-center">
@@ -349,7 +344,7 @@ export default function Home() {
       </section>
 
       {/* --- Comment ça marche --- */}
-      <section id="how" className="py-5 bg-light js-fade">
+      <section id="how" className="py-5 bg-white js-fade">
         <Container>
           <Row className="justify-content-center mb-5">
             <Col md={8} className="text-center">
@@ -375,67 +370,6 @@ export default function Home() {
                 </Card>
               </Col>
             ))}
-          </Row>
-        </Container>
-      </section>
-
-      {/* --- Partenaires --- */}
-      <section id="partenaires" className="py-5 bg-white js-fade position-relative">
-        <Container>
-          <Row className="justify-content-center">
-            <Col md={8} className="text-center">
-              <h6 className="text-uppercase fw-bold text-info mb-2">Partenaires</h6>
-              <h2 className="fw-bold mb-3 text-primary">Nos partenaires de confiance</h2>
-              <p className="text-muted mb-4">
-                Nous collaborons avec des institutions et acteurs de santé de premier plan pour garantir une qualité de service optimale.
-              </p>
-              <div className="mt-4">
-                {loadingEntreprises ? (
-                  <div className="text-center">
-                    <Spinner animation="border" role="status">
-                      <span className="visually-hidden">Chargement...</span>
-                    </Spinner>
-                  </div>
-                ) : entreprises.length > 0 ? (
-                  <Carousel
-                    indicators={true}
-                    controls={true}
-                    interval={3000}
-                    pause="hover"
-                    className="partenaires-carousel"
-                    prevIcon={<span className="carousel-control-prev-icon" />}
-                    nextIcon={<span className="carousel-control-next-icon" />}
-                  >
-                    {entreprises.reduce((acc: any[][], entreprise, index) => {
-                      const chunkIndex = Math.floor(index / 4);
-                      if (!acc[chunkIndex]) acc[chunkIndex] = [];
-                      if (entreprise.LogoE) acc[chunkIndex].push(entreprise);
-                      return acc;
-                    }, []).filter((chunk) => chunk.length > 0).map((chunk, chunkIndex) => (
-                      <Carousel.Item key={chunkIndex}>
-                        <div className="d-flex justify-content-center gap-4 partenaires-slide">
-                          {chunk.map((entreprise, index) => (
-                            <div key={index} className="text-center partenaire-item">
-                              <img
-                                src={entreprise.LogoE}
-                                alt={entreprise.NomSociete || `Partenaire ${chunkIndex * 4 + index + 1}`}
-                                className="partenaire-logo-medical"
-                                title={entreprise.NomSociete || ''}
-                              />
-                              <p className="mt-2 mb-0 small text-muted fw-semibold">
-                                {entreprise.NomSociete || `Partenaire ${chunkIndex * 4 + index + 1}`}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </Carousel.Item>
-                    ))}
-                  </Carousel>
-                ) : (
-                  <p className="text-muted">Aucun partenaire à afficher</p>
-                )}
-              </div>
-            </Col>
           </Row>
         </Container>
       </section>
@@ -467,7 +401,12 @@ export default function Home() {
                   </ul>
                   <div className="mt-4 p-3 rounded-3" style={{ background: '#e3f2fd' }}>
                     <p className="mb-0 text-muted small">
-                      <strong>Version actuelle :</strong> 0.1.0 — Phase de recette recommandée avant production.
+                      <Book className="me-2" size={16} />
+                      Découvrez aussi notre{' '}
+                      <Link href="/guide" className="fw-semibold text-decoration-none">
+                        guide de prise en main illustré
+                      </Link>{' '}
+                      pour apprendre chaque service pas à pas.
                     </p>
                   </div>
                 </Card.Body>
@@ -525,6 +464,7 @@ export default function Home() {
                 <li><Nav.Link onClick={() => scrollToSection('overview')} className="text-white p-0 mb-2 d-inline-block">Vue d’ensemble</Nav.Link></li>
                 <li><Nav.Link onClick={() => scrollToSection('benefits')} className="text-white p-0 mb-2 d-inline-block">Avantages</Nav.Link></li>
                 <li><Nav.Link onClick={() => scrollToSection('how')} className="text-white p-0 mb-2 d-inline-block">Comment ça marche</Nav.Link></li>
+                <li><Nav.Link as={Link} href="/guide" className="text-white p-0 mb-2 d-inline-block">Guide d&apos;utilisation</Nav.Link></li>
                 <li><Nav.Link onClick={() => scrollToSection('contact')} className="text-white p-0 d-inline-block">Contact</Nav.Link></li>
               </ul>
             </Col>

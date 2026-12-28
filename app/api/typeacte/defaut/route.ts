@@ -69,6 +69,8 @@ export async function POST(req: NextRequest) {
             const typeId = cleVersTypeId.get(regle.cle);
             if (!typeId) continue;
             const cleActuelle = (acte.lettreCle || "").trim().toUpperCase();
+            // Un acte de lettre clé B (biologie) n'est jamais réécrit vers une autre clé.
+            if (cleActuelle === "B" && regle.cle !== "B") continue;
             if (cleActuelle !== regle.cle) {
                 await ActeClinique.updateOne({ _id: acte._id }, { $set: { lettreCle: regle.cle } });
                 actesModifies++;

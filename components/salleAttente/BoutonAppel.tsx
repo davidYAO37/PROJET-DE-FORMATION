@@ -110,8 +110,8 @@ export function SelecteurPoste({ service, postes }: { service: ServiceFile; post
         localStorage.setItem(`salleAttente.poste.${service}`, e.target.value);
       }}
     >
-      {postesDuService.map((p) => (
-        <option key={p._id} value={p.libelle}>
+      {postesDuService.map((p, i) => (
+        <option key={p._id || `${p.service}-${p.libelle}-${i}`} value={p.libelle}>
           {p.libelle}
         </option>
       ))}

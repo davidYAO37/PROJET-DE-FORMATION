@@ -1,6 +1,6 @@
 "use client";
 
-import { Accordion, Badge } from "react-bootstrap";
+import { Accordion, Alert, Badge } from "react-bootstrap";
 import { GuideService } from "@/lib/guideContent";
 
 interface ServiceGuidePointsProps {
@@ -21,13 +21,33 @@ export default function ServiceGuidePoints({ service, idPrefix }: ServiceGuidePo
           </Accordion.Header>
           <Accordion.Body>
             <p>{point.detail}</p>
-            <div className="border rounded overflow-hidden">
+            {point.steps && point.steps.length > 0 && (
+              <ol className="text-muted">
+                {point.steps.map((step, stepIndex) => (
+                  <li key={stepIndex} className="mb-1">{step}</li>
+                ))}
+              </ol>
+            )}
+            {point.astuce && (
+              <Alert variant="info" className="d-flex align-items-start gap-2 py-2">
+                <i className="bi bi-lightbulb"></i>
+                <div>{point.astuce}</div>
+              </Alert>
+            )}
+            <a
+              href={point.image}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Ouvrir la capture en pleine taille"
+              className="d-block border rounded overflow-hidden"
+            >
               <img
                 src={point.image}
                 alt={`Capture d'écran : ${point.title} (${service.label})`}
+                loading="lazy"
                 style={{ width: "100%", display: "block" }}
               />
-            </div>
+            </a>
           </Accordion.Body>
         </Accordion.Item>
       ))}

@@ -315,7 +315,7 @@ export default function TablePrestationsUpdate({ assuranceId = 1, saiTaux = 0, a
 
     useEffect(() => {
         // Charger actes cliniques depuis /api/actesclinique (paginé)
-        fetch("/api/actesclinique?limit=1000")
+        fetch("/api/actesclinique?limit=10000")
             .then((r) => r.json())
             .then((payload) => {
                 const list = Array.isArray(payload?.data) ? payload.data : [];

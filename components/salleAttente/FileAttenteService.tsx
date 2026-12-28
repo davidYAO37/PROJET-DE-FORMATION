@@ -328,8 +328,8 @@ export default function FileAttenteService({
           <Form.Group>
             <Form.Label className="small text-muted mb-1">Poste d&apos;appel</Form.Label>
             <Form.Select size="sm" value={posteEffectif} onChange={(e) => choisirPoste(e.target.value)}>
-              {postesDuService.map((p) => (
-                <option key={p._id} value={p.libelle}>
+              {postesDuService.map((p, i) => (
+                <option key={p._id || `${p.service}-${p.libelle}-${i}`} value={p.libelle}>
                   {p.libelle}
                 </option>
               ))}
@@ -342,7 +342,7 @@ export default function FileAttenteService({
             <Form.Select size="sm" value={medecinFiltre} onChange={(e) => setMedecinFiltre(e.target.value)}>
               <option value="">Tous</option>
               {medecins.map((m) => (
-                <option key={m._id} value={String(m._id)}>
+                <option key={m._id || nomMedecin(m)} value={String(m._id)}>
                   {nomMedecin(m)}
                 </option>
               ))}
@@ -423,7 +423,7 @@ export default function FileAttenteService({
               <Form.Select value={orienterMedecin} onChange={(e) => setOrienterMedecin(e.target.value)}>
                 <option value="">— Non précisé —</option>
                 {medecins.map((m) => (
-                  <option key={m._id} value={String(m._id)}>
+                  <option key={m._id || nomMedecin(m)} value={String(m._id)}>
                     {nomMedecin(m)}
                   </option>
                 ))}
@@ -488,7 +488,7 @@ export default function FileAttenteService({
               <Form.Select value={nouveau.medecinId} onChange={(e) => setNouveau({ ...nouveau, medecinId: e.target.value })}>
                 <option value="">— Non précisé —</option>
                 {medecins.map((m) => (
-                  <option key={m._id} value={String(m._id)}>
+                  <option key={m._id || nomMedecin(m)} value={String(m._id)}>
                     {nomMedecin(m)}
                   </option>
                 ))}
