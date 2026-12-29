@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Form } from "react-bootstrap";
 import { matchesSearch } from "@/lib/searchText";
+import FloatingDropdown from "@/components/FloatingDropdown";
 
 export interface ComboOption {
   value: string;
@@ -32,19 +33,11 @@ export default function ComboRecherche({
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
   const filtered = useMemo(() => {
     if (!searchTerm) return options;
     return options.filter((o) => matchesSearch(searchTerm, o.label, o.detail));
   }, [searchTerm, options]);
-
-  useEffect(() => {
-    if (showDropdown && inputRef.current) {
-      const rect = inputRef.current.getBoundingClientRect();
-      setDropdownPosition({ top: rect.bottom + 5, left: rect.left, width: rect.width });
-    }
-  }, [showDropdown]);
 
   const handleClickOutside = useCallback((event: MouseEvent) => {
     if (
@@ -97,21 +90,12 @@ export default function ComboRecherche({
         </button>
       )}
       {showDropdown && (
-        <div
-          ref={dropdownRef}
-          style={{
-            position: "fixed",
-            top: `${dropdownPosition.top}px`,
-            left: `${dropdownPosition.left}px`,
-            width: `${dropdownPosition.width}px`,
-            maxHeight: "200px",
-            overflow: "auto",
-            backgroundColor: "white",
-            border: "1px solid #dee2e6",
-            borderRadius: "0.375rem",
-            boxShadow: "0 0.5rem 1rem rgba(0, 0, 0, 0.15)",
-            zIndex: 1060,
-          }}
+        <FloatingDropdown
+          anchorRef={inputRef}
+          open={showDropdown}
+          innerRef={dropdownRef}
+          maxHeight={200}
+          zIndex={1060}
         >
           {filtered.length === 0 ? (
             <div style={{ padding: "8px", color: "#6c757d", fontSize: "13px" }}>Aucun résultat</div>
@@ -139,7 +123,7 @@ export default function ComboRecherche({
               </div>
             ))
           )}
-        </div>
+        </FloatingDropdown>
       )}
     </div>
   );

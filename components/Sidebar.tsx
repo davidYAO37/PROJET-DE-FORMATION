@@ -720,6 +720,17 @@ export default function Sidebar() {
                         </Link>
                       </li>
                       )}
+                      {!loading && user && user.type === "admin" && (
+                      <li>
+                        <Link
+                          href="/dashboard/parametres/nettoyage-factures"
+                          className="sidebar-link-medical d-flex align-items-center"
+                        >
+                          <i className="bi bi-eraser-fill me-2 text-danger"></i>{" "}
+                          Nettoyage factures à solder
+                        </Link>
+                      </li>
+                      )}
                       <li>
                         <button
                           className="sidebar-link-medical d-flex align-items-center w-100 text-start border-0 bg-transparent"

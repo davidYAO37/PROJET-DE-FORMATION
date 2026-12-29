@@ -3,10 +3,13 @@ import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { getTenantModel } from '@/lib/tenantModels';
 import { IOperation } from '@/models/operation';
 
-const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable'];
+// GET : 'caisse' inclus — le catalogue des opérations sert à la fiche de bon
+// d'entrée/sortie (droit « caisse_operations »). POST = paramétrage, restreint.
+const READ_ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'caisse'];
+const WRITE_ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'caisse'];
 
 export async function GET(request: NextRequest) {
-  const { context, response } = await withTenant(request, ROLES);
+  const { context, response } = await withTenant(request, READ_ROLES);
   if (!context) return response;
   const Operation = getTenantModel<IOperation>(context.connection, 'Operation');
 
@@ -20,7 +23,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { context, response } = await withTenant(request, ROLES);
+  const { context, response } = await withTenant(request, WRITE_ROLES);
   if (!context) return response;
   const Operation = getTenantModel<IOperation>(context.connection, 'Operation');
   const tenantFilter = getTenantFilter(context);

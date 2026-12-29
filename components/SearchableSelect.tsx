@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Form } from "react-bootstrap";
 import { normalizeText } from "@/lib/searchText";
+import FloatingDropdown from "./FloatingDropdown";
 
 export type SearchableSelectOption = {
   value: string;
@@ -34,7 +35,6 @@ export default function SearchableSelect({
 }: Props) {
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -43,13 +43,6 @@ export default function SearchableSelect({
   const filtres = terme
     ? options.filter((o) => normalizeText(`${o.label} ${o.hint || ""}`).includes(terme))
     : options;
-
-  useEffect(() => {
-    if (open && inputRef.current) {
-      const rect = inputRef.current.getBoundingClientRect();
-      setPosition({ top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 280) });
-    }
-  }, [open]);
 
   useEffect(() => {
     const handle = (e: MouseEvent) => {
@@ -92,14 +85,7 @@ export default function SearchableSelect({
         style={{ fontSize: 13 }}
       />
       {open && (
-        <div
-          ref={dropdownRef}
-          style={{
-            position: "fixed", top: position.top, left: position.left, width: position.width,
-            maxHeight: 260, overflow: "auto", background: "white", border: "1px solid #dee2e6",
-            borderRadius: 6, boxShadow: "0 .5rem 1rem rgba(0,0,0,.15)", zIndex: 2000,
-          }}
-        >
+        <FloatingDropdown anchorRef={inputRef} open={open} innerRef={dropdownRef} minWidth={280} maxHeight={260}>
           <div style={{ padding: "4px 8px", fontSize: 11, color: "#6c757d", background: "#f8f9fa", borderBottom: "1px solid #eee" }}>
             {filtres.length} résultat{filtres.length > 1 ? "s" : ""}
           </div>
@@ -126,7 +112,7 @@ export default function SearchableSelect({
               {o.hint && <span className="text-muted" style={{ fontSize: 11 }}> — {o.hint}</span>}
             </div>
           ))}
-        </div>
+        </FloatingDropdown>
       )}
     </div>
   );

@@ -5,6 +5,8 @@ import { Modal, Form, Button, Table, Card, Dropdown } from 'react-bootstrap';
 import { FaCalendarAlt, FaPrint, FaUser, FaCreditCard, FaCalendarDay, FaCalendarCheck, FaEye, FaUserTie, FaSyncAlt, FaUndo, FaFileAlt } from 'react-icons/fa';
 import { generatePrintHeader, generatePrintFooter, createPrintWindow, createPrintWindowWithoutHeader, extractContentWithoutHeaderAndFooter } from '@/utils/printRecu';
 import { useEntreprise } from '@/hooks/useEntreprise';
+import { useAuthUser } from '@/hooks/useAuthUser';
+import type { BonCaisseDoc } from '@/utils/printBonCaisse';
 import { calculerPeriodeRapide, type ClePeriodeRapide } from './periodeRapide';
 
 interface PointCaisseModalProps {
@@ -149,7 +151,20 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionId, setSessionId] = useState('');
   const [preset, setPreset] = useState<ClePeriodeRapide | 'personnalise'>('mois');
+  const [mouvements, setMouvements] = useState<BonCaisseDoc[]>([]);
+  const [recetteDepense, setRecetteDepense] = useState<{
+    lignes: any[];
+    totaux: { totalRecette: number; totalDepense: number; solde: number };
+  }>({ lignes: [], totaux: { totalRecette: 0, totalDepense: 0, solde: 0 } });
   const { entreprise } = useEntreprise();
+  const { user: authUser } = useAuthUser();
+
+  // Mouvements divers (bons d'entrée/sortie du journal) : section séparée du
+  // point de caisse, réservée aux détenteurs du droit journal — par défaut
+  // comptable et admin.
+  const actionsUser = authUser?.permissions?.actions || [];
+  const peutVoirJournal = authUser?.type === 'admin' || authUser?.type === 'adminsuper' || authUser?.type === 'comptable'
+    || actionsUser.includes('*') || actionsUser.includes('caisse_journal') || actionsUser.includes('caisse_operations');
 
   // Initialiser les dates avec le mois actuel (date LOCALE : toISOString
   // décalerait d'un jour hors UTC)
@@ -365,7 +380,159 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
       return [];
     } finally {
       setLoading(false);
+      void chargerMouvements({
+        dateDebut: filtres.dateDebut,
+        dateFin: filtres.dateFin,
+        sessionId: filtres.sessionId,
+        caissiere: filtres.caissiere
+      });
+      void chargerRecetteDepense({
+        dateDebut: filtres.dateDebut,
+        dateFin: filtres.dateFin,
+        sessionId: filtres.sessionId,
+        caissiere: filtres.caissiere,
+        modePaiement: filtres.modePaiement
+      });
     }
+  };
+
+  // Journal de caisse (entrées/sorties diverses) sur la même période :
+  // section séparée, non incluse dans les totaux d'encaissements.
+  const chargerMouvements = async (filtres: { dateDebut: string; dateFin: string; sessionId: string; caissiere: string }) => {
+    if (!peutVoirJournal || !filtres.dateDebut || !filtres.dateFin) {
+      setMouvements([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/caisse?dateDebut=${filtres.dateDebut}&dateFin=${filtres.dateFin}`, { cache: 'no-store' });
+      const json = res.ok ? await res.json() : { data: [] };
+      let liste: BonCaisseDoc[] = json.data || [];
+      if (filtres.sessionId) {
+        // Une session bornée : tous les bons rattachés à cette session.
+        liste = liste.filter((m) => String(m.sessionCaisseId || '') === String(filtres.sessionId));
+      } else if (filtres.caissiere) {
+        // Même règle que l'API point de caisse : chaque mot du nom doit
+        // figurer dans « Saisi par ».
+        const mots = filtres.caissiere.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        liste = liste.filter((m) => {
+          const saisiPar = (m.AjouterParC || '').trim().toLowerCase();
+          return mots.every((mot) => saisiPar.includes(mot));
+        });
+      }
+      setMouvements(liste);
+    } catch {
+      setMouvements([]);
+    }
+  };
+
+  // Cahier Recette / Dépense de la période affichée : recettes = encaissements
+  // + entrées diverses, dépenses = sorties + honoraires médecins/apporteurs.
+  // Suit les filtres applicables : session, caissière, mode de paiement.
+  const chargerRecetteDepense = async (filtres: {
+    dateDebut: string; dateFin: string; sessionId: string; caissiere: string; modePaiement: string;
+  }) => {
+    if (!peutVoirJournal || !filtres.dateDebut || !filtres.dateFin) {
+      setRecetteDepense({ lignes: [], totaux: { totalRecette: 0, totalDepense: 0, solde: 0 } });
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/comptabilite/recettedepense?dateDebut=${filtres.dateDebut}&dateFin=${filtres.dateFin}&limit=10000`,
+        { cache: 'no-store' }
+      );
+      const json = res.ok ? await res.json() : null;
+      let liste: any[] = json?.data || [];
+      if (filtres.sessionId) {
+        liste = liste.filter((l) => String(l.sessionCaisseId || '') === String(filtres.sessionId));
+      } else if (filtres.caissiere) {
+        // Même règle que l'API point de caisse : chaque mot du nom requis.
+        const mots = filtres.caissiere.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        liste = liste.filter((l) => {
+          const qui = (l.caissiere || '').trim().toLowerCase();
+          return mots.every((mot) => qui.includes(mot));
+        });
+      }
+      if (filtres.modePaiement && filtres.modePaiement !== 'TOUS LES PAIEMENTS') {
+        const norm = (v?: string) =>
+          (v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+        // Les écritures sans mode de paiement (bons divers) sont en espèces.
+        liste = liste.filter((l) => norm(l.modePaiement || 'espèces') === norm(filtres.modePaiement));
+      }
+      const totalRecette = liste.reduce((s, l) => s + (l.recette || 0), 0);
+      const totalDepense = liste.reduce((s, l) => s + (l.depense || 0), 0);
+      setRecetteDepense({
+        lignes: liste,
+        totaux: { totalRecette, totalDepense, solde: totalRecette - totalDepense }
+      });
+    } catch {
+      setRecetteDepense({ lignes: [], totaux: { totalRecette: 0, totalDepense: 0, solde: 0 } });
+    }
+  };
+
+  // Impression du cahier Recette / Dépense (tel qu'affiché : filtres appliqués).
+  const imprimerRecetteDepense = () => {
+    const now = new Date();
+    const lignesHTML = recetteDepense.lignes.map((l, i) => `
+      <tr style="background:${i % 2 === 0 ? '#fffde7' : '#fff'}">
+        <td style="text-align:center;padding:5px 4px;border:1px solid #ccc">${l.date ? new Date(l.date).toLocaleDateString('fr-FR') : '-'}</td>
+        <td style="text-align:left;padding:5px 8px;border:1px solid #ccc">${l.libelle || '-'}</td>
+        <td style="text-align:left;padding:5px 8px;border:1px solid #ccc">${l.nomPrenoms || '-'}</td>
+        <td style="text-align:left;padding:5px 8px;border:1px solid #ccc">${l.modePaiement || 'Espèces'}</td>
+        <td style="text-align:left;padding:5px 8px;border:1px solid #ccc">${l.caissiere || '-'}</td>
+        <td style="text-align:right;padding:5px 8px;border:1px solid #ccc;font-weight:bold;color:${l.recette > 0 ? '#000' : '#999'}">${l.recette > 0 ? fmtMontant(l.recette) : '0'}</td>
+        <td style="text-align:right;padding:5px 8px;border:1px solid #ccc;font-weight:bold;color:${l.depense > 0 ? '#000' : '#999'}">${l.depense > 0 ? fmtMontant(l.depense) : '0'}</td>
+      </tr>
+    `).join('');
+
+    const contexte = [
+      sessionCourante ? `Session : ${sessionCourante.caissiere}` : `Période : du ${dateDebut.split('-').reverse().join('/')} au ${dateFin.split('-').reverse().join('/')}`,
+      caissiere && !sessionId ? `Caissière : ${caissiere}` : '',
+      modePaiement !== 'TOUS LES PAIEMENTS' ? `Paiement : ${modePaiement}` : ''
+    ].filter(Boolean).join(' &nbsp;|&nbsp; ');
+
+    const contenu = `
+      <div style="font-family:Arial,sans-serif;font-size:12px;color:#000">
+        <div style="text-align:center">
+          <h2 style="font-size:20px;font-weight:bold;color:#2d3748;margin:8px 0">CAHIER RECETTE / DÉPENSE</h2>
+        </div>
+        <div style="margin:12px 0 10px 0;font-size:12px;font-weight:bold">${contexte}</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <thead>
+            <tr style="background:#f9a825;color:#000">
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:center;width:80px">DATE</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:center">LIBELLÉ</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:center">BÉNÉFICIAIRE / PATIENT</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:center">PAIEMENT</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:center">CAISSIÈRE</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:right;width:100px">RECETTE</th>
+              <th style="padding:8px 4px;border:1px solid #ccc;text-align:right;width:100px">DÉPENSE</th>
+            </tr>
+          </thead>
+          <tbody>${lignesHTML}</tbody>
+        </table>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px">
+          <tr>
+            <td style="text-align:right;font-weight:bold;padding:4px 8px">Total recettes :</td>
+            <td style="text-align:right;font-weight:bold;color:#2e7d32;border:1px dashed #333;padding:4px 8px;width:110px">${fmtMontant(recetteDepense.totaux.totalRecette)}</td>
+          </tr>
+          <tr>
+            <td style="text-align:right;font-weight:bold;padding:4px 8px">Total dépenses :</td>
+            <td style="text-align:right;font-weight:bold;color:#b71c1c;border:1px dashed #333;padding:4px 8px;width:110px">${fmtMontant(recetteDepense.totaux.totalDepense)}</td>
+          </tr>
+        </table>
+        <div style="margin-top:16px;display:flex;align-items:center;gap:20px">
+          <div style="border:2px solid #333;padding:8px 24px;font-weight:bold;font-size:13px">SOLDE CAISSE</div>
+          <div style="background:#d0d0d0;padding:8px 32px;font-weight:bold;font-size:15px;color:${recetteDepense.totaux.solde >= 0 ? '#006064' : '#880e4f'}">${fmtMontant(recetteDepense.totaux.solde)} F CFA</div>
+        </div>
+        <div style="margin-top:16px;font-size:11px;color:#444">
+          Imprimé par ${localStorage.getItem('uid') || 'Utilisateur'} le ${now.toLocaleDateString('fr-FR')} à ${now.toLocaleTimeString('fr-FR')}
+        </div>
+      </div>
+    `;
+
+    const headerHTML = generatePrintHeader(entreprise);
+    const footerHTML = generatePrintFooter(entreprise);
+    createPrintWindow('Cahier Recette / Dépense', headerHTML, contenu, footerHTML);
   };
 
   // Charge le point avec les mêmes filtres et récupère le regroupement par type d'acte
@@ -1158,7 +1325,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
         </Modal.Title>
       </Modal.Header>
 
-      <Modal.Body className="bg-light d-flex flex-column">
+      <Modal.Body className="bg-light d-flex flex-column" style={{ overflowY: 'auto' }}>
         {/* Carte période + filtres : compacte, le tableau garde la hauteur */}
         <Card className="border-0 shadow-sm mb-3">
           <Card.Body className="p-3">
@@ -1469,7 +1636,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
         </div>
 
         {/* Tableau des encaissements : occupe la hauteur restante, défilement interne */}
-        <Card className="border-0 shadow-sm flex-grow-1 d-flex flex-column" style={{ minHeight: 0 }}>
+        <Card className="border-0 shadow-sm flex-grow-1 d-flex flex-column" style={{ minHeight: 320 }}>
           <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
             <span className="fw-semibold">
               <FaCalendarAlt className="me-2 text-muted" />
@@ -1545,7 +1712,7 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
                   </tbody>
                   <tfoot className="table-secondary fw-bold">
                     <tr>
-                      <td colSpan={5} className="text-end">TOTAUX :</td>
+                      <td colSpan={4} className="text-end">TOTAUX :</td>
                       <td className="text-end">{totaux.totalActe?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
                       <td></td>
                       <td className="text-end">{totaux.totalAssurance?.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}</td>
@@ -1561,6 +1728,190 @@ const PointCaisseModal: React.FC<PointCaisseModalProps> = ({ show, onHide }) => 
             )}
           </Card.Body>
         </Card>
+
+        {/* Mouvements divers : bons d'entrée/sortie du journal, section
+            séparée — n'entre PAS dans les totaux d'encaissements ci-dessus. */}
+        {peutVoirJournal && (
+          <Card className="border-0 shadow-sm mt-3">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-2">
+              <span className="fw-semibold">
+                <FaFileAlt className="me-2 text-muted" />
+                Mouvements divers (entrées / sorties hors encaissements)
+              </span>
+              <span
+                className="d-inline-flex rounded-pill px-2 py-1 fw-semibold"
+                style={{ fontSize: '0.75rem', backgroundColor: 'rgba(245,158,11,0.12)', color: '#92400e' }}
+              >
+                {mouvements.length} bon{mouvements.length > 1 ? 's' : ''}
+              </span>
+            </Card.Header>
+            <Card.Body className="p-0">
+              {mouvements.length === 0 ? (
+                <div className="text-center py-3 text-muted small">Aucun mouvement divers sur la période</div>
+              ) : (
+                <div className="table-responsive" style={{ maxHeight: 320, overflowY: 'auto' }}>
+                  <Table hover size="sm" className="align-middle mb-0" style={{ fontSize: '0.8rem' }}>
+                  <thead>
+                    <tr>
+                      <th style={THEAD_STYLE} className="text-center">Date</th>
+                      <th style={THEAD_STYLE} className="text-center">Heure</th>
+                      <th style={THEAD_STYLE} className="text-center">Sens</th>
+                      <th style={THEAD_STYLE}>Opération</th>
+                      <th style={THEAD_STYLE}>Motif</th>
+                      <th style={THEAD_STYLE}>Bénéficiaire / Émetteur</th>
+                      <th style={THEAD_STYLE} className="text-end">Montant</th>
+                      <th style={THEAD_STYLE}>Saisi par</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mouvements.map((m) => {
+                      const isEntree = (m.typeC || '').includes('Entrée');
+                      return (
+                        <tr key={m._id}>
+                          <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                            {m.dAteC ? new Date(m.dAteC).toLocaleDateString('fr-FR') : ''}
+                          </td>
+                          <td className="text-center">{m.HeureC || ''}</td>
+                          <td className="text-center">
+                            <span
+                              className="d-inline-flex rounded-pill px-2 fw-semibold"
+                              style={{
+                                fontSize: '0.68rem',
+                                backgroundColor: isEntree ? 'rgba(25,135,84,0.12)' : 'rgba(220,53,69,0.12)',
+                                color: isEntree ? '#146c43' : '#842029',
+                              }}
+                            >
+                              {isEntree ? 'Entrée' : 'Sortie'}
+                            </span>
+                          </td>
+                          <td>{m.Operation || ''}</td>
+                          <td style={CELLULE_TROP_PLEIN} title={m.MOtif || ''}>{m.MOtif}</td>
+                          <td style={CELLULE_TROP_PLEIN} title={m.NomPrenoms || ''}>{m.NomPrenoms}</td>
+                          <td className={`text-end fw-bold ${isEntree ? 'text-success' : 'text-danger'}`}>
+                            {(m.MOntantC || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                          </td>
+                          <td style={CELLULE_TROP_PLEIN} title={m.AjouterParC || ''}>{m.AjouterParC}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="table-secondary fw-bold">
+                    <tr>
+                      <td colSpan={6} className="text-end">Entrées diverses :</td>
+                      <td className="text-end text-success">
+                        {mouvements.filter((m) => (m.typeC || '').includes('Entrée')).reduce((s, m) => s + (m.MOntantC || 0), 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td colSpan={6} className="text-end">Sorties diverses :</td>
+                      <td className="text-end text-danger">
+                        {mouvements.filter((m) => (m.typeC || '').includes('Sortie')).reduce((s, m) => s + (m.MOntantC || 0), 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                  </Table>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        )}
+
+        {/* Cahier Recette / Dépense de la période : journal consolidé
+            (recettes, dépenses, solde) — global à la période affichée. */}
+        {peutVoirJournal && (
+          <Card className="border-0 shadow-sm mt-3">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-2">
+              <span className="fw-semibold">
+                <FaFileAlt className="me-2 text-muted" />
+                Cahier Recette / Dépense
+                <span className="text-muted fw-normal small ms-2">filtres du point appliqués</span>
+              </span>
+              <span className="d-flex align-items-center gap-2">
+                <span
+                  className="d-inline-flex rounded-pill px-2 py-1 fw-semibold"
+                  style={{ fontSize: '0.75rem', backgroundColor: 'rgba(15,118,110,0.10)', color: '#0f766e' }}
+                >
+                  {recetteDepense.lignes.length} écriture{recetteDepense.lignes.length > 1 ? 's' : ''}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline-secondary"
+                  className="py-0"
+                  onClick={imprimerRecetteDepense}
+                  disabled={recetteDepense.lignes.length === 0}
+                  title="Imprimer le cahier Recette / Dépense"
+                >
+                  <FaPrint className="me-1" />
+                  Imprimer
+                </Button>
+              </span>
+            </Card.Header>
+            <Card.Body className="p-0">
+              {recetteDepense.lignes.length === 0 ? (
+                <div className="text-center py-3 text-muted small">Aucune écriture sur la période</div>
+              ) : (
+                <div className="table-responsive" style={{ maxHeight: 300, overflowY: 'auto' }}>
+                  <Table hover size="sm" className="align-middle mb-0" style={{ fontSize: '0.8rem' }}>
+                    <thead>
+                      <tr>
+                        <th style={THEAD_STYLE} className="text-center">Date</th>
+                        <th style={THEAD_STYLE}>Libellé</th>
+                        <th style={THEAD_STYLE}>Source</th>
+                        <th style={THEAD_STYLE}>Bénéficiaire / Patient</th>
+                        <th style={THEAD_STYLE}>Caissière</th>
+                        <th style={THEAD_STYLE} className="text-end">Recette</th>
+                        <th style={THEAD_STYLE} className="text-end">Dépense</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recetteDepense.lignes.map((l, i) => (
+                        <tr key={i}>
+                          <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                            {l.date ? new Date(l.date).toLocaleDateString('fr-FR') : ''}
+                          </td>
+                          <td style={CELLULE_TROP_PLEIN} title={l.libelle || ''}>{l.libelle}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{l.source || ''}</td>
+                          <td style={CELLULE_TROP_PLEIN} title={l.nomPrenoms || ''}>{l.nomPrenoms}</td>
+                          <td style={CELLULE_TROP_PLEIN} title={l.caissiere || ''}>{l.caissiere || '-'}</td>
+                          <td className="text-end fw-bold text-success">
+                            {l.recette ? l.recette.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) : ''}
+                          </td>
+                          <td className="text-end fw-bold text-danger">
+                            {l.depense ? l.depense.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="fw-bold">
+                      <tr>
+                        <td colSpan={5} className="text-end">Total recettes :</td>
+                        <td className="text-end text-success">
+                          {recetteDepense.totaux.totalRecette.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                        </td>
+                        <td></td>
+                      </tr>
+                      <tr>
+                        <td colSpan={5} className="text-end">Total dépenses :</td>
+                        <td></td>
+                        <td className="text-end text-danger">
+                          {recetteDepense.totaux.totalDepense.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                        </td>
+                      </tr>
+                      <tr className="table-secondary">
+                        <td colSpan={5} className="text-end">Solde caisse :</td>
+                        <td colSpan={2} className="text-end" style={{ color: recetteDepense.totaux.solde >= 0 ? '#006064' : '#880e4f' }}>
+                          {recetteDepense.totaux.solde.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </Table>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        )}
       </Modal.Body>
 
       <Modal.Footer className="bg-white d-flex justify-content-between">

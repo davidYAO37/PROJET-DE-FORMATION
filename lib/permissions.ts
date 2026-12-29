@@ -80,6 +80,16 @@ export const PERMISSION_ACTIONS = [
     modules: ["caisse"],
   },
   {
+    code: "caisse_operations",
+    label: "Enregistrer des bons d'entrée et de sortie de caisse",
+    modules: ["caisse", "comptabilite"],
+  },
+  {
+    code: "caisse_journal",
+    label: "Consulter le journal complet de caisse (bons, toutes périodes)",
+    modules: ["caisse", "comptabilite"],
+  },
+  {
     code: "reduction_facture",
     label: "Appliquer des réductions sur les factures",
     modules: ["caisse", "facturation"],
@@ -177,7 +187,7 @@ export const ROLE_ACTIONS: Record<string, string[]> = {
   infirmier: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
   sagefemme: ["laboratoire_reception", "laboratoire_saisie", "consultation_ajout"],
   caisse: ["consultation_ajout", "fne_lecture"],
-  comptable: ["consultation_ajout", "fne_lecture", "fne_gestion"],
+  comptable: ["consultation_ajout", "fne_lecture", "fne_gestion", "caisse_operations", "caisse_journal"],
   facturation: ["consultation_ajout", "fne_lecture", "fne_gestion"],
   pharmacien: ["parametrage_pharmacie"],
   // Accès intrants par défaut (lecture + gestion) : ajustable utilisateur par

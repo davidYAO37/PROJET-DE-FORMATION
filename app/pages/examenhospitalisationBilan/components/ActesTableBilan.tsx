@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert, Dropdown } from "react-bootstrap";
+import FloatingDropdown from "@/components/FloatingDropdown";
 import { matchesSearch } from "@/lib/searchText";
 import { acteAppartientAuType, FiltreTypeActe } from "@/lib/typeActe";
 import LitSelector, { LitSelection } from "@/components/LitSelector";
@@ -106,7 +107,6 @@ const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect, filtr
     const [showDropdown, setShowDropdown] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
     const actesProposes = useMemo(() => {
         if (!filtreType) return actes;
@@ -119,17 +119,6 @@ const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect, filtr
             matchesSearch(searchTerm, a.Designation, a.LettreCle)
         );
     }, [searchTerm, actesProposes]);
-
-    useEffect(() => {
-        if (showDropdown && inputRef.current) {
-            const rect = inputRef.current.getBoundingClientRect();
-            setDropdownPosition({
-                top: rect.bottom + 5,
-                left: rect.left,
-                width: rect.width
-            });
-        }
-    }, [showDropdown]);
 
     const handleClickOutside = useCallback((event: MouseEvent) => {
         if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node) &&
@@ -169,21 +158,11 @@ const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect, filtr
                 style={{ fontSize: '13px' }}
             />
             {showDropdown && (
-                <div
-                    ref={dropdownRef}
-                    style={{
-                        position: 'fixed',
-                        top: `${dropdownPosition.top}px`,
-                        left: `${dropdownPosition.left}px`,
-                        width: `${dropdownPosition.width}px`,
-                        maxHeight: '200px',
-                        overflow: 'auto',
-                        backgroundColor: 'white',
-                        border: '1px solid #dee2e6',
-                        borderRadius: '0.375rem',
-                        boxShadow: '0 0.5rem 1rem rgba(0, 0, 0, 0.15)',
-                        zIndex: 1000
-                    }}
+                <FloatingDropdown
+                    anchorRef={inputRef}
+                    open={showDropdown}
+                    innerRef={dropdownRef}
+                    maxHeight={200}
                 >
                     {filteredActes.length === 0 ? (
                         <div style={{ padding: '8px', color: '#6c757d', fontSize: '13px' }}>
@@ -224,7 +203,7 @@ const ActeSelect = memo(function ActeSelect({ actes, selectedId, onSelect, filtr
                             </div>
                         ))
                     )}
-                </div>
+                </FloatingDropdown>
             )}
         </div>
     );

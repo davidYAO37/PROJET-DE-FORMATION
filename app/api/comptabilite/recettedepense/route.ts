@@ -10,7 +10,7 @@ import { IHonorairePaye } from '@/models/HonorairePaye';
 import { IPaiementApporteur } from '@/models/PaiementApporteur';
 import { checkApporteurActif } from '@/lib/apporteurService';
 
-const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation'];
+const ROLES = ['admin', 'medecin', 'accueil', 'infirmier', 'comptable', 'facturation', 'caisse'];
 
 const MODES_EXCLUS = ['cheque', 'carte de credit'];
 
@@ -74,6 +74,8 @@ export async function GET(request: NextRequest) {
         recette: isEntree ? (c.MOntantC || 0) : 0,
         depense: isEntree ? 0 : (c.MOntantC || 0),
         source: isEntree ? 'CAISSE ENTRÉE' : 'CAISSE SORTIE',
+        caissiere: c.AjouterParC || '',
+        sessionCaisseId: c.sessionCaisseId || null,
       });
     }
 
@@ -96,6 +98,8 @@ export async function GET(request: NextRequest) {
         depense: 0,
         modePaiement: c.Modepaiement || '',
         source: 'CONSULTATION',
+        caissiere: c.Caissiere || '',
+        sessionCaisseId: c.sessionCaisseId || null,
       });
     }
 
@@ -118,6 +122,8 @@ export async function GET(request: NextRequest) {
         depense: 0,
         modePaiement: f.Modepaiement || '',
         source: 'FACTURATION',
+        caissiere: f.SaisiPar || '',
+        sessionCaisseId: f.sessionCaisseId || null,
       });
     }
 
@@ -138,6 +144,8 @@ export async function GET(request: NextRequest) {
         depense: 0,
         modePaiement: e.Modepaiement || '',
         source: 'ENCAISSEMENT',
+        caissiere: e.Utilisateur || '',
+        sessionCaisseId: e.sessionCaisseId || null,
       });
     }
 
@@ -161,6 +169,8 @@ export async function GET(request: NextRequest) {
         depense: p.MontantPayé || 0,
         modePaiement: p.Modepaiement || '',
         source: 'HONORAIRE MEDECIN',
+        caissiere: '',
+        sessionCaisseId: null,
       });
     }
 
@@ -186,6 +196,8 @@ export async function GET(request: NextRequest) {
           depense: p.montant || 0,
           modePaiement: p.modePaiement || '',
           source: 'HONORAIRE APPORTEURS',
+          caissiere: '',
+          sessionCaisseId: null,
         });
       }
     }

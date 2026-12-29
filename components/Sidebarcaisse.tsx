@@ -33,7 +33,7 @@ interface Item {
   isModal?: boolean;
   action?: MenuAction;
   badge?: 'facturesEnAttente' | 'aSolder';
-  cle?: 'appelPatients' | 'sessionCaisse';
+  cle?: 'appelPatients' | 'sessionCaisse' | 'journalCaisse';
 }
 
 // Regroupement par parcours métier : accueil → facturation → encaissements →
@@ -63,6 +63,7 @@ const sections: { titre: string; items: Item[] }[] = [
       { label: 'Ma session de caisse', path: '#', isModal: true, action: 'sessionCaisse', cle: 'sessionCaisse', icon: <i className="bi bi-cash-register me-2 text-success"></i> },
       { label: 'Facture à solder',      path: '#', isModal: true, action: 'aSolder',       icon: <i className="bi bi-clipboard2-pulse-fill me-2 text-danger"></i>, badge: 'aSolder' },
       { label: 'Point de caisse',       path: '#', isModal: true, action: 'pointCaisse',   icon: <i className="bi bi-cash-stack me-2 text-success"></i> },
+      { label: 'Opérations de caisse', path: '/pages/servicecaisse/journalcaisse', cle: 'journalCaisse', icon: <i className="bi bi-arrow-left-right me-2 text-warning"></i> },
       { label: 'Liste encaissement',    path: '#', isModal: true, action: 'encaissements', icon: <i className="bi bi-card-list me-2 text-info"></i> },
       { label: 'Liste Facture Annulée', path: '#', isModal: true, action: 'annulees',      icon: <i className="bi bi-receipt-cutoff me-2 text-danger"></i> },
     ],
@@ -185,6 +186,13 @@ export default function Sidebarcaisse() {
     window.addEventListener('session-caisse-changed', onSessionChange);
     return () => window.removeEventListener('session-caisse-changed', onSessionChange);
   }, [chargerSessionCaisse]);
+
+  // Droits caisse : saisie des bons (« caisse_operations ») et journal
+  // complet (« caisse_journal ») — accordés par l'admin, par défaut aux
+  // comptables et admins.
+  const actionsCaisseUser = authUser?.permissions?.actions || [];
+  const isAdminCaisse = authUser?.type === 'admin' || authUser?.type === 'adminsuper';
+  const peutJournalCaisse = isAdminCaisse || actionsCaisseUser.includes('*') || actionsCaisseUser.includes('caisse_operations') || actionsCaisseUser.includes('caisse_journal');
 
   // Caisse fermée : tout est bloqué tant que la caissière n'a pas ouvert sa session.
   const caisseBloquee = sessionCaisseActive && sessionOuverte === false;
@@ -348,6 +356,7 @@ export default function Sidebarcaisse() {
               {section.items.map((item) => {
                 if (item.cle === 'appelPatients' && !salleAttenteVisible) return null;
                 if (item.cle === 'sessionCaisse' && !sessionCaisseActive) return null;
+                if (item.cle === 'journalCaisse' && !peutJournalCaisse) return null;
                 const compteur = item.badge === 'facturesEnAttente' ? facturesEnAttenteCount
                   : item.badge === 'aSolder' ? facturesASolderCount : 0;
                 const bloque = caisseBloquee && item.action !== 'sessionCaisse';

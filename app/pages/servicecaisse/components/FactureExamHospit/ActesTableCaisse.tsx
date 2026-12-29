@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Table, Form, Button, InputGroup, Row, Col, Alert, Dropdown } from "react-bootstrap";
+import FloatingDropdown from "@/components/FloatingDropdown";
 import { matchesSearch } from "@/lib/searchText";
 import { acteAppartientAuType, FiltreTypeActe } from "@/lib/typeActe";
 import { repartirAccordProrata } from "@/lib/accordAssurance";
@@ -119,7 +120,6 @@ function ActeSelect({ actes, selectedId, onSelect, filtreType }: ActeSelectProps
     const [showDropdown, setShowDropdown] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
 
     // Liste restreinte au type d'acte choisi, puis filtrée par la recherche
     // (limiter à 50 résultats pour la performance INP)
@@ -131,16 +131,6 @@ function ActeSelect({ actes, selectedId, onSelect, filtreType }: ActeSelectProps
         : actesProposes).slice(0, 50);
 
     // Calculer la position du dropdown
-    useEffect(() => {
-        if (showDropdown && inputRef.current) {
-            const rect = inputRef.current.getBoundingClientRect();
-            setDropdownPosition({
-                top: rect.bottom + 5, // Position en dessous de l'input
-                left: rect.left,
-                width: rect.width
-            });
-        }
-    }, [showDropdown]);
 
     // Fermer le dropdown si on clique à l'extérieur
     useEffect(() => {
@@ -180,21 +170,11 @@ function ActeSelect({ actes, selectedId, onSelect, filtreType }: ActeSelectProps
                 style={{ fontSize: '13px' }}
             />
             {showDropdown && (
-                <div
-                    ref={dropdownRef}
-                    style={{
-                        position: 'fixed',
-                        top: `${dropdownPosition.top}px`,
-                        left: `${dropdownPosition.left}px`,
-                        width: `${dropdownPosition.width}px`,
-                        maxHeight: '200px',
-                        overflow: 'auto',
-                        backgroundColor: 'white',
-                        border: '1px solid #dee2e6',
-                        borderRadius: '0.375rem',
-                        boxShadow: '0 0.5rem 1rem rgba(0, 0, 0, 0.15)',
-                        zIndex: 1000
-                    }}
+                <FloatingDropdown
+                    anchorRef={inputRef}
+                    open={showDropdown}
+                    innerRef={dropdownRef}
+                    maxHeight={200}
                 >
                     {filteredActes.length === 0 ? (
                         <div style={{ padding: '8px', color: '#6c757d', fontSize: '13px' }}>
@@ -235,7 +215,7 @@ function ActeSelect({ actes, selectedId, onSelect, filtreType }: ActeSelectProps
                             </div>
                         ))
                     )}
-                </div>
+                </FloatingDropdown>
             )}
         </div>
     );

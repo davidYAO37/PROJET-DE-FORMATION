@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFilter, withTenant } from '@/lib/withTenant';
 import { refuserSiSansCaisseCompta } from "@/lib/caisseComptaAccess";
+import { hasActionPermission } from "@/lib/permissions";
+import { db } from "@/db/mongoConnect";
+import { User } from "@/models/users.model";
 import { getTenantModel } from '@/lib/tenantModels';
 import { ICaisse } from '@/models/caisse';
 import {
@@ -60,6 +63,21 @@ export async function POST(request: NextRequest) {
   if (refuse) return refuse;
   const caisse = getTenantModel<ICaisse>(context.connection, 'Caisse');
   const tenantFilter = getTenantFilter(context);
+
+  // Écriture (création / modification / annulation d'un bon) : action
+  // "caisse_operations" requise. Le rôle ne suffit plus — une caissière peut
+  // recevoir ce droit par utilisateur (permissions personnalisées), un
+  // médecin/infirmier ne l'a pas par défaut.
+  await db();
+  const dbUser = await User.findById(context.userObjectId)
+    .select("type permissions")
+    .lean();
+  if (!dbUser || !hasActionPermission(dbUser, "caisse_operations")) {
+    return NextResponse.json(
+      { success: false, code: "CAISSE_OPERATIONS_REQUISE", message: "Droit « Opérations de caisse » requis." },
+      { status: 403 }
+    );
+  }
 
   try {
     const body = await request.json();
